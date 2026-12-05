@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Wayfinder.Exchange/Wayfinder.Exchange.csproj" />
+    <Project Path="src/Wayfinder.Exchange.Excel/Wayfinder.Exchange.Excel.csproj" />
+    <Project Path="src/Wayfinder.Exchange.Cli/Wayfinder.Exchange.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Wayfinder.Exchange.Tests/Wayfinder.Exchange.Tests.csproj" />
+  </Folder>
+</Solution>

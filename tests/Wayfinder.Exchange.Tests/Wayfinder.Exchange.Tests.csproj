@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="DocumentFormat.OpenXml" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Wayfinder.Exchange/Wayfinder.Exchange.csproj" />
+    <ProjectReference Include="../../src/Wayfinder.Exchange.Excel/Wayfinder.Exchange.Excel.csproj" />
+    <ProjectReference Include="../../src/Wayfinder.Exchange.Cli/Wayfinder.Exchange.Cli.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../docs/examples/**" LinkBase="examples" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

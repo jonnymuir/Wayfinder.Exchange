@@ -1,0 +1,163 @@
+# Mapping blueprints
+
+A mapping blueprint says how one kind of source file maps into a target: which sheets hold which
+record sets, what each column means, how values are checked, and how rows relate. This is the
+reference for writing one, by hand or with an agent. The worked example is
+[examples/contributions](examples/contributions/contributions.yaml), and the test suite checks
+that it gives exactly [the committed result](examples/contributions/expected-result.json).
+
+## Running one
+
+```bash
+wayfinder-exchange validate blueprint.yaml
+wayfinder-exchange simulate source.xlsx blueprint.yaml --out result.json
+```
+
+`simulate` reads `.csv`, `.tsv` and `.xlsx`, decides every row and writes nothing anywhere except
+the result. It exits 0 when the batch completed (rows needing attention are a normal outcome),
+1 when the blueprint is invalid, the file cannot be read or the batch is rejected, and 2 for a
+usage mistake.
+
+## Shape
+
+```yaml
+key: member-onboarding       # stable identifier
+version: 3                   # whole number, 1 or more; bump it when the rules change
+title: Member onboarding     # optional
+lookups:
+  genderCode:
+    values: { M: Male, F: Female }
+recordSets:
+  - key: members
+    source: { sheet: Members, headerRow: 2 }
+    rowKey: memberRef
+    minRows: 1
+    maxRows: 50000
+    columns: [...]
+    derived: [...]
+    rules: [...]
+  - key: salaries
+    source: { sheet: Salary history }
+    parent: { recordSet: members, on: memberRef }
+    columns: [...]
+```
+
+### Record sets
+
+| Field | Meaning |
+|---|---|
+| `key` | The record set's name in results and messages. |
+| `source.sheet` | The worksheet to read. Omit it for a CSV file. Each sheet is read by one record set. |
+| `source.headerRow` | The 1-based row holding the headers (default 1). Rows above it, such as title banners, are ignored, and data starts on the next row. Fully blank rows are skipped. |
+| `rowKey` | The column holding the business key. Blank or duplicate keys are errors. Required on a record set that is a parent. |
+| `parent` | Makes this a child record set: `recordSet` names the parent (declared earlier) and `on` the column here that matches the parent's `rowKey`. |
+| `minRows`, `maxRows` | Batch bounds. A count outside them rejects the batch. |
+
+### Columns
+
+| Field | Meaning |
+|---|---|
+| `key` | The name expressions, rules and the result use. |
+| `header` | The exact source header. Matching is ordinal after trimming surrounding spaces. A missing or repeated header rejects the batch. |
+| `type` | `Text` (default), `Integer`, `Decimal`, `Boolean` or `Date`. |
+| `required` | A blank value (empty or only spaces) is an error. A blank optional value is null. |
+| `formats` | For `Date`: the exact formats accepted, in .NET custom format syntax with the invariant culture, such as `dd/MM/yyyy`. `excel-serial` accepts a workbook's stored day number. |
+| `pattern` | A regular expression the raw value must match, checked before anything else. Anchor it (`^...$`) to match the whole value. |
+| `lookup` | Translates the raw value through a named lookup before typing. |
+| `onUnmapped` | What an unknown code does: `Quarantine` (default) makes the row an error, `Default` uses `default` and adds a warning, `Fail` rejects the batch. |
+| `default` | The value `onUnmapped: Default` uses. |
+
+Typing never guesses. Integers are digits with an optional minus sign. Decimals use a full stop
+and no separators or symbols (`1,000` and `£12` are errors). Booleans are `true` or `false` in any
+case (map `Y`/`N` with a lookup). A date that reads differently under two declared formats, such
+as `03/04/2026` under `dd/MM/yyyy` and `MM/dd/yyyy`, is `AMBIGUOUS_DATE`. Surrounding spaces are
+ignored for every type except `Text`, which is kept exactly.
+
+A workbook number is read as stored. A value Excel stored as `4.2000000000000002` types as exactly
+that, so round it in a derived value if the target needs fewer places.
+
+### Derived values and rules
+
+```yaml
+derived:
+  - key: annualSalary
+    expression: monthlySalary * 12
+rules:
+  - code: SALARY_TOO_LOW
+    assert: annualSalary >= 1000
+    message: The annual salary is below the scheme minimum.
+    severity: Error          # or Warning
+```
+
+Expressions are [Wayfinder's calculation language](https://github.com/jonnymuir/Wayfinder/blob/main/docs/guides/calculation-language.md):
+decimal arithmetic, comparisons, `and`/`or`/`not`, and functions such as `round`, `min`, `max`,
+`if` and `matches`. Quote an expression that contains a comma, because YAML reads an unquoted
+comma inside `{ }` as a separator: `expression: 'round(pay / 12, 2)'`.
+
+- An expression reads the row's columns, earlier derived values, and in a child record set the
+  parent row's values as `parent.<key>`.
+- A derived value is computed in declaration order. A rule must evaluate to `true`; otherwise the
+  row gets the rule's `code` and `message` at its `severity`.
+- **Blank values propagate.** If anything an expression reads is blank, a derived value is blank and
+  a rule is not applied. Use `required` to insist on a value.
+- An expression that fails, such as a division by zero, gives `EXPRESSION_FAILED` on the row.
+- Dates appear in expressions as ISO text (`2026-03-31`), which `=` can compare. Ordering and date
+  arithmetic arrive with the language's date value kind (see the
+  [calculation language proposal](calculation-language-extensions.md)).
+
+## Aggregates
+
+A root row and all its descendants form an aggregate, which commits whole or not at all. Any error
+in an aggregate holds every row in it: rows with no problem of their own get the status `Held`, and
+the root row gets an `AGGREGATE_HELD` warning naming what is holding it. A child whose parent does
+not exist is `ORPHAN_ROW`, and belongs to no aggregate.
+
+## The result
+
+Each row in the result has:
+
+| Field | Meaning |
+|---|---|
+| `rowKey` | The row's source coordinate, such as `Members!R12` (`R12` for CSV). Stable across correction rounds. |
+| `status` | `Clean`, `Warning`, `Error` or `Held`. |
+| `aggregateKey` | The `rowKey` of the root row it commits with. |
+| `values` | Typed values in column order, then derived values. Dates are `yyyy-MM-dd`. |
+| `issues` | Each with a `code`, `severity`, `message` and, where there is one, the `column`, `cell` (such as `Members!C12`) and `rawValue`. |
+
+The result also carries the blueprint key, version and SHA-256, and the source file's SHA-256, so
+it names exactly which rules ran over exactly which file. The same file and blueprint always give
+a byte-identical result.
+
+## Issue codes
+
+| Code | Level | Meaning |
+|---|---|---|
+| `SHEET_MISSING`, `HEADER_NOT_FOUND`, `HEADER_REPEATED` | Batch | The file does not match the blueprint's source fingerprint. |
+| `ROW_COUNT_OUT_OF_RANGE` | Batch | A record set has fewer than `minRows` or more than `maxRows` rows. |
+| `UNMAPPED_CODE` | Batch | A code was not in a lookup whose `onUnmapped` is `Fail`. |
+| `REQUIRED_MISSING` | Row | A required value is blank. |
+| `PATTERN_MISMATCH` | Row | The raw value does not match the column's pattern. |
+| `UNMAPPED_CODE` | Row | The raw value is not in the column's lookup. |
+| `LOOKUP_DEFAULTED` | Row, warning | The lookup's default was used. |
+| `INVALID_INTEGER`, `INVALID_DECIMAL`, `INVALID_BOOLEAN`, `INVALID_DATE` | Row | The value does not fit its type exactly. |
+| `AMBIGUOUS_DATE` | Row | The value reads as different dates under the declared formats. |
+| `FORMULA_VALUE` | Row, warning | A workbook formula's cached value was used. |
+| `CELL_ERROR` | Row | A workbook cell holds an error such as `#N/A`. |
+| `EXPRESSION_FAILED` | Row | A derived value or rule could not be evaluated. |
+| `ROW_KEY_MISSING`, `DUPLICATE_KEY` | Row | The business key is blank, or shared with another row. |
+| `ORPHAN_ROW`, `AMBIGUOUS_PARENT` | Row | A child has no parent, or more than one. |
+| `AGGREGATE_HELD` | Row, warning | Another row in this aggregate has an error. |
+| A rule's own `code` | Row | The rule's assertion was false. |
+
+Reading the file can also fail outright, before any of this: `FILE_TOO_LARGE`, `TOO_MANY_ROWS`,
+`TOO_MANY_COLUMNS`, `CELL_TOO_LONG`, `INVALID_ENCODING`, `UNTERMINATED_QUOTE`, `TEXT_AFTER_QUOTE`,
+`NOT_A_WORKBOOK`, `ARCHIVE_TOO_LARGE`, `ARCHIVE_TOO_COMPLEX` and `BROKEN_SHARED_STRING`.
+
+## Not yet supported
+
+- **Footer and total rows.** Every non-blank row after the header is data, so a "Total" row at the
+  bottom of a sheet is reported as a row with errors.
+- **Record types within one sheet** (header, detail and trailer records) and fixed-width files.
+- **Merged cells.** A merged range's value is read from its top-left cell only.
+- **Header detection.** `headerRow` is always declared. Profiling a file to suggest one arrives with
+  the MCP authoring tools.
