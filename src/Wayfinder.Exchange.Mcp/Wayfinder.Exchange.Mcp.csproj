@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <PackageId>Wayfinder.Exchange.Mcp</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Jonny Muir</Authors>
+    <Description>MCP tools for authoring Wayfinder Exchange mapping blueprints: profile a sample file, inspect the target, validate, simulate and save, with values masked by default.</Description>
+    <PackageTags>Wayfinder;DataExchange;Mapping;MCP</PackageTags>
+    <PackageProjectUrl>https://github.com/jonnymuir/Wayfinder.Exchange</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/jonnymuir/Wayfinder.Exchange</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Wayfinder.Exchange/Wayfinder.Exchange.csproj" />
+    <ProjectReference Include="../Wayfinder.Exchange.Excel/Wayfinder.Exchange.Excel.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="../../docs/mapping-blueprints.md" LogicalName="Wayfinder.Exchange.Mcp.docs.mapping-blueprints.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

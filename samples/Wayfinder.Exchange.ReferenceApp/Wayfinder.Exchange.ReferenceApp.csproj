@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Wayfinder.Exchange.SupportSystem/Wayfinder.Exchange.SupportSystem.csproj" />
+    <ProjectReference Include="../../src/Wayfinder.Exchange.Mcp/Wayfinder.Exchange.Mcp.csproj" />
   </ItemGroup>
 
   <!-- The worked example's blueprints, used as they are rather than copied. -->
