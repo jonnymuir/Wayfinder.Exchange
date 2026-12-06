@@ -152,6 +152,32 @@ A run passes when the extract was read, every override applied and every check h
 files and extract always give the same `result.json`, and the same `run.json` apart from `ranAt`. The CLI
 exits 0 only when the run passed.
 
+## Comparing runs
+
+Each rehearsal is a run folder; `compare` shows what moved between two of them, and only that:
+
+```bash
+wayfinder-exchange run onboarding.yaml --out runs/6
+wayfinder-exchange run onboarding.yaml --out runs/7
+wayfinder-exchange compare runs/6 runs/7 [--out comparison.json]
+```
+
+```text
+  onboarding: juggling-club v1 (5639eabf7483) → juggling-club v1 (c9f201a81082)
+  people would load: 7 → 10
+  issue BORN_BEFORE_1900: 1 → 0
+  control Members in OldClub: 7, off by -3 → 10, reconciled
+  reconcile Subscriptions by month: 2026-01 off by -135.00, 2026-02 off by -45.00 → reconciled
+  example Dev's corrected date of birth: does not hold → holds
+  people from members!R5 (JC0004): Error to Clean; date_of_birth 1887-02-14 → 1987-02-14
+  payments from payments!R13 (R1012): added (Clean)
+```
+
+It lists the inputs that changed (each file's version and hash, each extract file), each table's counts,
+issues by code, every control, reconciliation and example whose outcome changed, and each target row,
+matched by table and key, that was added, removed, or changed in status or value. The first 200 rows are
+listed; `--out` writes them all.
+
 ## Checking against the new system and loading
 
 Give a run the new system's database and it checks the mapping against the database's own schema, then
