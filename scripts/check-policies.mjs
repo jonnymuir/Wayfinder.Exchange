@@ -14,105 +14,142 @@ const root = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
 const baselinePath = join(root, '.policy', 'size-baseline.json');
 const FILE_BUDGET = { '.cs': 400, '.ts': 500, '.tsx': 500, '.js': 500, '.mjs': 500 };
 const METHOD_BUDGET = 60;
+const KINDS = ['files', 'methods', 'casts'];
 const SKIP_DIRS = new Set(['node_modules', 'bin', 'obj', 'generated', 'storybook-static', 'test-results', '.git', 'dist', 'fixtures', 'tests', 'lib', 'wwwroot']);
 const SKIP_FILE = /\.(test|stories|spec)\.(ts|tsx)$|\.d\.ts$/;
+const MEMBER_START = /^(\s{4,12})(public|private|protected|internal)\b[^;=]*\([^;]*$/;
+const TYPE_DECLARATION = /\b(class|record|struct|interface|enum)\b/;
+const MEMBER_SEARCH_LIMIT = 2000;
+
+const budgetFor = (path) => FILE_BUDGET[path.slice(path.lastIndexOf('.'))];
+const isSkippedDir = (part) => SKIP_DIRS.has(part) || part.endsWith('Tests');
+
+function isMeasured(file) {
+  const parts = file.split('/');
+  const name = parts.at(-1);
+  return !parts.some(isSkippedDir) && !SKIP_FILE.test(name) && budgetFor(name) !== undefined;
+}
 
 // Tracked files only, so build output and runtime state (generated models, caches) are never measured.
-function* walk(dir) {
-  const files = execFileSync('git', ['ls-files', '-z'], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean);
-  for (const file of files) {
-    const parts = file.split('/');
-    const name = parts.at(-1);
-    if (parts.some((part) => SKIP_DIRS.has(part) || part.endsWith('Tests')) || SKIP_FILE.test(name) || !FILE_BUDGET[name.slice(name.lastIndexOf('.'))]) continue;
-    yield join(dir, file);
+function measuredFiles(dir) {
+  const files = execFileSync('git', ['ls-files', '-z'], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0');
+  return files.filter((file) => file !== '' && isMeasured(file)).map((file) => join(dir, file));
+}
+
+/** The indent of a line that starts a C# member (an indented modifier line with an open parameter list), or null. */
+function memberIndent(line) {
+  const match = MEMBER_START.exec(line);
+  return match && !TYPE_DECLARATION.test(line) ? match[1] : null;
+}
+
+/** A member ends at its closing brace, or at the `;` of an expression body, both at the member's own indent. */
+function endsMember(line, indent) {
+  const atIndent = line.startsWith(indent) && !line.startsWith(`${indent} `);
+  return line === `${indent}}` || (atIndent && /;\s*$/.test(line));
+}
+
+function memberEnd(lines, start, indent) {
+  const limit = Math.min(lines.length, start + MEMBER_SEARCH_LIMIT);
+  for (let i = start + 1; i < limit; i++) {
+    if (endsMember(lines[i], indent)) return i;
   }
+  return -1;
 }
 
 /** Longest C# member in lines, judged by formatted-code structure: a member starts at an indented modifier line and ends at the matching closing brace. */
 function longestCSharpMethod(lines) {
   let longest = 0;
-  const start = /^(\s{4,12})(public|private|protected|internal)\b[^;=]*\([^;]*$/;
-  for (let i = 0; i < lines.length; i++) {
-    const match = start.exec(lines[i]);
-    if (!match || /\b(class|record|struct|interface|enum)\b/.test(lines[i])) continue;
-    const indent = match[1];
-    let end = -1;
-    for (let j = i; j < lines.length && j < i + 2000; j++) {
-      if (j > i && lines[j] === `${indent}}`) { end = j; break; }
-      if (j > i && lines[j].startsWith(indent) && /;\s*$/.test(lines[j]) && !lines[j].startsWith(`${indent} `) && j > i) { end = j; break; }
-    }
-    if (end > 0) longest = Math.max(longest, end - i + 1);
-  }
+  lines.forEach((line, start) => {
+    const indent = memberIndent(line);
+    const end = indent === null ? -1 : memberEnd(lines, start, indent);
+    if (end > 0) longest = Math.max(longest, end - start + 1);
+  });
   return longest;
 }
 
-function measure() {
-  const files = {};
-  const methods = {};
-  const casts = {};
-  for (const path of walk(root)) {
-    const rel = relative(root, path);
-    const lines = readFileSync(path, 'utf8').split('\n');
-    const count = lines.at(-1) === '' ? lines.length - 1 : lines.length;
-    const budget = FILE_BUDGET[path.slice(path.lastIndexOf('.'))];
-    if (count > budget) files[rel] = count;
-    if (/\.tsx?$/.test(path)) {
-      const found = lines.filter((line) => line.includes('as unknown as')).length;
-      if (found > 0) casts[rel] = found;
-    }
-    if (path.endsWith('.cs')) {
-      const longest = longestCSharpMethod(lines);
-      if (longest > METHOD_BUDGET) methods[rel] = longest;
-    }
-  }
-  return { files, methods, casts };
+const lineCount = (lines) => (lines.at(-1) === '' ? lines.length - 1 : lines.length);
+const castCount = (path, lines) => (/\.tsx?$/.test(path) ? lines.filter((line) => line.includes('as unknown as')).length : 0);
+const methodLength = (path, lines) => (path.endsWith('.cs') ? longestCSharpMethod(lines) : 0);
+
+function recordIfOver(sizes, path, size, budget) {
+  if (size > budget) sizes[path] = size;
 }
 
-function compare(kind, actual, baseline, budget, errors, tighten) {
-  for (const [path, size] of Object.entries(actual)) {
-    const allowed = baseline[path];
-    if (allowed === undefined) errors.push(`${path}: ${size} ${kind} is over the budget of ${budget}. Split it (new code must stay within budget).`);
-    else if (size > allowed) errors.push(`${path}: grew to ${size} ${kind} (baseline ${allowed}). It may only shrink.`);
-    else if (size < allowed) tighten.push(`${path}: ${allowed} -> ${size}`);
+function measure() {
+  const actual = { files: {}, methods: {}, casts: {} };
+  for (const path of measuredFiles(root)) {
+    const rel = relative(root, path);
+    const lines = readFileSync(path, 'utf8').split('\n');
+    recordIfOver(actual.files, rel, lineCount(lines), budgetFor(path));
+    recordIfOver(actual.casts, rel, castCount(path, lines), 0);
+    recordIfOver(actual.methods, rel, methodLength(path, lines), METHOD_BUDGET);
   }
-  for (const path of Object.keys(baseline)) {
-    if (!(path in actual)) tighten.push(`${path}: now within budget, remove from baseline`);
+  return actual;
+}
+
+function readBaseline() {
+  try {
+    const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
+    baseline.casts ??= {};
+    return baseline;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return { files: {}, methods: {}, casts: {} };
   }
+}
+
+// Only existing entries are lowered or dropped. Adding a path (e.g. after splitting a file) is a deliberate,
+// reviewed edit of the JSON, never something --update does on its own.
+const lowered = (sizes, allowed) =>
+  Object.fromEntries(Object.entries(sizes).filter(([path]) => path in allowed).map(([path, size]) => [path, Math.min(size, allowed[path])]));
+
+function writeLoweredBaseline(actual, baseline) {
+  const next = Object.fromEntries(KINDS.map((kind) => [kind, lowered(actual[kind], baseline[kind])]));
+  writeFileSync(baselinePath, `${JSON.stringify(next, null, 2)}\n`);
+  console.log(`Baseline written: ${Object.keys(next.files).length} large files, ${Object.keys(next.methods).length} files with a long method.`);
+  return 0;
+}
+
+/** What one measured size means against its baseline: an error, a baseline to tighten, or nothing. */
+function verdict(check, path, size) {
+  const allowed = check.baseline[path];
+  if (allowed === undefined) return { error: `${path}: ${size} ${check.kind} is over the budget of ${check.budget}. Split it (new code must stay within budget).` };
+  if (size > allowed) return { error: `${path}: grew to ${size} ${check.kind} (baseline ${allowed}). It may only shrink.` };
+  if (size < allowed) return { tighten: `${path}: ${allowed} -> ${size}` };
+  return {};
+}
+
+function compare(check, report) {
+  for (const [path, size] of Object.entries(check.actual)) {
+    const { error, tighten } = verdict(check, path, size);
+    if (error) report.errors.push(error);
+    if (tighten) report.tighten.push(tighten);
+  }
+  for (const path of Object.keys(check.baseline).filter((path) => !(path in check.actual))) {
+    report.tighten.push(`${path}: now within budget, remove from baseline`);
+  }
+}
+
+function checkAgainstBaseline(actual, baseline) {
+  const report = { errors: [], tighten: [] };
+  compare({ kind: 'lines', actual: actual.files, baseline: baseline.files, budget: 'the file budget' }, report);
+  compare({ kind: 'lines (longest method)', actual: actual.methods, baseline: baseline.methods, budget: `${METHOD_BUDGET}` }, report);
+  compare({ kind: '`as unknown as` casts', actual: actual.casts, baseline: baseline.casts, budget: '0' }, report);
+  for (const message of report.errors) console.error(`FAIL ${message}`);
+  if (report.errors.length > 0) return 1;
+  if (report.tighten.length > 0) {
+    console.error('FAIL baseline is stale; run `node scripts/check-policies.mjs --update` and commit it:');
+    for (const message of report.tighten) console.error(`  ${message}`);
+    return 1;
+  }
+  console.log('Size policies hold.');
+  return 0;
 }
 
 function checkSizes(update) {
   const actual = measure();
-  let baseline = { files: {}, methods: {}, casts: {} };
-  try {
-    baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-  }
-  baseline.casts ??= {};
-  if (update) {
-    const next = { files: {}, methods: {}, casts: {} };
-    for (const kind of ['files', 'methods', 'casts']) {
-      // Only existing entries are lowered or dropped. Adding a path (e.g. after splitting a file) is a deliberate,
-      // reviewed edit of the JSON, never something --update does on its own.
-      for (const [path, size] of Object.entries(actual[kind])) if (path in baseline[kind]) next[kind][path] = Math.min(size, baseline[kind][path]);
-    }
-    writeFileSync(baselinePath, `${JSON.stringify(next, null, 2)}\n`);
-    console.log(`Baseline written: ${Object.keys(next.files).length} large files, ${Object.keys(next.methods).length} files with a long method.`);
-    return 0;
-  }
-  const errors = [];
-  const tighten = [];
-  compare('lines', actual.files, baseline.files, 'the file budget', errors, tighten);
-  compare('lines (longest method)', actual.methods, baseline.methods, `${METHOD_BUDGET}`, errors, tighten);
-  compare('`as unknown as` casts', actual.casts, baseline.casts, '0', errors, tighten);
-  for (const message of errors) console.error(`FAIL ${message}`);
-  if (errors.length === 0 && tighten.length > 0) {
-    console.error('FAIL baseline is stale; run `node scripts/check-policies.mjs --update` and commit it:');
-    for (const message of tighten) console.error(`  ${message}`);
-    return 1;
-  }
-  if (errors.length === 0) console.log('Size policies hold.');
-  return errors.length === 0 ? 0 : 1;
+  const baseline = readBaseline();
+  return update ? writeLoweredBaseline(actual, baseline) : checkAgainstBaseline(actual, baseline);
 }
 
 process.exitCode = checkSizes(process.argv[2] === '--update');
