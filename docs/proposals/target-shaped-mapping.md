@@ -1,6 +1,6 @@
 # Proposal: a target-shaped onboarding package and a mapping workbench
 
-Status: agreed design. Steps 1 to 4 of [the plan](#how-we-get-there-from-today) are built and documented in [onboarding](../onboarding.md); the rest is still to come. Decisions are in [Decisions](#decisions).
+Status: agreed design. Steps 1 to 5 of [the plan](#how-we-get-there-from-today) are built and documented in [onboarding](../onboarding.md); the rest is still to come. Decisions are in [Decisions](#decisions).
 
 ## The story
 
