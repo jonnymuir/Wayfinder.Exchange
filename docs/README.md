@@ -2,6 +2,7 @@
 
 | Document | What it covers |
 |---|---|
+| [Onboarding packages](onboarding-packages.md) | The package that turns an incumbent's extract into the host's data: files, overrides, control totals, runs and run records |
 | [Mapping blueprints](mapping-blueprints.md) | Reference: writing a blueprint, running it, the result, every issue code, and what is not yet supported |
 | [The SQL Server target](sql-server-target.md) | Binding record sets to tables, how a commit is staged, merged, effective dated and audited, and replaying a batch |
 | [Authoring blueprints with an agent (MCP)](mcp-authoring.md) | The MCP tools, how values are masked, and how a host serves them |

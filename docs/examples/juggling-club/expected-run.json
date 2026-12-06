@@ -1,0 +1,80 @@
+{
+  "packageKey": "juggling-club",
+  "packageVersion": 1,
+  "packageHash": "25b2cd86233a21af27ef7cdebc3a9c068600c7f009edd697588def7e121b6a27",
+  "blueprintKey": "juggling-club-members",
+  "blueprintVersion": 1,
+  "blueprintHash": "f8c7ce08b7501ac5c9b53aefa1e265e70a686e2a5e27388988f17c563cbb0b1d",
+  "files": {
+    "addresses": "d36feac9840b99fb85497c4f7d3d15e5a471f8fbf6f68d6f58133150c2e0c629",
+    "members": "2437d3792ba6433e8a88bb3b4ceadf7825bb5cf97459d9d93283e9a3762583f7",
+    "payments": "099d1740c0f67b46d65185c9d6fecdadbdd9b56345889254ab692aa5d4d3cc52"
+  },
+  "extractHash": "1db721595bbce1e44b08ef90dc7515e18101f0fb23a76d533b16fca03b0f1eda",
+  "ranAt": "2026-12-06T12:00:00+00:00",
+  "status": "Completed",
+  "summary": {
+    "totalRows": 32,
+    "cleanRows": 32,
+    "warningRows": 0,
+    "errorRows": 0,
+    "heldRows": 0,
+    "committableAggregates": 10,
+    "heldAggregates": 0
+  },
+  "recordSets": [
+    {
+      "recordSet": "members",
+      "rows": 10,
+      "wouldLoad": 10
+    },
+    {
+      "recordSet": "addresses",
+      "rows": 10,
+      "wouldLoad": 10
+    },
+    {
+      "recordSet": "payments",
+      "rows": 12,
+      "wouldLoad": 12
+    }
+  ],
+  "issuesByCode": {},
+  "overridesApplied": 3,
+  "packageIssues": [],
+  "controls": [
+    {
+      "name": "Members in OldClub",
+      "recordSet": "members",
+      "expected": 10,
+      "actual": 10,
+      "difference": 0,
+      "reconciled": true
+    },
+    {
+      "name": "Addresses in OldClub",
+      "recordSet": "addresses",
+      "expected": 10,
+      "actual": 10,
+      "difference": 0,
+      "reconciled": true
+    },
+    {
+      "name": "Payments in OldClub",
+      "recordSet": "payments",
+      "expected": 12,
+      "actual": 12,
+      "difference": 0,
+      "reconciled": true
+    },
+    {
+      "name": "Subscriptions received",
+      "recordSet": "payments",
+      "expected": 495.00,
+      "actual": 495.00,
+      "difference": 0.00,
+      "reconciled": true
+    }
+  ],
+  "passed": true
+}

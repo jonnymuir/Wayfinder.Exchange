@@ -21,6 +21,7 @@ public static class CliApp
         Usage:
           wayfinder-exchange validate <blueprint.yaml>
           wayfinder-exchange simulate <source.csv|.tsv|.xlsx> <blueprint.yaml> [--out <result.json>]
+          wayfinder-exchange run <onboarding.yaml> [--out <folder>]
         """;
 
     private static readonly Dictionary<string, Func<Stream, RawBatchSnapshot>> SourceReaders = new(StringComparer.OrdinalIgnoreCase)
@@ -34,7 +35,7 @@ public static class CliApp
 
     private sealed record SimulateCommand(string Source, string Blueprint, string? Output);
 
-    public static int Run(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr)
+    public static int Run(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr, TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(stdout);
@@ -47,6 +48,8 @@ public static class CliApp
                 ["validate", var blueprint] => Validate(blueprint, stdout),
                 ["simulate", var source, var blueprint] => Simulate(new SimulateCommand(source, blueprint, null), terminal),
                 ["simulate", var source, var blueprint, "--out", var output] => Simulate(new SimulateCommand(source, blueprint, output), terminal),
+                ["run", var package] => RunCommand.Run(package, null, stdout, clock ?? TimeProvider.System),
+                ["run", var package, "--out", var folder] => RunCommand.Run(package, folder, stdout, clock ?? TimeProvider.System),
                 _ => WriteUsage(stderr),
             };
         }

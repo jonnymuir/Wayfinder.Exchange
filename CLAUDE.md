@@ -20,12 +20,12 @@ Follow them; this file adds only what is specific to this repo.
 
 | Project | Ships as | Purpose |
 |---|---|---|
-| `src/Wayfinder.Exchange` | NuGet | Mapping blueprint model, YAML serializer and validator, CSV reader, record sets and aggregates, the deterministic simulator, corrections overlay, commit plans, the target and target schema interfaces, a blueprint store, and the source profiler with value masking. Depends only on `Wayfinder` and YamlDotNet. |
+| `src/Wayfinder.Exchange` | NuGet | Onboarding packages (files, overrides, controls, runs), mapping blueprint model, YAML serializer and validator, CSV reader, record sets and aggregates, the deterministic simulator, corrections overlay, commit plans, the target and target schema interfaces, a blueprint store, and the source profiler with value masking. Depends only on `Wayfinder` and YamlDotNet. |
 | `src/Wayfinder.Exchange.Excel` | NuGet | `.xlsx` reader on `DocumentFormat.OpenXml`, with archive limits checked before opening. |
 | `src/Wayfinder.Exchange.SupportSystem` | NuGet | The bridge: Exchange as an in-process Wayfinder support system. Simulates, answers in the bulk data review shape, replays with people's corrections and commits. The only project that references `Wayfinder.Engine`. |
 | `src/Wayfinder.Exchange.Mcp` | NuGet | MCP authoring tools: profile, target schema, validate, simulate, save. Values masked by default. |
 | `src/Wayfinder.Exchange.SqlServer` | NuGet | SQL Server target: staging, foreign-key lookups, transactional merge, effective dating, audit, idempotent replay. |
-| `src/Wayfinder.Exchange.Cli` | dotnet tool `wayfinder-exchange` | `validate` and `simulate`. |
+| `src/Wayfinder.Exchange.Cli` | dotnet tool `wayfinder-exchange` | `validate`, `simulate` and `run`. |
 | `samples/Wayfinder.Exchange.ReferenceApp` | never | A local Wayfinder host with Exchange as a support system, everything in memory. See [docs/reference-app.md](docs/reference-app.md). |
 | `tests/e2e` | never | Playwright journey against the reference app. |
 | `tests/Wayfinder.Exchange.Tests` | never | xUnit. SQL Server tests run against a real container, so the suite needs Docker. Workbooks are built in memory by `Support/Workbooks.cs`, never committed as binaries. |
@@ -45,12 +45,17 @@ node scripts/check-doc-links.mjs
 dotnet run --project samples/Wayfinder.Exchange.ReferenceApp
 cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test
 
+# Run the worked onboarding package
+dotnet run --project src/Wayfinder.Exchange.Cli -- run docs/examples/juggling-club/onboarding.yaml
+
 # The CLI against the worked example
 dotnet run --project src/Wayfinder.Exchange.Cli -- simulate docs/examples/contributions/contributions.csv docs/examples/contributions/contributions.yaml
 ```
 
 The worked examples in `docs/examples/` are golden fixtures: `DeterminismTests` checks the
-simulator gives exactly each one's `expected-result.json`. When a deliberate change alters a
+simulator gives exactly each one's `expected-result.json`, and `OnboardingTests` checks the
+juggling club package's `run` gives exactly its `expected-result.json` and `expected-run.json`
+(with `ranAt` from a fixed clock). When a deliberate change alters a
 result, regenerate it with the CLI's `--out` and review the diff in the PR. The membership example
 is a workbook built from one CSV per sheet; a test run writes it to
 `tests/Wayfinder.Exchange.Tests/bin/Release/net10.0/examples/membership/membership.xlsx`, which is

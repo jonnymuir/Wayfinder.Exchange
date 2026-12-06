@@ -59,7 +59,7 @@ public static class MappingBlueprintYaml
     /// Refuses YAML anchors and aliases. A blueprint never needs them, and an alias can expand a
     /// small document into an enormous object graph.
     /// </summary>
-    private sealed class NoAliasParser(IParser inner) : IParser
+    internal sealed class NoAliasParser(IParser inner) : IParser
     {
         public ParsingEvent? Current => inner.Current;
 
