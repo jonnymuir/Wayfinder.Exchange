@@ -122,26 +122,48 @@ function table(t) {
     el('table', { class: 'mapping' },
       el('thead', {}, el('tr', {}, el('th', {}, 'Column'), el('th', {}, 'Filled by'), t.samples.map(s => el('th', {}, `${s.sourceRow}`, el('span', { class: `status ${s.status.toLowerCase()}` }, s.status))))),
       el('tbody', {}, t.columns.map(c => columnRow(t, c)))),
+    addColumn(t),
   ];
+}
+
+async function change(method, path, body, done) {
+  const result = await api(path, method, body);
+  if (result.ok) {
+    view = result.body;
+    notice = { kind: 'saved', text: `${done} Saved to ${view.onboarding.mappingFile} and ran again.` };
+  } else {
+    notice = { kind: 'warning', text: `Not saved: ${result.body.problems.map(p => `${p.code}: ${p.message}`).join(' ')}` };
+  }
+  render();
+}
+
+const columnsPath = t => `/api/tables/${encodeURIComponent(t.table)}/columns`;
+
+function addColumn(t) {
+  const listId = `unfilled-${t.table}`;
+  const name = el('input', { type: 'text', list: listId, 'aria-label': `Name of a new column in ${t.table}`, placeholder: 'column', spellcheck: 'false' });
+  const expression = el('input', { type: 'text', 'aria-label': `What fills a new column in ${t.table}`, placeholder: 'what fills it', spellcheck: 'false' });
+  const add = event => {
+    event.preventDefault();
+    change('POST', columnsPath(t), { name: name.value.trim(), expression: expression.value }, `Added ${t.table}.${name.value.trim()}.`);
+  };
+  return el('form', { class: 'add', onsubmit: add },
+    el('h3', {}, 'Add a column'),
+    el('datalist', { id: listId }, t.unfilledRequired.map(c => el('option', { value: c }))),
+    name, expression, el('button', { type: 'submit' }, 'Add'));
 }
 
 function columnRow(t, column) {
   const input = el('input', { type: 'text', value: column.expression, 'aria-label': `What fills ${t.table}.${column.name}`, spellcheck: 'false' });
-  const save = async () => {
-    if (input.value === column.expression) return;
-    const result = await api(`/api/tables/${encodeURIComponent(t.table)}/columns/${encodeURIComponent(column.name)}`, 'PUT', { expression: input.value });
-    if (result.ok) {
-      view = result.body;
-      notice = { kind: 'saved', text: `Saved ${t.table}.${column.name} to ${view.onboarding.mappingFile} and ran again.` };
-    } else {
-      notice = { kind: 'warning', text: `Not saved: ${result.body.problems.map(p => `${p.code}: ${p.message}`).join(' ')}` };
-    }
-    render();
-  };
-  input.addEventListener('change', save);
+  const path = `${columnsPath(t)}/${encodeURIComponent(column.name)}`;
+  input.addEventListener('change', () => {
+    if (input.value !== column.expression) change('PUT', path, { expression: input.value }, `Changed ${t.table}.${column.name}.`);
+  });
+  const remove = () => change('DELETE', path, undefined, `Removed ${t.table}.${column.name}.`);
   return el('tr', {},
     el('th', { scope: 'row' }, column.name,
-      column.databaseType ? el('span', { class: 'type' }, `${column.databaseType}${column.required ? ', required' : ''}`) : null),
+      column.databaseType ? el('span', { class: 'type' }, `${column.databaseType}${column.required ? ', required' : ''}`) : null,
+      el('button', { type: 'button', class: 'remove', onclick: remove, 'aria-label': `Remove ${t.table}.${column.name}` }, 'Remove')),
     el('td', {}, input, column.reference ? el('span', { class: 'note' }, 'a reference to another table\'s row') : null),
     t.samples.map(s => el('td', {}, sample(s, column))));
 }

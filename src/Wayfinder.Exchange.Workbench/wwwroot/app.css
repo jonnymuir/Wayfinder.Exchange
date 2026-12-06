@@ -39,3 +39,8 @@ tr.unused th, tr.unused td:last-child { color: var(--bad); }
 code { background: var(--panel); padding: 0 4px; }
 .problems li { margin-bottom: 6px; }
 .box .pill { align-self: flex-start; margin: 4px 0; }
+button.remove { display: block; margin-top: 4px; background: none; border: 0; padding: 0; color: var(--bad); text-decoration: underline; font-size: .8rem; }
+form.add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+form.add h3 { width: 100%; margin: 8px 0 0; }
+form.add input { font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 4px 6px; border: 2px solid var(--ink); min-width: 220px; }
+form.add button { background: var(--good); color: #fff; border: 0; padding: 6px 14px; box-shadow: 0 2px 0 #002d18; }

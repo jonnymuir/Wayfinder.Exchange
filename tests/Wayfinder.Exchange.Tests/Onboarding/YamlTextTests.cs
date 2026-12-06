@@ -51,4 +51,30 @@ public class YamlTextTests
         FluentActions.Invoking(() => YamlText.ReplaceValue(Mapping, ["targets", "people", "columns", "missing"], "x")).Should().Throw<KeyNotFoundException>();
         FluentActions.Invoking(() => YamlText.ReplaceValue(Mapping, ["targets", "people"], "x")).Should().Throw<KeyNotFoundException>();
     }
+
+    [Fact]
+    public void An_added_value_goes_on_a_new_line_after_the_last_key_indented_the_same()
+    {
+        var changed = YamlText.AddValue(Mapping, ["targets", "people", "columns"], "phone", "trim(phone)");
+
+        changed.Should().Be(Mapping.Replace(
+            "      status:        \"'Active'\"\n", "      status:        \"'Active'\"\n      phone: trim(phone)\n", StringComparison.Ordinal));
+        WorkspaceYaml.Deserialize<OnboardingMapping>(changed, "mapping").Targets["people"].Columns.Keys.Should().Equal("first_name", "status", "phone");
+    }
+
+    [Fact]
+    public void A_removed_value_takes_its_whole_line_and_nothing_else()
+    {
+        var changed = YamlText.RemoveValue(Mapping, ["targets", "people", "columns", "first_name"]);
+
+        changed.Should().Be(Mapping.Replace("      first_name:    trim(firstName)   # tidy\n", "", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_key_already_there_or_a_flow_mapping_is_refused()
+    {
+        FluentActions.Invoking(() => YamlText.AddValue(Mapping, ["targets", "people", "columns"], "status", "x")).Should().Throw<InvalidOperationException>();
+        FluentActions.Invoking(() => YamlText.RemoveValue("a: { b: 1, c: 2 }\n", ["a", "b"])).Should().Throw<InvalidOperationException>();
+        FluentActions.Invoking(() => YamlText.AddValue(Mapping, ["targets", "nobody", "columns"], "x", "y")).Should().Throw<KeyNotFoundException>();
+    }
 }

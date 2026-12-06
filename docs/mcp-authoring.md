@@ -28,7 +28,7 @@ These work in the host's [onboarding workspace](onboarding.md), the same files a
 | `profile_extract` | Every file of an onboarding's extract, profiled with values masked, and **suggested joins**: a column whose values (nine in ten or more) are found in another file's unique, complete column is very likely a reference to it. Works before a mapping exists |
 | `read_workspace_file`, `write_workspace_file` | Read and write a source profile, mapping or onboarding. Only `.yaml` inside the workspace; an extract is never changed |
 | `run_onboarding` | Runs the onboarding, writing nothing to the new system: the run record and the rows that would not load (their codes, and messages only when raw values are allowed) |
-| `set_target_column` | Changes what fills one column and runs again; written only if the onboarding still fits, changing that one value of the mapping file |
+| `set_target_column`, `add_target_column`, `remove_target_column` | Changes, adds or removes one column and runs again; written only if the onboarding still fits, changing only that line of the mapping file |
 
 The guide is served as `exchange-docs://onboarding`.
 
