@@ -81,6 +81,20 @@ public sealed class OnboardingToolsTests
     }
 
     [Fact]
+    public async Task An_agent_can_add_a_column_and_remove_it_again()
+    {
+        await using var mcp = await ConnectAsync();
+        var before = await File.ReadAllTextAsync(MappingFile);
+
+        (await CallAsync(mcp, "add_target_column", new() { ["onboarding"] = Onboarding, ["table"] = "people", ["column"] = "phone", ["expression"] = "'unknown'" }))
+            .Should().Contain("\"passed\":true");
+        (await File.ReadAllTextAsync(MappingFile)).Should().Contain("      phone: \"'unknown'\"");
+        await CallAsync(mcp, "remove_target_column", new() { ["onboarding"] = Onboarding, ["table"] = "people", ["column"] = "phone" });
+
+        (await File.ReadAllTextAsync(MappingFile)).Should().Be(before);
+    }
+
+    [Fact]
     public async Task Only_yaml_inside_the_workspace_can_be_written()
     {
         await using var mcp = await ConnectAsync();

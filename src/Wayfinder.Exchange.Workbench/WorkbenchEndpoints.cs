@@ -11,6 +11,9 @@ namespace Wayfinder.Exchange.Workbench;
 /// <summary>A changed expression for one column.</summary>
 public sealed record ColumnEdit(string Expression);
 
+/// <summary>A new column and what fills it.</summary>
+public sealed record NewColumn(string Name, string Expression);
+
 /// <summary>
 /// The workbench's page and API. It answers only requests addressed to this machine (which stops a web page
 /// elsewhere reaching it through DNS rebinding), the page only with the session's token in its address, and
@@ -59,12 +62,13 @@ public static class WorkbenchEndpoints
 
         app.MapGet("/api/state", () => Results.Json(session.View(), Json));
         app.MapPost("/api/run", () => Results.Json(session.View(), Json));
-        app.MapPut("/api/tables/{table}/columns/{column}", (string table, string column, ColumnEdit edit) =>
-        {
-            var (view, problems) = session.SetColumn(table, column, edit.Expression);
-            return view is null ? Results.Json(new { problems }, Json, statusCode: StatusCodes.Status400BadRequest) : Results.Json(view, Json);
-        });
+        app.MapPut("/api/tables/{table}/columns/{column}", (string table, string column, ColumnEdit edit) => Answer(session.SetColumn(table, column, edit.Expression)));
+        app.MapPost("/api/tables/{table}/columns", (string table, NewColumn column) => Answer(session.AddColumn(table, column.Name, column.Expression)));
+        app.MapDelete("/api/tables/{table}/columns/{column}", (string table, string column) => Answer(session.RemoveColumn(table, column)));
     }
+
+    private static IResult Answer((WorkbenchView? View, IReadOnlyList<Wayfinder.Exchange.Blueprints.BlueprintDiagnostic> Problems) outcome) =>
+        outcome.View is null ? Results.Json(new { problems = outcome.Problems }, Json, statusCode: StatusCodes.Status400BadRequest) : Results.Json(outcome.View, Json);
 
     private static bool Matches(string? given, string token) =>
         given is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(token));

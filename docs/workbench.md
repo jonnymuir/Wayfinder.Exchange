@@ -26,17 +26,20 @@ made in an editor, by an agent through MCP, or by git show up when you choose **
 
 ## Changing a mapping
 
-Edit what fills a column and press Enter. The workbench applies the change to the mapping's text and runs
-the onboarding again:
+Edit what fills a column and press Enter, **Remove** a column, or **Add a column** under a table (its name
+field suggests the columns the new system needs that nothing fills yet). The workbench applies the change
+to the mapping's text and runs the onboarding again:
 
-- if the onboarding still fits, it writes the change to the mapping file, changing that one value and
-  nothing else (comments, order and layout are kept, so the git diff is one line), and shows the new
-  samples, checks and issues;
+- if the onboarding still fits, it writes the change to the mapping file and nothing else: a changed
+  value in place, a new column on its own line after the table's last column, a removed column with its
+  line (comments, order and layout are kept, so the git diff is one line), and shows the new samples,
+  checks and issues;
 - if it does not fit (an expression that reads a name it cannot see, say), it says why and leaves the
   file alone.
 
 A change that makes a check fail is still written: seeing that is the point. Commit the mapping when you
-are happy with it.
+are happy with it. A table whose columns are written in flow style (`columns: { a: x, b: y }`) is changed
+in the file instead (`COLUMN_EDIT_REFUSED`), as is a column that is not there (`COLUMN_NOT_FOUND`).
 
 ## Who can use it
 

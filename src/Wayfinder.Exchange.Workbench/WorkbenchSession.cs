@@ -24,7 +24,19 @@ public sealed class WorkbenchSession(string onboardingPath, string? connection, 
     }
 
     /// <returns>The new view when the change was written, or the problems that stopped it.</returns>
-    public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) SetColumn(string table, string column, string expression)
+    public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) SetColumn(string table, string column, string expression) =>
+        Apply($"targets.{table}.columns.{column}", yaml => YamlText.ReplaceValue(yaml, ["targets", table, "columns", column], expression));
+
+    /// <summary>Adds a column to a target table, after its last column.</summary>
+    public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) AddColumn(string table, string column, string expression) =>
+        Apply($"targets.{table}.columns", yaml => YamlText.AddValue(yaml, ["targets", table, "columns"], column, expression));
+
+    /// <summary>Removes a column from a target table.</summary>
+    public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) RemoveColumn(string table, string column) =>
+        Apply($"targets.{table}.columns.{column}", yaml => YamlText.RemoveValue(yaml, ["targets", table, "columns", column]));
+
+    /// <summary>Applies an edit to the mapping's text, runs it, and writes it only if the onboarding still fits.</summary>
+    private (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) Apply(string path, Func<string, string> edit)
     {
         lock (_gate)
         {
@@ -32,11 +44,11 @@ public sealed class WorkbenchSession(string onboardingPath, string? connection, 
             string changed;
             try
             {
-                changed = YamlText.ReplaceValue(inputs.MappingYaml, ["targets", table, "columns", column], expression);
+                changed = edit(inputs.MappingYaml);
             }
-            catch (KeyNotFoundException ex)
+            catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException)
             {
-                return (null, [new BlueprintDiagnostic("COLUMN_NOT_FOUND", $"targets.{table}.columns.{column}", ex.Message)]);
+                return (null, [new BlueprintDiagnostic(ex is KeyNotFoundException ? "COLUMN_NOT_FOUND" : "COLUMN_EDIT_REFUSED", path, ex.Message)]);
             }
 
             var view = Build(inputs with { MappingYaml = changed });

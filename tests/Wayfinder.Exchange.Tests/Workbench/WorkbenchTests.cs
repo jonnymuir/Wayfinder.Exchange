@@ -106,6 +106,32 @@ public sealed class WorkbenchTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_column_can_be_added_after_the_last_one_and_removed_with_its_line()
+    {
+        var before = await File.ReadAllTextAsync(MappingFile);
+
+        var added = await _client.PostAsJsonAsync("/api/tables/people/columns", new { name = "phone", expression = "'unknown'" });
+
+        added.StatusCode.Should().Be(HttpStatusCode.OK);
+        var withPhone = await File.ReadAllTextAsync(MappingFile);
+        withPhone.Should().Be(before.Replace("      source_key:    memberNo\n", "      source_key:    memberNo\n      phone: \"'unknown'\"\n", StringComparison.Ordinal));
+        Table(await added.Content.ReadFromJsonAsync<JsonElement>(), "people").GetProperty("samples")[0].GetProperty("values").GetProperty("phone").GetString().Should().Be("unknown");
+
+        (await _client.DeleteAsync("/api/tables/people/columns/phone")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await File.ReadAllTextAsync(MappingFile)).Should().Be(before);
+    }
+
+    [Fact]
+    public async Task Adding_a_column_that_is_already_there_or_does_not_fit_leaves_the_mapping_alone()
+    {
+        var before = await File.ReadAllTextAsync(MappingFile);
+
+        (await (await _client.PostAsJsonAsync("/api/tables/people/columns", new { name = "email", expression = "email" })).Content.ReadAsStringAsync()).Should().Contain("COLUMN_EDIT_REFUSED");
+        (await (await _client.PostAsJsonAsync("/api/tables/people/columns", new { name = "phone", expression = "mobile" })).Content.ReadAsStringAsync()).Should().Contain("TARGET_NAME_UNKNOWN");
+        (await File.ReadAllTextAsync(MappingFile)).Should().Be(before);
+    }
+
+    [Fact]
     public async Task Only_this_machine_with_the_token_can_use_it()
     {
         using var anonymous = _app.GetTestClient();

@@ -87,12 +87,32 @@ public static class OnboardingTools
         [Description("The target table.")] string table,
         [Description("The column, which must already be in the mapping.")] string column,
         [Description("The calculation expression, or a reference such as people(memberNo).")] string expression) =>
-        InWorkspace(options.Value, onboarding, path => SetColumn(path, ["targets", table, "columns", column], expression));
+        InWorkspace(options.Value, onboarding, path => Edit(path, yaml => YamlText.ReplaceValue(yaml, ["targets", table, "columns", column], expression)));
 
-    private static object SetColumn(string path, string[] columnPath, string expression)
+    [McpServerTool(Name = "add_target_column")]
+    [Description("Add a column to a target table in the onboarding's mapping, after its last column, and run it again. Written only if the onboarding still fits.")]
+    public static object AddTargetColumn(
+        IOptions<ExchangeMcpOptions> options,
+        [Description("The onboarding file, relative to the workspace.")] string onboarding,
+        [Description("The target table.")] string table,
+        [Description("The new column, as the new system names it.")] string column,
+        [Description("The calculation expression, or a reference such as people(memberNo).")] string expression) =>
+        InWorkspace(options.Value, onboarding, path => Edit(path, yaml => YamlText.AddValue(yaml, ["targets", table, "columns"], column, expression)));
+
+    [McpServerTool(Name = "remove_target_column")]
+    [Description("Remove a column from a target table in the onboarding's mapping, and run it again. Written only if the onboarding still fits.")]
+    public static object RemoveTargetColumn(
+        IOptions<ExchangeMcpOptions> options,
+        [Description("The onboarding file, relative to the workspace.")] string onboarding,
+        [Description("The target table.")] string table,
+        [Description("The column to remove.")] string column) =>
+        InWorkspace(options.Value, onboarding, path => Edit(path, yaml => YamlText.RemoveValue(yaml, ["targets", table, "columns", column])));
+
+    /// <summary>Applies an edit to the mapping's text, runs it, and writes it only if it still fits (a run that does not fit throws before the write).</summary>
+    private static object Edit(string path, Func<string, string> edit)
     {
         var inputs = Workspace.Load(path);
-        var changed = YamlText.ReplaceValue(inputs.MappingYaml, columnPath, expression);
+        var changed = edit(inputs.MappingYaml);
         var report = Report(OnboardingRunner.Run(inputs with { MappingYaml = changed }, TimeProvider.System), raw: false);
         File.WriteAllText(inputs.MappingPath!, changed);
         return report;
@@ -138,9 +158,15 @@ public static class OnboardingTools
         {
             return ex.Diagnostics;
         }
-        catch (Exception ex) when (ex is MappingBlueprintYamlException or KeyNotFoundException or IOException)
+        catch (Exception ex) when (ex is MappingBlueprintYamlException or KeyNotFoundException or InvalidOperationException or IOException)
         {
-            return new ToolProblem(ex is KeyNotFoundException ? "COLUMN_NOT_FOUND" : ex is IOException ? "NOT_FOUND" : "INVALID_YAML", ex.Message);
+            return new ToolProblem(ex switch
+            {
+                KeyNotFoundException => "COLUMN_NOT_FOUND",
+                InvalidOperationException => "COLUMN_EDIT_REFUSED",
+                IOException => "NOT_FOUND",
+                _ => "INVALID_YAML",
+            }, ex.Message);
         }
     }
 }
