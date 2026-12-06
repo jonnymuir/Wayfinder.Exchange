@@ -12,6 +12,10 @@ public static class ExchangeAuthoringResources
     [Description("The mapping blueprint reference: shape, record sets, columns, derived values and rules, aggregates, the result, corrections, every issue code, and what is not yet supported.")]
     public static string MappingBlueprints() => ReadEmbeddedDoc("mapping-blueprints.md");
 
+    [McpServerResource(Name = "onboarding", UriTemplate = "exchange-docs://onboarding", Title = "Onboarding", MimeType = "text/markdown")]
+    [Description("Onboarding from an incumbent system: the workspace, source profiles, mappings onto the new system's tables (expressions, references, ids, rules), onboardings (overrides, controls, reconciliations, examples, after-load checks), runs, comparing runs, loading, and every code.")]
+    public static string Onboarding() => ReadEmbeddedDoc("onboarding.md");
+
     private static string ReadEmbeddedDoc(string fileName)
     {
         var resourceName = $"{typeof(ExchangeAuthoringResources).Namespace}.docs.{fileName}";

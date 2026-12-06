@@ -21,49 +21,20 @@ public static class Workspace
 
     public static OnboardingInputs Load(string onboardingPath)
     {
-        ArgumentNullException.ThrowIfNull(onboardingPath);
-        var onboardingFile = Path.GetFullPath(onboardingPath);
-        var root = RootOf(onboardingFile);
-        var onboardingYaml = File.ReadAllText(onboardingFile);
+        var (folder, onboardingFile) = WorkspaceFolder.Locate(onboardingPath);
+        var onboardingYaml = File.ReadAllText(onboardingFile.FullName);
         var onboarding = WorkspaceYaml.Deserialize<OnboardingDefinition>(onboardingYaml, "onboarding");
-        var mappingFile = Inside(root, onboardingFile, onboarding.Mapping);
-        var mappingYaml = File.ReadAllText(mappingFile);
+        var mappingFile = folder.Resolve(onboardingFile, onboarding.Mapping);
+        var mappingYaml = File.ReadAllText(mappingFile.FullName);
         var mapping = WorkspaceYaml.Deserialize<OnboardingMapping>(mappingYaml, "mapping");
-        var sourceYaml = File.ReadAllText(Inside(root, mappingFile, mapping.Source));
-        var files = onboarding.Files.OrderBy(f => f.Key, StringComparer.Ordinal)
-            .Select(file => new ExtractFile(file.Key, Read(Inside(root, onboardingFile, file.Value)))).ToList();
-        return new OnboardingInputs(onboardingYaml, mappingYaml, sourceYaml, files) { MappingPath = mappingFile };
+        var sourceYaml = File.ReadAllText(folder.Resolve(mappingFile, mapping.Source).FullName);
+        return new OnboardingInputs(onboardingYaml, mappingYaml, sourceYaml, folder.Extract(onboardingFile, onboarding)) { MappingPath = mappingFile.FullName };
     }
 
-    private static string RootOf(string file)
+    /// <summary>Only an onboarding's extract files, for profiling before a mapping exists.</summary>
+    public static IReadOnlyList<ExtractFile> LoadExtract(string onboardingPath)
     {
-        for (var folder = Path.GetDirectoryName(file); folder is not null; folder = Path.GetDirectoryName(folder))
-        {
-            if (File.Exists(Path.Combine(folder, MarkerFile)))
-            {
-                return folder;
-            }
-        }
-
-        throw new SourceReadException("WORKSPACE_NOT_FOUND", $"No {MarkerFile} in any folder above '{file}'.");
-    }
-
-    private static string Inside(string root, string relativeTo, string path)
-    {
-        var full = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(relativeTo)!, path));
-        return full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal)
-            ? full
-            : throw new SourceReadException("WORKSPACE_PATH_OUTSIDE", $"'{path}' is outside the workspace.");
-    }
-
-    private static RawBatchSnapshot Read(string path)
-    {
-        using var stream = File.OpenRead(path);
-        return Path.GetExtension(path).ToUpperInvariant() switch
-        {
-            ".CSV" => CsvSourceReader.Read(stream),
-            ".TSV" => CsvSourceReader.Read(stream, '\t'),
-            _ => throw new SourceReadException("UNSUPPORTED_FILE_TYPE", $"'{Path.GetFileName(path)}': an extract file is .csv or .tsv."),
-        };
+        var (folder, onboardingFile) = WorkspaceFolder.Locate(onboardingPath);
+        return folder.Extract(onboardingFile, WorkspaceYaml.Deserialize<OnboardingDefinition>(File.ReadAllText(onboardingFile.FullName), "onboarding"));
     }
 }
