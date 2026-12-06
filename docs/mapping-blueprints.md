@@ -2,9 +2,17 @@
 
 A mapping blueprint says how one kind of source file maps into a target: which sheets hold which
 record sets, what each column means, how values are checked, and how rows relate. This is the
-reference for writing one, by hand or with an agent. The worked example is
-[examples/contributions](examples/contributions/contributions.yaml), and the test suite checks
-that it gives exactly [the committed result](examples/contributions/expected-result.json).
+reference for writing one, by hand or with an agent. There are two worked examples, and the test
+suite checks that each gives exactly its committed result:
+
+- [examples/contributions](examples/contributions/contributions.yaml): one CSV record set, with a
+  code lookup, derived values and rules ([result](examples/contributions/expected-result.json)).
+- [examples/membership](examples/membership/membership.yaml): a two-sheet workbook of members and
+  their salary history, linked as parent and child, so a member and their salaries commit together
+  or not at all ([result](examples/membership/expected-result.json)). The workbook is built by the
+  test suite from [Members.csv](examples/membership/Members.csv) and
+  [Salaries.csv](examples/membership/Salaries.csv), one file per sheet, so the example stays
+  readable text.
 
 ## Running one
 

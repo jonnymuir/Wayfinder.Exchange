@@ -77,7 +77,7 @@ public class AggregateTests
             [["Member Ref", "Amount"], ["M9", N("100")]]);
 
         var orphan = result.Row("Salary history!R2");
-        orphan.Codes().Should().Equal("ORPHAN_ROW");
+        orphan.Issues.Single().Should().BeEquivalentTo(new { Code = "ORPHAN_ROW", Cell = "Salary history!A2", RawValue = "M9" });
         orphan.AggregateKey.Should().BeNull();
         result.Row("Members!R2").Status.Should().Be(RowStatus.Clean);
     }
@@ -89,9 +89,19 @@ public class AggregateTests
             [["Member Ref", "Salary"], ["M1", N("30000")], ["M1", N("31000")]],
             [["Member Ref", "Amount"], ["M1", N("100")]]);
 
-        result.Row("Members!R2").Codes().Should().Equal("DUPLICATE_KEY");
-        result.Row("Members!R3").Codes().Should().Equal("DUPLICATE_KEY");
-        result.Row("Salary history!R2").Codes().Should().Equal("AMBIGUOUS_PARENT");
+        result.Row("Members!R2").Issues.Single().Should().BeEquivalentTo(new { Code = "DUPLICATE_KEY", Cell = "Members!A2", RawValue = "M1" });
+        result.Row("Members!R3").Issues.Single().Should().BeEquivalentTo(new { Code = "DUPLICATE_KEY", Cell = "Members!A3", RawValue = "M1" });
+        result.Row("Salary history!R2").Issues.Single().Should().BeEquivalentTo(new { Code = "AMBIGUOUS_PARENT", Cell = "Salary history!A2", RawValue = "M1" });
+    }
+
+    [Fact]
+    public void A_root_row_with_no_business_key_is_an_error_at_its_key_cell()
+    {
+        var result = Run([["Member Ref", "Salary"], ["M1", N("30000")], [null, N("31000")]], [["Member Ref", "Amount"]]);
+
+        var keyless = result.Row("Members!R3");
+        keyless.Codes().Should().Equal("REQUIRED_MISSING", "ROW_KEY_MISSING");
+        keyless.Issues[1].Cell.Should().Be("Members!A3");
     }
 
     [Fact]

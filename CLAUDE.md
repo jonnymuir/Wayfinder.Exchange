@@ -38,9 +38,13 @@ node scripts/check-doc-links.mjs
 dotnet run --project src/Wayfinder.Exchange.Cli -- simulate docs/examples/contributions/contributions.csv docs/examples/contributions/contributions.yaml
 ```
 
-The worked example in `docs/examples/contributions/` is the golden fixture: `DeterminismTests`
-checks the simulator gives exactly `expected-result.json`. When a deliberate change alters the
-result, regenerate it with the CLI's `--out` and review the diff in the PR.
+The worked examples in `docs/examples/` are golden fixtures: `DeterminismTests` checks the
+simulator gives exactly each one's `expected-result.json`. When a deliberate change alters a
+result, regenerate it with the CLI's `--out` and review the diff in the PR. The membership example
+is a workbook built from one CSV per sheet; a test run writes it to
+`tests/Wayfinder.Exchange.Tests/bin/Release/net10.0/examples/membership/membership.xlsx`, which is
+the file to run the CLI against. `Support/Workbooks.cs` fixes zip entry times and relationship ids,
+so the same sheets always give the same bytes and file hash.
 
 ## Releasing
 
