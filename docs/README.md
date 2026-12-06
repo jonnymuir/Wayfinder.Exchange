@@ -13,3 +13,5 @@
 The worked examples in [examples/contributions](examples/contributions/contributions.yaml) (CSV) and
 [examples/membership](examples/membership/membership.yaml) (a two-sheet workbook) are executed by the
 test suite.
+
+Proposals, not yet built: [a target-shaped onboarding package and a mapping workbench](proposals/target-shaped-mapping.md).
