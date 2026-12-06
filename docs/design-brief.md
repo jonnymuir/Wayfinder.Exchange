@@ -45,7 +45,7 @@ than grow a second workflow, queue or review UI. The fit, checked against Wayfin
 | Human corrections with an audit trail | `BulkDatasetRowCorrection`: an overlay with who and when, never an in-place edit | The bridge reads corrections straight from the store. Lineage for a corrected value names the person as well as the cell. |
 | Deterministic replay | A revalidate route back to the split | Exchange overlays the corrections on its immutable snapshot and re-runs the same blueprint version (see [3.3](#33-complex-datasets-record-sets-and-aggregates)). |
 | Work allocation and caseworker queues | Worklist, team assignment, work allocation | Review stages sit in a caseworker queue like any other stage. |
-| Row-level expressions | The calculation language: total, side-effect-free, `decimal` arithmetic, regex with a timeout | Derivations, conditional mappings and cross-field rules are calculation expressions, evaluated by `CalculationEvaluator` from the `Wayfinder` package. No second expression language. It gains text and date functions and function packs upstream ([proposal](calculation-language-extensions.md)). |
+| Row-level expressions | The calculation language: total, side-effect-free, `decimal` arithmetic, regex with a timeout | Derivations, conditional mappings and cross-field rules are calculation expressions, evaluated by `CalculationEvaluator` from the `Wayfinder` package. No second expression language. Its text and date functions, code tables and function packs were added upstream for Exchange, in Wayfinder 0.29 ([guide](https://github.com/jonnymuir/Wayfinder/blob/main/docs/guides/calculation-language.md)). |
 | Mock before live | Mock support systems | The reference app runs end to end against a mock target before SQL Server exists. |
 | AI authoring over MCP | `Wayfinder.Engine.Mcp` and guides served as MCP resources | `Wayfinder.Exchange.Mcp` follows the same pattern and serves its own guides the same way. |
 
@@ -116,9 +116,9 @@ serializer. It has four parts:
 4. **Target plan:** target tables in write order, merge keys, effective dating and the audit
    columns to stamp.
 
-Types, date formats and code lookups are declarative properties of a column. Code lookups compile to
-text-keyed calculation tables, and derived values use the calculation language, extended as in
-[the calculation language proposal](calculation-language-extensions.md).
+Types, date formats and code lookups are declarative properties of a column. A blueprint's lookups
+are also calculation code tables, so expressions can call `lookup()` on them, and derived values use
+the calculation language (see [Mapping blueprints](mapping-blueprints.md#derived-values-and-rules)).
 
 ### 3.3 Complex datasets: record sets and aggregates
 
@@ -275,6 +275,5 @@ named up front:
 2. **Re-sorted re-uploads.** Row keys are source coordinates, which survive correction rounds but
    not a wholesale re-upload of a re-sorted file. A re-upload is treated as a new batch. Is that
    acceptable, or do some feeds need a business key to carry corrections across uploads?
-3. **Missing values in expressions.** See the [calculation language proposal](calculation-language-extensions.md#open-questions).
-4. **Legacy `.xls`.** Not supported. `DocumentFormat.OpenXml` reads `.xlsx` only, and `.xls` would
+3. **Legacy `.xls`.** Not supported. `DocumentFormat.OpenXml` reads `.xlsx` only, and `.xls` would
    need another dependency. It is added only if a real feed needs it.

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Wayfinder.Services;
+using Wayfinder.Services.Calculations;
 
 namespace Wayfinder.Exchange.Blueprints;
 
@@ -12,13 +13,14 @@ public sealed record BlueprintDiagnostic(string Code, string Path, string Messag
 /// </summary>
 public static class MappingBlueprintValidator
 {
-    public static IReadOnlyList<BlueprintDiagnostic> Validate(MappingBlueprint blueprint)
+    /// <param name="functions">The function packs the host installed; the built-in functions only when null.</param>
+    public static IReadOnlyList<BlueprintDiagnostic> Validate(MappingBlueprint blueprint, CalculationFunctionRegistry? functions = null)
     {
         ArgumentNullException.ThrowIfNull(blueprint);
-        return new ValidationPass(blueprint).Run();
+        return new ValidationPass(blueprint, functions ?? CalculationFunctionRegistry.Core).Run();
     }
 
-    private sealed class ValidationPass(MappingBlueprint blueprint)
+    private sealed class ValidationPass(MappingBlueprint blueprint, CalculationFunctionRegistry functions)
     {
         private readonly Diagnostics _diagnostics = new();
         private readonly HashSet<string> _recordSetKeys = new(StringComparer.Ordinal);
@@ -29,6 +31,8 @@ public static class MappingBlueprintValidator
             _diagnostics.Flag(string.IsNullOrWhiteSpace(blueprint.Key), new("KEY_MISSING", "key", "Give the blueprint a key."));
             _diagnostics.Flag(blueprint.Version < 1, new("VERSION_INVALID", "version", "The version must be a whole number of 1 or more."));
             _diagnostics.Flag(blueprint.RecordSets.Count == 0, new("NO_RECORD_SETS", "recordSets", "Declare at least one record set."));
+            ValidateRequires();
+            var expressions = new ExpressionValidator(blueprint, functions, _diagnostics);
             for (var i = 0; i < blueprint.RecordSets.Count; i++)
             {
                 var recordSet = blueprint.RecordSets[i];
@@ -36,10 +40,22 @@ public static class MappingBlueprintValidator
                 ValidateIdentity(recordSet, path);
                 ValidateColumns(recordSet, path);
                 ValidateParent(i, path);
-                ExpressionValidator.Validate(blueprint, recordSet, path, _diagnostics);
+                expressions.Validate(recordSet, path);
             }
 
             return _diagnostics.All;
+        }
+
+        private void ValidateRequires()
+        {
+            for (var i = 0; i < blueprint.Requires.Count; i++)
+            {
+                var requirement = blueprint.Requires[i];
+                var available = functions.Packs.TryGetValue(requirement.Pack, out var pack) ? $"version {pack.Version}" : "no such pack";
+                _diagnostics.Flag(
+                    pack?.Version != requirement.Version,
+                    new("PACK_UNAVAILABLE", $"requires[{i}]", $"This blueprint requires version {requirement.Version} of the '{requirement.Pack}' function pack, but this host has {available}."));
+            }
         }
 
         private void ValidateIdentity(RecordSetDefinition recordSet, string path)

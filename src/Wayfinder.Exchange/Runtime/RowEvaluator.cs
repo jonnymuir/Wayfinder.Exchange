@@ -44,7 +44,7 @@ internal sealed class RowEvaluator(MappingBlueprint blueprint, ExpressionRunner 
             var outcome = expressions.Evaluate(derived.Expression, scope);
             AddExpressionError(outcome, derived.Key, issues);
             values[derived.Key] = outcome.Value;
-            scope[derived.Key] = ExpressionRunner.ToScopeValue(outcome.Value);
+            scope[derived.Key] = outcome.Value;
         }
 
         foreach (var rule in recordSet.Rules)
@@ -184,7 +184,7 @@ internal sealed class RowEvaluator(MappingBlueprint blueprint, ExpressionRunner 
 
     private static Dictionary<string, object?> BuildScope(OrderedDictionary<string, object?> values, IReadOnlyDictionary<string, object?>? parent)
     {
-        var scope = values.ToDictionary(pair => pair.Key, pair => ExpressionRunner.ToScopeValue(pair.Value), StringComparer.Ordinal);
+        var scope = values.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         if (parent is not null)
         {
             scope[ExpressionNames.Parent] = parent;

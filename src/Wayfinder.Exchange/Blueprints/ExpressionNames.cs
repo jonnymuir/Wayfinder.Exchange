@@ -15,6 +15,15 @@ public static class ExpressionNames
         return names;
     }
 
+    /// <summary>Every function call in an expression, outermost first.</summary>
+    public static IEnumerable<CalcNode.FunctionCall> Calls(CalcNode node) => node switch
+    {
+        CalcNode.FunctionCall call => call.Args.SelectMany(Calls).Prepend(call),
+        CalcNode.Unary unary => Calls(unary.Operand),
+        CalcNode.Binary binary => Calls(binary.Left).Concat(Calls(binary.Right)),
+        _ => [],
+    };
+
     private static void Walk(CalcNode node, SortedSet<string> names)
     {
         switch (node)
