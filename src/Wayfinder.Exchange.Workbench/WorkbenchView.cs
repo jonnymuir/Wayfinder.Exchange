@@ -1,0 +1,51 @@
+using Wayfinder.Exchange.Blueprints;
+using Wayfinder.Exchange.Onboarding;
+
+namespace Wayfinder.Exchange.Workbench;
+
+/// <summary>What the workbench shows: the onboarding, its sources and tables, the last run's checks and issues, or the problems stopping it running.</summary>
+public sealed record WorkbenchView(
+    Summary Onboarding,
+    IReadOnlyList<SourceView> Sources,
+    IReadOnlyList<TableView> Tables,
+    CheckOutcomes? Checks,
+    IReadOnlyDictionary<string, int> IssuesByCode,
+    IReadOnlyList<IssueRow> Issues,
+    IReadOnlyList<BlueprintDiagnostic> Problems);
+
+/// <summary>Which onboarding, mapping and source profile, and whether the last run passed.</summary>
+public sealed record Summary(string Key, int Version, string? Title, string Mapping, string Source, string MappingFile, bool Passed);
+
+/// <summary>One extract file: its rows, and each column with whether anything in the mapping reads it.</summary>
+public sealed record SourceView(string File, int Rows, IReadOnlyList<SourceColumnView> Columns);
+
+public sealed record SourceColumnView(string Name, string Header, string Type, string? Lookup, bool Used);
+
+/// <summary>One target table: where it is filled from, its key and id, its counts, each column, the required columns nothing fills, and a few sample rows.</summary>
+public sealed record TableView(
+    string Table,
+    string From,
+    string Key,
+    string Id,
+    int Rows,
+    int WouldLoad,
+    IReadOnlyList<ColumnView> Columns,
+    IReadOnlyList<string> UnfilledRequired,
+    IReadOnlyList<SampleRow> Samples);
+
+/// <summary>One target column: its expression, what it reads, and the database column it goes in when the schema is known.</summary>
+public sealed record ColumnView(string Name, string Expression, bool Reference, IReadOnlyList<string> Reads, string? DatabaseType, bool? Required);
+
+/// <summary>A sample target row: its source row, status, values, and for each column the source values it read.</summary>
+public sealed record SampleRow(
+    string SourceRow,
+    string Key,
+    string Status,
+    IReadOnlyDictionary<string, string?> Values,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> Inputs,
+    IReadOnlyList<string> Issues);
+
+/// <summary>A row that would not load, and why.</summary>
+public sealed record IssueRow(string Table, string Key, string SourceRow, string Status, IReadOnlyList<IssueText> Issues);
+
+public sealed record IssueText(string Code, string Message);

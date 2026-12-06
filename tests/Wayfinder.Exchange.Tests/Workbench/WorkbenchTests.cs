@@ -1,0 +1,120 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using FluentAssertions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Wayfinder.Exchange.Workbench;
+
+namespace Wayfinder.Exchange.Tests.Workbench;
+
+/// <summary>
+/// The workbench shows the onboarding column by column with sample rows, and a column edit is written to the
+/// mapping, changing that one value, only when the onboarding still fits. Only this machine, with the
+/// session's token, can use it.
+/// </summary>
+public sealed class WorkbenchTests : IAsyncDisposable
+{
+    private const string Token = "test-token";
+    private readonly string _workspace = CopyWorkspace();
+    private readonly WebApplication _app;
+    private readonly HttpClient _client;
+
+    public WorkbenchTests()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseTestServer();
+        _app = builder.Build();
+        _app.MapWorkbench(new WorkbenchSession(Path.Combine(_workspace, "onboardings", "juggling-club", "onboarding.yaml"), null, TimeProvider.System), Token);
+        _app.StartAsync().GetAwaiter().GetResult();
+        _client = _app.GetTestClient();
+        _client.DefaultRequestHeaders.Add(WorkbenchEndpoints.TokenHeader, Token);
+    }
+
+    public async ValueTask DisposeAsync() => await _app.DisposeAsync();
+
+    private string MappingFile => Path.Combine(_workspace, "incumbents", "oldclub", "mapping.yaml");
+
+    private static string CopyWorkspace()
+    {
+        var source = Path.Combine("examples", "juggling-club");
+        var target = Directory.CreateTempSubdirectory("exchange-workbench").FullName;
+        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var to = Path.Combine(target, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Copy(file, to);
+        }
+
+        return target;
+    }
+
+    private async Task<JsonElement> StateAsync() => await _client.GetFromJsonAsync<JsonElement>("/api/state");
+
+    private Task<HttpResponseMessage> EditAsync(string table, string column, string expression) =>
+        _client.PutAsJsonAsync($"/api/tables/{table}/columns/{column}", new { expression });
+
+    private static JsonElement Table(JsonElement view, string name) => view.GetProperty("tables").EnumerateArray().Single(t => t.GetProperty("table").GetString() == name);
+
+    [Fact]
+    public async Task It_shows_each_column_with_what_fills_it_and_the_source_values_it_read()
+    {
+        var people = Table(await StateAsync(), "people");
+
+        people.GetProperty("columns").EnumerateArray().Single(c => c.GetProperty("name").GetString() == "first_name").GetProperty("expression").GetString().Should().Be("trim(firstName)");
+        var ada = people.GetProperty("samples")[0];
+        ada.GetProperty("inputs").GetProperty("first_name").GetProperty("firstName").GetString().Should().Be("Ada");
+        ada.GetProperty("inputs").GetProperty("club_id").GetProperty("clubId").GetString().Should().Be("42");
+        ada.GetProperty("values").GetProperty("member_number").GetString().Should().Be("JC0001");
+    }
+
+    [Fact]
+    public async Task A_column_edit_changes_exactly_that_line_of_the_mapping_and_runs_again()
+    {
+        var before = await File.ReadAllTextAsync(MappingFile);
+
+        var response = await EditAsync("people", "first_name", "upper(trim(firstName))");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await File.ReadAllTextAsync(MappingFile)).Should().Be(before.Replace("first_name:    trim(firstName)", "first_name:    upper(trim(firstName))", StringComparison.Ordinal));
+        var view = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Table(view, "people").GetProperty("samples")[0].GetProperty("values").GetProperty("first_name").GetString().Should().Be("ADA");
+        view.GetProperty("checks").GetProperty("examples").EnumerateArray().Should().Contain(e => !e.GetProperty("passed").GetBoolean(), "Dev's example expects 'Dev'");
+    }
+
+    [Fact]
+    public async Task An_edit_that_does_not_fit_is_refused_and_the_mapping_is_left_alone()
+    {
+        var before = await File.ReadAllTextAsync(MappingFile);
+
+        var response = await EditAsync("people", "first_name", "trim(forename)");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("TARGET_NAME_UNKNOWN");
+        (await File.ReadAllTextAsync(MappingFile)).Should().Be(before);
+    }
+
+    [Fact]
+    public async Task A_source_column_nothing_reads_any_more_is_shown_as_unused()
+    {
+        (await EditAsync("people", "last_name", "'Unknown'")).EnsureSuccessStatusCode();
+
+        var members = (await StateAsync()).GetProperty("sources").EnumerateArray().Single(s => s.GetProperty("file").GetString() == "members");
+
+        members.GetProperty("columns").EnumerateArray().Where(c => !c.GetProperty("used").GetBoolean()).Select(c => c.GetProperty("name").GetString()).Should().Equal("surname");
+    }
+
+    [Fact]
+    public async Task Only_this_machine_with_the_token_can_use_it()
+    {
+        using var anonymous = _app.GetTestClient();
+
+        (await anonymous.GetAsync("/api/state")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await anonymous.GetAsync("/")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await anonymous.GetAsync($"/?token={Token}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        using var rebound = new HttpRequestMessage(HttpMethod.Get, $"/?token={Token}");
+        rebound.Headers.Host = "attacker.example";
+        (await anonymous.SendAsync(rebound)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+}

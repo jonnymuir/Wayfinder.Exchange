@@ -22,6 +22,7 @@
     <ProjectReference Include="../Wayfinder.Exchange/Wayfinder.Exchange.csproj" />
     <ProjectReference Include="../Wayfinder.Exchange.Excel/Wayfinder.Exchange.Excel.csproj" />
     <ProjectReference Include="../Wayfinder.Exchange.SqlServer/Wayfinder.Exchange.SqlServer.csproj" />
+    <ProjectReference Include="../Wayfinder.Exchange.Workbench/Wayfinder.Exchange.Workbench.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -12,7 +12,8 @@ CSV and `.xlsx` readers, record sets and aggregates, a deterministic simulator w
 MCP authoring tools for agents, a SQL Server target, and Exchange running inside Wayfinder as a
 support system (try it in the [reference app](docs/reference-app.md)), and
 [onboarding](docs/onboarding.md): a source profile, a mapping onto the new system's tables, and an
-onboarding with overrides, controls, reconciliations and worked examples, run from one command.
+onboarding with overrides, controls, reconciliations and worked examples, run from one command, loaded
+into SQL Server, compared run to run, and shown in a local [mapping workbench](docs/workbench.md).
 
 ```bash
 dotnet run --project src/Wayfinder.Exchange.Cli -- run \

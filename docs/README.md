@@ -3,6 +3,7 @@
 | Document | What it covers |
 |---|---|
 | [Onboarding](onboarding.md) | Workspaces: a source profile, a mapping onto the new system's tables, and an onboarding with its overrides, controls, reconciliations and examples; runs and run records |
+| [The mapping workbench](workbench.md) | A local page for seeing an onboarding column by column with sample rows, checks and issues, and changing what fills a column |
 | [Mapping blueprints](mapping-blueprints.md) | Reference: writing a blueprint, running it, the result, every issue code, and what is not yet supported |
 | [The SQL Server target](sql-server-target.md) | Binding record sets to tables, how a commit is staged, merged, effective dated and audited, and replaying a batch |
 | [Authoring blueprints with an agent (MCP)](mcp-authoring.md) | The MCP tools, how values are masked, and how a host serves them |

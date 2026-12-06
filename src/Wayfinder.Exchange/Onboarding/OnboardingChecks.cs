@@ -37,7 +37,7 @@ internal sealed class OnboardingChecks(OnboardingDefinition onboarding, SourcePr
     public IReadOnlyList<ReconcileOutcome> Reconciliations() => [.. onboarding.Reconcile.Select(item =>
     {
         var actual = Loaded(item.Target)
-            .GroupBy(row => Text(runner.Evaluate(item.GroupBy, row.Values).Value) ?? "", StringComparer.Ordinal)
+            .GroupBy(row => ValueText.Of(runner.Evaluate(item.GroupBy, row.Values).Value) ?? "", StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Sum(row => Number(row.Values.GetValueOrDefault(item.Sum))), StringComparer.Ordinal);
         var groups = item.Expect.Keys.Concat(actual.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
             .Select(g => new ReconcileGroup(g, item.Expect.GetValueOrDefault(g), actual.GetValueOrDefault(g), actual.GetValueOrDefault(g) - item.Expect.GetValueOrDefault(g)))
@@ -68,22 +68,12 @@ internal sealed class OnboardingChecks(OnboardingDefinition onboarding, SourcePr
             }
 
             mismatches.AddRange(expected
-                .Where(pair => !Same(pair.Value, Text(row.Values.GetValueOrDefault(pair.Key))))
-                .Select(pair => new ExampleMismatch(table, pair.Key, pair.Value, Text(row.Values.GetValueOrDefault(pair.Key)))));
+                .Where(pair => !Same(pair.Value, ValueText.Of(row.Values.GetValueOrDefault(pair.Key))))
+                .Select(pair => new ExampleMismatch(table, pair.Key, pair.Value, ValueText.Of(row.Values.GetValueOrDefault(pair.Key)))));
         }
 
         return new ExampleOutcome(example.Name, mismatches.Count == 0, mismatches);
     }
-
-    /// <summary>A value as the result writes it: dates as yyyy-MM-dd, numbers and GUIDs invariantly.</summary>
-    public static string? Text(object? value) => value switch
-    {
-        null => null,
-        DateOnly date => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        bool flag => flag ? "true" : "false",
-        IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
-        _ => value.ToString(),
-    };
 
     private static bool Same(string expected, string? actual) =>
         decimal.TryParse(expected, NumberStyles.Number, CultureInfo.InvariantCulture, out var e) && decimal.TryParse(actual, NumberStyles.Number, CultureInfo.InvariantCulture, out var a)

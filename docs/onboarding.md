@@ -137,6 +137,11 @@ afterLoad:
 - **After-load checks** are queries run against the new system's database as the load leaves it (see
   [checking and loading](#checking-against-the-new-system-and-loading)).
 
+## Seeing and changing it
+
+The [mapping workbench](workbench.md) shows an onboarding column by column, with sample rows before and
+after each transform, its checks and its issues, and writes a changed column back to the mapping.
+
 ## Runs
 
 A run writes nothing to the new system. `run --out <folder>` writes:
