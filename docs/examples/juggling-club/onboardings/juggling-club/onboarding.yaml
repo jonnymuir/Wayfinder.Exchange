@@ -1,0 +1,58 @@
+key: juggling-club
+version: 1
+title: Onboarding the juggling club from OldClub
+mapping: ../../incumbents/oldclub/mapping.yaml
+files:
+  members:   extract/members.csv
+  addresses: extract/addresses.csv
+  payments:  extract/payments.csv
+constants:
+  clubId: 42
+overrides:
+  - file: members
+    key: JC0004
+    column: dateOfBirth
+    value: 14/02/1987
+    reason: OldClub holds the year as 1887. The membership form says 1987; confirmed by the club secretary.
+    by: data.officer
+    on: 2026-11-30
+  - file: members
+    key: JC0007
+    column: grade
+    value: I
+    reason: Grade X is OldClub's placeholder for "not yet assessed". The coaching lead assessed Gita as Intermediate.
+    by: data.officer
+    on: 2026-12-01
+  - file: payments
+    key: R1012
+    column: amount
+    value: '45.00'
+    reason: Typed with a letter O in OldClub. The bank statement shows £45.00.
+    by: data.officer
+    on: 2026-12-01
+controls:
+  - { name: Members in OldClub, rows: people, expect: 10 }
+  - { name: Addresses in OldClub, rows: addresses, expect: 10 }
+  - { name: Payments in OldClub, rows: payments, expect: 12 }
+  - { name: Subscriptions received, sum: payments.amount, expect: 495.00 }
+reconcile:
+  - name: Subscriptions by month
+    target: payments
+    groupBy: "concat(text(year(paid_on), 0), '-', padLeft(text(month(paid_on), 0), 2, '0'))"
+    sum: amount
+    expect: { 2026-01: 375.00, 2026-02: 120.00 }
+examples:
+  - name: Dev's corrected date of birth
+    source: { members: JC0004 }
+    expect:
+      people:      { first_name: Dev, last_name: Raman, date_of_birth: 1987-02-14, club_id: 42 }
+      memberships: { grade: Advanced, status: Active, joined_on: 2012-06-01 }
+  - name: Ada's grade code becomes its name
+    source: { members: JC0001 }
+    expect:
+      people:      { member_number: JC0001, email: ada.fenwick@example.org }
+      memberships: { grade: Advanced }
+afterLoad:
+  - name: Every person has an address
+    sql: SELECT COUNT(*) FROM people p WHERE NOT EXISTS (SELECT 1 FROM addresses a WHERE a.person_id = p.id)
+    expect: 0

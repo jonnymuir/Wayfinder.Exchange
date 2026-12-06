@@ -1,0 +1,1328 @@
+{
+  "onboardingKey": "juggling-club",
+  "sources": {
+    "blueprintKey": "oldclub",
+    "blueprintVersion": 1,
+    "blueprintHash": "aad78cf2a0fdc1b6443dc015a464abab0b51eddde8a5bfa0e8b14bd081fd56a7",
+    "sourceFileHash": "1db721595bbce1e44b08ef90dc7515e18101f0fb23a76d533b16fca03b0f1eda",
+    "status": "Completed",
+    "batchIssues": [],
+    "summary": {
+      "totalRows": 32,
+      "cleanRows": 32,
+      "warningRows": 0,
+      "errorRows": 0,
+      "heldRows": 0,
+      "committableAggregates": 10,
+      "heldAggregates": 0
+    },
+    "recordSets": [
+      {
+        "key": "members",
+        "rows": [
+          {
+            "rowKey": "members!R2",
+            "sourceRow": 2,
+            "status": "Clean",
+            "aggregateKey": "members!R2",
+            "values": {
+              "memberNo": "JC0001",
+              "firstName": "Ada",
+              "surname": "Fenwick",
+              "dateOfBirth": "1990-05-03",
+              "joined": "2015-01-12",
+              "grade": "Advanced",
+              "email": "ada.fenwick@example.org"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "members!R3",
+            "sourceRow": 3,
+            "status": "Clean",
+            "aggregateKey": "members!R3",
+            "values": {
+              "memberNo": "JC0002",
+              "firstName": "Bram",
+              "surname": "Okafor",
+              "dateOfBirth": "1985-11-21",
+              "joined": "2016-03-02",
+              "grade": "Intermediate",
+              "email": "bram.okafor@example.org"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "members!R4",
+            "sourceRow": 4,
+            "status": "Clean",
+            "aggregateKey": "members!R4",
+            "values": {
+              "memberNo": "JC0003",
+              "firstName": "Cleo",
+              "surname": "Marsh",
+              "dateOfBirth": "2001-07-09",
+              "joined": "2019-09-15",
+              "grade": "Beginner",
+              "email": "cleo.marsh@example.org"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "members!R5",
+            "sourceRow": 5,
+            "status": "Clean",
+            "aggregateKey": "members!R5",
+            "values": {
+              "memberNo": "JC0004",
+              "firstName": "Dev",
+              "surname": "Raman",
+              "dateOfBirth": "1987-02-14",
+              "joined": "2012-06-01",
+              "grade": "Advanced",
+              "email": "dev.raman@example.org"
+            },
+            "issues": [],
+            "corrections": [
+              {
+                "rowKey": "members!R5",
+                "column": "dateOfBirth",
+                "value": "14/02/1987",
+                "correctedBy": "data.officer",
+                "correctedAt": "2026-11-30T00:00:00+00:00"
+              }
+            ]
+          },
+          {
+            "rowKey": "members!R6",
+            "sourceRow": 6,
+            "status": "Clean",
+            "aggregateKey": "members!R6",
+            "values": {
+              "memberNo": "JC0005",
+              "firstName": "Esme",
+              "surname": "Clarke",
+              "dateOfBirth": "1978-12-30",
+              "joined": "2010-04-20",
+              "grade": "Intermediate",
+              "email": "esme.clarke@example.org"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "members!R7",
+            "sourceRow": 7,
+            "status": "Clean",
+            "aggregateKey": "members!R7",
+            "values": {
+              "memberNo": "JC0006",
+              "firstName": "Finn",
+              "surname": "Doyle",
+              "dateOfBirth": "1995-08-17",
+              "joined": "2020-11-11",
+              "grade": "Beginner",
+              "email": "finn.doyle@example.org"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "members!R8",
+            "sourceRow": 8,
+            "status": "Clean",
+            "aggregateKey": "members!R8",
+            "values": {
+              "memberNo": "JC0007",
+              "firstName": "Gita",
+              "surname": "Shah",
+              "dateOfBirth": "1992-03-05",
+              "joined": "2017-07-07",
+              "grade": "Intermediate",
+              "email": "gita.shah@example.org"
+            },
+            "issues": [],
+            "corrections": [
+              {
+                "rowKey": "members!R8",
+                "column": "grade",
+                "value": "I",
+                "correctedBy": "data.officer",
+                "correctedAt": "2026-12-01T00:00:00+00:00"
+              }
+            ]
+          },
+          {
+            "rowKey": "members!R9",
+            "sourceRow": 9,
+            "status": "Clean",
+            "aggregateKey": "members!R9",
+            "values": {
+              "memberNo": "JC0008",
+              "firstName": "Hugo",
+              "surname": "Brandt",
+              "dateOfBirth": "1969-10-22",
+              "joined": "2008-02-03",
+              "grade": "Advanced",
+              "email": "hugo.brandt@example.org"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "members!R10",
+            "sourceRow": 10,
+            "status": "Clean",
+            "aggregateKey": "members!R10",
+            "values": {
+              "memberNo": "JC0009",
+              "firstName": "Isla",
+              "surname": "Moreno",
+              "dateOfBirth": "2004-04-11",
+              "joined": "2022-03-19",
+              "grade": "Beginner",
+              "email": "isla.moreno@example.org"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "members!R11",
+            "sourceRow": 11,
+            "status": "Clean",
+            "aggregateKey": "members!R11",
+            "values": {
+              "memberNo": "JC0010",
+              "firstName": "Jonah",
+              "surname": "Pike",
+              "dateOfBirth": "1988-06-28",
+              "joined": "2014-05-25",
+              "grade": "Intermediate",
+              "email": "jonah.pike@example.org"
+            },
+            "issues": []
+          }
+        ]
+      },
+      {
+        "key": "addresses",
+        "rows": [
+          {
+            "rowKey": "addresses!R2",
+            "sourceRow": 2,
+            "status": "Clean",
+            "aggregateKey": "members!R2",
+            "values": {
+              "memberNo": "JC0001",
+              "line1": "4 Hoop Lane",
+              "town": "Leeds",
+              "postcode": "ls6 2ab"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "addresses!R3",
+            "sourceRow": 3,
+            "status": "Clean",
+            "aggregateKey": "members!R3",
+            "values": {
+              "memberNo": "JC0002",
+              "line1": "17 Club Street",
+              "town": "Leeds",
+              "postcode": "LS7 1CD"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "addresses!R4",
+            "sourceRow": 4,
+            "status": "Clean",
+            "aggregateKey": "members!R4",
+            "values": {
+              "memberNo": "JC0003",
+              "line1": "9 Diabolo Way",
+              "town": "Bradford",
+              "postcode": "BD1 4EF"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "addresses!R5",
+            "sourceRow": 5,
+            "status": "Clean",
+            "aggregateKey": "members!R5",
+            "values": {
+              "memberNo": "JC0004",
+              "line1": "22 Poi Road",
+              "town": "Wakefield",
+              "postcode": "WF1 2GH"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "addresses!R6",
+            "sourceRow": 6,
+            "status": "Clean",
+            "aggregateKey": "members!R6",
+            "values": {
+              "memberNo": "JC0005",
+              "line1": "3 Cascade Close",
+              "town": "Leeds",
+              "postcode": "LS8 3JK"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "addresses!R7",
+            "sourceRow": 7,
+            "status": "Clean",
+            "aggregateKey": "members!R7",
+            "values": {
+              "memberNo": "JC0006",
+              "line1": "51 Devil Stick Drive",
+              "town": "Harrogate",
+              "postcode": "hg1 5lm"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "addresses!R8",
+            "sourceRow": 8,
+            "status": "Clean",
+            "aggregateKey": "members!R8",
+            "values": {
+              "memberNo": "JC0007",
+              "line1": "8 Mills Mess Mews",
+              "town": "York",
+              "postcode": "YO1 7NP"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "addresses!R9",
+            "sourceRow": 9,
+            "status": "Clean",
+            "aggregateKey": "members!R9",
+            "values": {
+              "memberNo": "JC0008",
+              "line1": "12 Siteswap Square",
+              "town": "Leeds",
+              "postcode": "LS2 9QR"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "addresses!R10",
+            "sourceRow": 10,
+            "status": "Clean",
+            "aggregateKey": "members!R10",
+            "values": {
+              "memberNo": "JC0009",
+              "line1": "6 Flash Place",
+              "town": "Otley",
+              "postcode": "LS21 1ST"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "addresses!R11",
+            "sourceRow": 11,
+            "status": "Clean",
+            "aggregateKey": "members!R11",
+            "values": {
+              "memberNo": "JC0010",
+              "line1": "30 Fountain Gardens",
+              "town": "Leeds",
+              "postcode": "LS6 4UV"
+            },
+            "issues": []
+          }
+        ]
+      },
+      {
+        "key": "payments",
+        "rows": [
+          {
+            "rowKey": "payments!R2",
+            "sourceRow": 2,
+            "status": "Clean",
+            "aggregateKey": "members!R2",
+            "values": {
+              "receiptNo": "R1001",
+              "memberNo": "JC0001",
+              "paidOn": "2026-01-05",
+              "amount": 45.00,
+              "method": "Standing order"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "payments!R3",
+            "sourceRow": 3,
+            "status": "Clean",
+            "aggregateKey": "members!R3",
+            "values": {
+              "receiptNo": "R1002",
+              "memberNo": "JC0002",
+              "paidOn": "2026-01-05",
+              "amount": 45.00,
+              "method": "Standing order"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "payments!R4",
+            "sourceRow": 4,
+            "status": "Clean",
+            "aggregateKey": "members!R4",
+            "values": {
+              "receiptNo": "R1003",
+              "memberNo": "JC0003",
+              "paidOn": "2026-01-12",
+              "amount": 30.00,
+              "method": "Cash"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "payments!R5",
+            "sourceRow": 5,
+            "status": "Clean",
+            "aggregateKey": "members!R5",
+            "values": {
+              "receiptNo": "R1004",
+              "memberNo": "JC0004",
+              "paidOn": "2026-01-05",
+              "amount": 45.00,
+              "method": "Standing order"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "payments!R6",
+            "sourceRow": 6,
+            "status": "Clean",
+            "aggregateKey": "members!R6",
+            "values": {
+              "receiptNo": "R1005",
+              "memberNo": "JC0005",
+              "paidOn": "2026-01-08",
+              "amount": 45.00,
+              "method": "Bank transfer"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "payments!R7",
+            "sourceRow": 7,
+            "status": "Clean",
+            "aggregateKey": "members!R7",
+            "values": {
+              "receiptNo": "R1006",
+              "memberNo": "JC0006",
+              "paidOn": "2026-01-20",
+              "amount": 30.00,
+              "method": "Cash"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "payments!R8",
+            "sourceRow": 8,
+            "status": "Clean",
+            "aggregateKey": "members!R8",
+            "values": {
+              "receiptNo": "R1007",
+              "memberNo": "JC0007",
+              "paidOn": "2026-01-05",
+              "amount": 45.00,
+              "method": "Standing order"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "payments!R9",
+            "sourceRow": 9,
+            "status": "Clean",
+            "aggregateKey": "members!R9",
+            "values": {
+              "receiptNo": "R1008",
+              "memberNo": "JC0008",
+              "paidOn": "2026-01-05",
+              "amount": 45.00,
+              "method": "Standing order"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "payments!R10",
+            "sourceRow": 10,
+            "status": "Clean",
+            "aggregateKey": "members!R10",
+            "values": {
+              "receiptNo": "R1009",
+              "memberNo": "JC0009",
+              "paidOn": "2026-02-02",
+              "amount": 30.00,
+              "method": "Bank transfer"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "payments!R11",
+            "sourceRow": 11,
+            "status": "Clean",
+            "aggregateKey": "members!R11",
+            "values": {
+              "receiptNo": "R1010",
+              "memberNo": "JC0010",
+              "paidOn": "2026-01-05",
+              "amount": 45.00,
+              "method": "Standing order"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "payments!R12",
+            "sourceRow": 12,
+            "status": "Clean",
+            "aggregateKey": "members!R2",
+            "values": {
+              "receiptNo": "R1011",
+              "memberNo": "JC0001",
+              "paidOn": "2026-02-05",
+              "amount": 45.00,
+              "method": "Standing order"
+            },
+            "issues": []
+          },
+          {
+            "rowKey": "payments!R13",
+            "sourceRow": 13,
+            "status": "Clean",
+            "aggregateKey": "members!R3",
+            "values": {
+              "receiptNo": "R1012",
+              "memberNo": "JC0002",
+              "paidOn": "2026-02-05",
+              "amount": 45.00,
+              "method": "Standing order"
+            },
+            "issues": [],
+            "corrections": [
+              {
+                "rowKey": "payments!R13",
+                "column": "amount",
+                "value": "45.00",
+                "correctedBy": "data.officer",
+                "correctedAt": "2026-12-01T00:00:00+00:00"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "targets": [
+    {
+      "table": "people",
+      "rows": [
+        {
+          "table": "people",
+          "key": "JC0001",
+          "id": "a7c612ba-225b-8e3b-a1d5-0dcf6f6649e0",
+          "values": {
+            "club_id": 42,
+            "member_number": "JC0001",
+            "first_name": "Ada",
+            "last_name": "Fenwick",
+            "date_of_birth": "1990-05-03",
+            "email": "ada.fenwick@example.org",
+            "source_system": "OldClub",
+            "source_key": "JC0001",
+            "id": "a7c612ba-225b-8e3b-a1d5-0dcf6f6649e0"
+          },
+          "sourceRow": "members!R2",
+          "aggregateKey": "members!R2",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "people",
+          "key": "JC0002",
+          "id": "4252aa39-6f7b-8376-ae8c-f75d28256508",
+          "values": {
+            "club_id": 42,
+            "member_number": "JC0002",
+            "first_name": "Bram",
+            "last_name": "Okafor",
+            "date_of_birth": "1985-11-21",
+            "email": "bram.okafor@example.org",
+            "source_system": "OldClub",
+            "source_key": "JC0002",
+            "id": "4252aa39-6f7b-8376-ae8c-f75d28256508"
+          },
+          "sourceRow": "members!R3",
+          "aggregateKey": "members!R3",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "people",
+          "key": "JC0003",
+          "id": "96c6f0dc-174a-8ce5-9612-9447b6b474d4",
+          "values": {
+            "club_id": 42,
+            "member_number": "JC0003",
+            "first_name": "Cleo",
+            "last_name": "Marsh",
+            "date_of_birth": "2001-07-09",
+            "email": "cleo.marsh@example.org",
+            "source_system": "OldClub",
+            "source_key": "JC0003",
+            "id": "96c6f0dc-174a-8ce5-9612-9447b6b474d4"
+          },
+          "sourceRow": "members!R4",
+          "aggregateKey": "members!R4",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "people",
+          "key": "JC0004",
+          "id": "e18474e2-8ce4-811a-b97f-cf804637f162",
+          "values": {
+            "club_id": 42,
+            "member_number": "JC0004",
+            "first_name": "Dev",
+            "last_name": "Raman",
+            "date_of_birth": "1987-02-14",
+            "email": "dev.raman@example.org",
+            "source_system": "OldClub",
+            "source_key": "JC0004",
+            "id": "e18474e2-8ce4-811a-b97f-cf804637f162"
+          },
+          "sourceRow": "members!R5",
+          "aggregateKey": "members!R5",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [
+            {
+              "rowKey": "members!R5",
+              "column": "dateOfBirth",
+              "value": "14/02/1987",
+              "correctedBy": "data.officer",
+              "correctedAt": "2026-11-30T00:00:00+00:00"
+            }
+          ],
+          "wouldLoad": true
+        },
+        {
+          "table": "people",
+          "key": "JC0005",
+          "id": "2648410c-ab1c-80aa-980a-eede8b3bf2cc",
+          "values": {
+            "club_id": 42,
+            "member_number": "JC0005",
+            "first_name": "Esme",
+            "last_name": "Clarke",
+            "date_of_birth": "1978-12-30",
+            "email": "esme.clarke@example.org",
+            "source_system": "OldClub",
+            "source_key": "JC0005",
+            "id": "2648410c-ab1c-80aa-980a-eede8b3bf2cc"
+          },
+          "sourceRow": "members!R6",
+          "aggregateKey": "members!R6",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "people",
+          "key": "JC0006",
+          "id": "19becad8-94a6-8d19-af1f-359290b17a34",
+          "values": {
+            "club_id": 42,
+            "member_number": "JC0006",
+            "first_name": "Finn",
+            "last_name": "Doyle",
+            "date_of_birth": "1995-08-17",
+            "email": "finn.doyle@example.org",
+            "source_system": "OldClub",
+            "source_key": "JC0006",
+            "id": "19becad8-94a6-8d19-af1f-359290b17a34"
+          },
+          "sourceRow": "members!R7",
+          "aggregateKey": "members!R7",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "people",
+          "key": "JC0007",
+          "id": "87c65ddf-d2da-82cc-aaa2-8e0dcb10633a",
+          "values": {
+            "club_id": 42,
+            "member_number": "JC0007",
+            "first_name": "Gita",
+            "last_name": "Shah",
+            "date_of_birth": "1992-03-05",
+            "email": "gita.shah@example.org",
+            "source_system": "OldClub",
+            "source_key": "JC0007",
+            "id": "87c65ddf-d2da-82cc-aaa2-8e0dcb10633a"
+          },
+          "sourceRow": "members!R8",
+          "aggregateKey": "members!R8",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [
+            {
+              "rowKey": "members!R8",
+              "column": "grade",
+              "value": "I",
+              "correctedBy": "data.officer",
+              "correctedAt": "2026-12-01T00:00:00+00:00"
+            }
+          ],
+          "wouldLoad": true
+        },
+        {
+          "table": "people",
+          "key": "JC0008",
+          "id": "562a2efb-0e2d-8c9a-81b8-9d40d21adf88",
+          "values": {
+            "club_id": 42,
+            "member_number": "JC0008",
+            "first_name": "Hugo",
+            "last_name": "Brandt",
+            "date_of_birth": "1969-10-22",
+            "email": "hugo.brandt@example.org",
+            "source_system": "OldClub",
+            "source_key": "JC0008",
+            "id": "562a2efb-0e2d-8c9a-81b8-9d40d21adf88"
+          },
+          "sourceRow": "members!R9",
+          "aggregateKey": "members!R9",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "people",
+          "key": "JC0009",
+          "id": "cccd6d78-b496-8ebf-a2a0-fa4baf6051fb",
+          "values": {
+            "club_id": 42,
+            "member_number": "JC0009",
+            "first_name": "Isla",
+            "last_name": "Moreno",
+            "date_of_birth": "2004-04-11",
+            "email": "isla.moreno@example.org",
+            "source_system": "OldClub",
+            "source_key": "JC0009",
+            "id": "cccd6d78-b496-8ebf-a2a0-fa4baf6051fb"
+          },
+          "sourceRow": "members!R10",
+          "aggregateKey": "members!R10",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "people",
+          "key": "JC0010",
+          "id": "09c26e70-eb1b-8aef-965e-8e56c7fa7e2d",
+          "values": {
+            "club_id": 42,
+            "member_number": "JC0010",
+            "first_name": "Jonah",
+            "last_name": "Pike",
+            "date_of_birth": "1988-06-28",
+            "email": "jonah.pike@example.org",
+            "source_system": "OldClub",
+            "source_key": "JC0010",
+            "id": "09c26e70-eb1b-8aef-965e-8e56c7fa7e2d"
+          },
+          "sourceRow": "members!R11",
+          "aggregateKey": "members!R11",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        }
+      ]
+    },
+    {
+      "table": "memberships",
+      "rows": [
+        {
+          "table": "memberships",
+          "key": "a7c612ba-225b-8e3b-a1d5-0dcf6f6649e0",
+          "values": {
+            "person_id": "a7c612ba-225b-8e3b-a1d5-0dcf6f6649e0",
+            "grade": "Advanced",
+            "joined_on": "2015-01-12",
+            "status": "Active"
+          },
+          "sourceRow": "members!R2",
+          "aggregateKey": "members!R2",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "memberships",
+          "key": "4252aa39-6f7b-8376-ae8c-f75d28256508",
+          "values": {
+            "person_id": "4252aa39-6f7b-8376-ae8c-f75d28256508",
+            "grade": "Intermediate",
+            "joined_on": "2016-03-02",
+            "status": "Active"
+          },
+          "sourceRow": "members!R3",
+          "aggregateKey": "members!R3",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "memberships",
+          "key": "96c6f0dc-174a-8ce5-9612-9447b6b474d4",
+          "values": {
+            "person_id": "96c6f0dc-174a-8ce5-9612-9447b6b474d4",
+            "grade": "Beginner",
+            "joined_on": "2019-09-15",
+            "status": "Active"
+          },
+          "sourceRow": "members!R4",
+          "aggregateKey": "members!R4",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "memberships",
+          "key": "e18474e2-8ce4-811a-b97f-cf804637f162",
+          "values": {
+            "person_id": "e18474e2-8ce4-811a-b97f-cf804637f162",
+            "grade": "Advanced",
+            "joined_on": "2012-06-01",
+            "status": "Active"
+          },
+          "sourceRow": "members!R5",
+          "aggregateKey": "members!R5",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [
+            {
+              "rowKey": "members!R5",
+              "column": "dateOfBirth",
+              "value": "14/02/1987",
+              "correctedBy": "data.officer",
+              "correctedAt": "2026-11-30T00:00:00+00:00"
+            }
+          ],
+          "wouldLoad": true
+        },
+        {
+          "table": "memberships",
+          "key": "2648410c-ab1c-80aa-980a-eede8b3bf2cc",
+          "values": {
+            "person_id": "2648410c-ab1c-80aa-980a-eede8b3bf2cc",
+            "grade": "Intermediate",
+            "joined_on": "2010-04-20",
+            "status": "Active"
+          },
+          "sourceRow": "members!R6",
+          "aggregateKey": "members!R6",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "memberships",
+          "key": "19becad8-94a6-8d19-af1f-359290b17a34",
+          "values": {
+            "person_id": "19becad8-94a6-8d19-af1f-359290b17a34",
+            "grade": "Beginner",
+            "joined_on": "2020-11-11",
+            "status": "Active"
+          },
+          "sourceRow": "members!R7",
+          "aggregateKey": "members!R7",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "memberships",
+          "key": "87c65ddf-d2da-82cc-aaa2-8e0dcb10633a",
+          "values": {
+            "person_id": "87c65ddf-d2da-82cc-aaa2-8e0dcb10633a",
+            "grade": "Intermediate",
+            "joined_on": "2017-07-07",
+            "status": "Active"
+          },
+          "sourceRow": "members!R8",
+          "aggregateKey": "members!R8",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [
+            {
+              "rowKey": "members!R8",
+              "column": "grade",
+              "value": "I",
+              "correctedBy": "data.officer",
+              "correctedAt": "2026-12-01T00:00:00+00:00"
+            }
+          ],
+          "wouldLoad": true
+        },
+        {
+          "table": "memberships",
+          "key": "562a2efb-0e2d-8c9a-81b8-9d40d21adf88",
+          "values": {
+            "person_id": "562a2efb-0e2d-8c9a-81b8-9d40d21adf88",
+            "grade": "Advanced",
+            "joined_on": "2008-02-03",
+            "status": "Active"
+          },
+          "sourceRow": "members!R9",
+          "aggregateKey": "members!R9",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "memberships",
+          "key": "cccd6d78-b496-8ebf-a2a0-fa4baf6051fb",
+          "values": {
+            "person_id": "cccd6d78-b496-8ebf-a2a0-fa4baf6051fb",
+            "grade": "Beginner",
+            "joined_on": "2022-03-19",
+            "status": "Active"
+          },
+          "sourceRow": "members!R10",
+          "aggregateKey": "members!R10",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "memberships",
+          "key": "09c26e70-eb1b-8aef-965e-8e56c7fa7e2d",
+          "values": {
+            "person_id": "09c26e70-eb1b-8aef-965e-8e56c7fa7e2d",
+            "grade": "Intermediate",
+            "joined_on": "2014-05-25",
+            "status": "Active"
+          },
+          "sourceRow": "members!R11",
+          "aggregateKey": "members!R11",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        }
+      ]
+    },
+    {
+      "table": "addresses",
+      "rows": [
+        {
+          "table": "addresses",
+          "key": "a7c612ba-225b-8e3b-a1d5-0dcf6f6649e0",
+          "values": {
+            "person_id": "a7c612ba-225b-8e3b-a1d5-0dcf6f6649e0",
+            "line1": "4 Hoop Lane",
+            "town": "Leeds",
+            "postcode": "LS6 2AB"
+          },
+          "sourceRow": "addresses!R2",
+          "aggregateKey": "members!R2",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "addresses",
+          "key": "4252aa39-6f7b-8376-ae8c-f75d28256508",
+          "values": {
+            "person_id": "4252aa39-6f7b-8376-ae8c-f75d28256508",
+            "line1": "17 Club Street",
+            "town": "Leeds",
+            "postcode": "LS7 1CD"
+          },
+          "sourceRow": "addresses!R3",
+          "aggregateKey": "members!R3",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "addresses",
+          "key": "96c6f0dc-174a-8ce5-9612-9447b6b474d4",
+          "values": {
+            "person_id": "96c6f0dc-174a-8ce5-9612-9447b6b474d4",
+            "line1": "9 Diabolo Way",
+            "town": "Bradford",
+            "postcode": "BD1 4EF"
+          },
+          "sourceRow": "addresses!R4",
+          "aggregateKey": "members!R4",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "addresses",
+          "key": "e18474e2-8ce4-811a-b97f-cf804637f162",
+          "values": {
+            "person_id": "e18474e2-8ce4-811a-b97f-cf804637f162",
+            "line1": "22 Poi Road",
+            "town": "Wakefield",
+            "postcode": "WF1 2GH"
+          },
+          "sourceRow": "addresses!R5",
+          "aggregateKey": "members!R5",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "addresses",
+          "key": "2648410c-ab1c-80aa-980a-eede8b3bf2cc",
+          "values": {
+            "person_id": "2648410c-ab1c-80aa-980a-eede8b3bf2cc",
+            "line1": "3 Cascade Close",
+            "town": "Leeds",
+            "postcode": "LS8 3JK"
+          },
+          "sourceRow": "addresses!R6",
+          "aggregateKey": "members!R6",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "addresses",
+          "key": "19becad8-94a6-8d19-af1f-359290b17a34",
+          "values": {
+            "person_id": "19becad8-94a6-8d19-af1f-359290b17a34",
+            "line1": "51 Devil Stick Drive",
+            "town": "Harrogate",
+            "postcode": "HG1 5LM"
+          },
+          "sourceRow": "addresses!R7",
+          "aggregateKey": "members!R7",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "addresses",
+          "key": "87c65ddf-d2da-82cc-aaa2-8e0dcb10633a",
+          "values": {
+            "person_id": "87c65ddf-d2da-82cc-aaa2-8e0dcb10633a",
+            "line1": "8 Mills Mess Mews",
+            "town": "York",
+            "postcode": "YO1 7NP"
+          },
+          "sourceRow": "addresses!R8",
+          "aggregateKey": "members!R8",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "addresses",
+          "key": "562a2efb-0e2d-8c9a-81b8-9d40d21adf88",
+          "values": {
+            "person_id": "562a2efb-0e2d-8c9a-81b8-9d40d21adf88",
+            "line1": "12 Siteswap Square",
+            "town": "Leeds",
+            "postcode": "LS2 9QR"
+          },
+          "sourceRow": "addresses!R9",
+          "aggregateKey": "members!R9",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "addresses",
+          "key": "cccd6d78-b496-8ebf-a2a0-fa4baf6051fb",
+          "values": {
+            "person_id": "cccd6d78-b496-8ebf-a2a0-fa4baf6051fb",
+            "line1": "6 Flash Place",
+            "town": "Otley",
+            "postcode": "LS21 1ST"
+          },
+          "sourceRow": "addresses!R10",
+          "aggregateKey": "members!R10",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "addresses",
+          "key": "09c26e70-eb1b-8aef-965e-8e56c7fa7e2d",
+          "values": {
+            "person_id": "09c26e70-eb1b-8aef-965e-8e56c7fa7e2d",
+            "line1": "30 Fountain Gardens",
+            "town": "Leeds",
+            "postcode": "LS6 4UV"
+          },
+          "sourceRow": "addresses!R11",
+          "aggregateKey": "members!R11",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        }
+      ]
+    },
+    {
+      "table": "payments",
+      "rows": [
+        {
+          "table": "payments",
+          "key": "R1001",
+          "values": {
+            "person_id": "a7c612ba-225b-8e3b-a1d5-0dcf6f6649e0",
+            "receipt_number": "R1001",
+            "paid_on": "2026-01-05",
+            "amount": 45.00,
+            "method": "Standing order"
+          },
+          "sourceRow": "payments!R2",
+          "aggregateKey": "members!R2",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "payments",
+          "key": "R1002",
+          "values": {
+            "person_id": "4252aa39-6f7b-8376-ae8c-f75d28256508",
+            "receipt_number": "R1002",
+            "paid_on": "2026-01-05",
+            "amount": 45.00,
+            "method": "Standing order"
+          },
+          "sourceRow": "payments!R3",
+          "aggregateKey": "members!R3",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "payments",
+          "key": "R1003",
+          "values": {
+            "person_id": "96c6f0dc-174a-8ce5-9612-9447b6b474d4",
+            "receipt_number": "R1003",
+            "paid_on": "2026-01-12",
+            "amount": 30.00,
+            "method": "Cash"
+          },
+          "sourceRow": "payments!R4",
+          "aggregateKey": "members!R4",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "payments",
+          "key": "R1004",
+          "values": {
+            "person_id": "e18474e2-8ce4-811a-b97f-cf804637f162",
+            "receipt_number": "R1004",
+            "paid_on": "2026-01-05",
+            "amount": 45.00,
+            "method": "Standing order"
+          },
+          "sourceRow": "payments!R5",
+          "aggregateKey": "members!R5",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "payments",
+          "key": "R1005",
+          "values": {
+            "person_id": "2648410c-ab1c-80aa-980a-eede8b3bf2cc",
+            "receipt_number": "R1005",
+            "paid_on": "2026-01-08",
+            "amount": 45.00,
+            "method": "Bank transfer"
+          },
+          "sourceRow": "payments!R6",
+          "aggregateKey": "members!R6",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "payments",
+          "key": "R1006",
+          "values": {
+            "person_id": "19becad8-94a6-8d19-af1f-359290b17a34",
+            "receipt_number": "R1006",
+            "paid_on": "2026-01-20",
+            "amount": 30.00,
+            "method": "Cash"
+          },
+          "sourceRow": "payments!R7",
+          "aggregateKey": "members!R7",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "payments",
+          "key": "R1007",
+          "values": {
+            "person_id": "87c65ddf-d2da-82cc-aaa2-8e0dcb10633a",
+            "receipt_number": "R1007",
+            "paid_on": "2026-01-05",
+            "amount": 45.00,
+            "method": "Standing order"
+          },
+          "sourceRow": "payments!R8",
+          "aggregateKey": "members!R8",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "payments",
+          "key": "R1008",
+          "values": {
+            "person_id": "562a2efb-0e2d-8c9a-81b8-9d40d21adf88",
+            "receipt_number": "R1008",
+            "paid_on": "2026-01-05",
+            "amount": 45.00,
+            "method": "Standing order"
+          },
+          "sourceRow": "payments!R9",
+          "aggregateKey": "members!R9",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "payments",
+          "key": "R1009",
+          "values": {
+            "person_id": "cccd6d78-b496-8ebf-a2a0-fa4baf6051fb",
+            "receipt_number": "R1009",
+            "paid_on": "2026-02-02",
+            "amount": 30.00,
+            "method": "Bank transfer"
+          },
+          "sourceRow": "payments!R10",
+          "aggregateKey": "members!R10",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "payments",
+          "key": "R1010",
+          "values": {
+            "person_id": "09c26e70-eb1b-8aef-965e-8e56c7fa7e2d",
+            "receipt_number": "R1010",
+            "paid_on": "2026-01-05",
+            "amount": 45.00,
+            "method": "Standing order"
+          },
+          "sourceRow": "payments!R11",
+          "aggregateKey": "members!R11",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "payments",
+          "key": "R1011",
+          "values": {
+            "person_id": "a7c612ba-225b-8e3b-a1d5-0dcf6f6649e0",
+            "receipt_number": "R1011",
+            "paid_on": "2026-02-05",
+            "amount": 45.00,
+            "method": "Standing order"
+          },
+          "sourceRow": "payments!R12",
+          "aggregateKey": "members!R2",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [],
+          "wouldLoad": true
+        },
+        {
+          "table": "payments",
+          "key": "R1012",
+          "values": {
+            "person_id": "4252aa39-6f7b-8376-ae8c-f75d28256508",
+            "receipt_number": "R1012",
+            "paid_on": "2026-02-05",
+            "amount": 45.00,
+            "method": "Standing order"
+          },
+          "sourceRow": "payments!R13",
+          "aggregateKey": "members!R3",
+          "status": "Clean",
+          "issues": [],
+          "corrections": [
+            {
+              "rowKey": "payments!R13",
+              "column": "amount",
+              "value": "45.00",
+              "correctedBy": "data.officer",
+              "correctedAt": "2026-12-01T00:00:00+00:00"
+            }
+          ],
+          "wouldLoad": true
+        }
+      ]
+    }
+  ]
+}

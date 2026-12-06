@@ -14,14 +14,14 @@ namespace Wayfinder.Exchange.Onboarding;
 internal static class Overrides
 {
     public static IReadOnlyList<SourceCorrection> Resolve(
-        OnboardingPackage package, MappingBlueprint blueprint, RawBatchSnapshot extract, List<BlueprintDiagnostic> problems)
+        OnboardingDefinition onboarding, MappingBlueprint blueprint, RawBatchSnapshot extract, List<BlueprintDiagnostic> problems)
     {
         var corrections = new List<SourceCorrection>();
         var layouts = new Dictionary<string, RecordSetLayout?>(StringComparer.Ordinal);
-        for (var i = 0; i < package.Overrides.Count; i++)
+        for (var i = 0; i < onboarding.Overrides.Count; i++)
         {
-            var item = package.Overrides[i];
-            var set = blueprint.RecordSets.Single(r => r.Key == item.RecordSet);
+            var item = onboarding.Overrides[i];
+            var set = blueprint.RecordSets.Single(r => r.Key == item.File);
             if (!layouts.TryGetValue(set.Key, out var layout))
             {
                 layout = layouts[set.Key] = RecordSetLayout.Build(set, extract, []);

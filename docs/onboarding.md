@@ -1,0 +1,179 @@
+# Onboarding
+
+An onboarding moves a customer's data from an incumbent system into the new system. It is written as
+three files in a **workspace**, a git repository, split by what each is reused for:
+
+| File | Says | Reused across |
+|---|---|---|
+| **Source profile** | The incumbent's export format: files, columns, types, date formats, codes, business keys, which file belongs to which | Every customer leaving that incumbent |
+| **Mapping** | The new system's tables, column by column: what fills each one, how rows are identified, and the rules about what valid data is | Every onboarding from that incumbent into the new system |
+| **Onboarding** | One customer: its extract, constants, overrides, control totals, reconciliations, worked examples | Nothing; it is the job |
+
+The worked example is [juggling-club](examples/juggling-club/): a club leaving a system called OldClub.
+
+```text
+juggling-club/
+  workspace.yaml                         marks the workspace; every path stays inside it
+  incumbents/oldclub/source.yaml         OldClub's export format
+  incumbents/oldclub/mapping.yaml        OldClub onto the new system
+  onboardings/juggling-club/
+    onboarding.yaml                      this club
+    extract/                             its files
+```
+
+```bash
+dotnet run --project src/Wayfinder.Exchange.Cli -- run \
+  docs/examples/juggling-club/onboardings/juggling-club/onboarding.yaml --out runs/1
+```
+
+## Source profile
+
+```yaml
+key: oldclub
+version: 1
+files:
+  members:
+    key: memberNo                          # the business key overrides and references use
+    columns:
+      memberNo:    { header: Member No, pattern: '^JC[0-9]{4}$' }
+      dateOfBirth: { header: Date of Birth, type: Date, formats: [dd/MM/yyyy] }
+      grade:       { header: Grade, lookup: grades }
+      email:       { header: Email, required: false }
+  payments:
+    key: receiptNo
+    belongsTo: { members: memberNo }       # every payment row joins one member
+    columns: ...
+lookups:
+  grades: { B: Beginner, I: Intermediate, A: Advanced }
+```
+
+Columns are read exactly as in a [mapping blueprint](mapping-blueprints.md#columns): types, exact date
+formats, patterns, lookups, no silent coercion, and every problem tied to its cell (`members!D5`). A
+value is required unless the column says `required: false`. A file belongs to at most one other file,
+and a member and everything belonging to it is an **aggregate**: it loads whole or not at all.
+
+## Mapping
+
+```yaml
+key: oldclub-to-new-system
+version: 1
+source: source.yaml
+targets:
+  people:
+    from: members                          # one people row per members row
+    key: member_number                     # how a re-run finds the row again
+    id: { column: id, allocate: guid }
+    columns:
+      club_id:       clubId                # a constant the onboarding supplies
+      member_number: memberNo
+      first_name:    trim(firstName)
+      source_system: "'OldClub'"
+  memberships:
+    from: members                          # a second table from the same file
+    key: person_id
+    id: { column: id, generated: true }
+    columns:
+      person_id: people(memberNo)          # the people row this member became
+      grade:     grade
+rules:
+  - { on: memberships, code: JOINED_BEFORE_BORN, assert: "joined_on > people.date_of_birth" }
+```
+
+- Each column is a [calculation expression](https://github.com/jonnymuir/Wayfinder/blob/main/docs/guides/calculation-language.md)
+  over the source row, the row it belongs to (as `members.firstName`) and the onboarding's constants.
+  A blank value it reads makes the column blank, unless the expression calls `isBlank` or `coalesce`.
+- A column written as `table(column)` is a **reference**: the id of the row `table` made from the
+  source row whose key is this row's `column`. Tables are filled in the order references need, and
+  references may not go round in a circle.
+- **Ids** are stated per table, because the new system may identify rows either way:
+
+  | `id` | For | A reference to it holds |
+  |---|---|---|
+  | `generated: true` | Identity columns, sequences, database defaults | The referenced row's key, resolved to the generated id at load |
+  | `allocate: guid` | GUIDs the new system expects to be given | The GUID, derived from the onboarding, the table and the row's key, so it is the same on every run |
+  | `expression: ...` | Ids built from the data | The computed id |
+  | none | Tables keyed by a natural key | The referenced row's key |
+
+- **Rules** check target rows in the new system's terms, and may read a referenced row (`people.date_of_birth`).
+  An error holds the row's whole aggregate in every table.
+
+## Onboarding
+
+```yaml
+key: juggling-club
+version: 1
+mapping: ../../incumbents/oldclub/mapping.yaml
+files: { members: extract/members.csv, addresses: extract/addresses.csv, payments: extract/payments.csv }
+constants: { clubId: 42 }
+overrides:
+  - { file: members, key: JC0004, column: dateOfBirth, value: 14/02/1987, by: data.officer, on: 2026-11-30,
+      reason: OldClub holds the year as 1887. The membership form says 1987; confirmed by the club secretary. }
+controls:
+  - { name: Members in OldClub, rows: people, expect: 10 }
+  - { name: Subscriptions received, sum: payments.amount, expect: 495.00 }
+reconcile:
+  - name: Subscriptions by month
+    target: payments
+    groupBy: "concat(text(year(paid_on), 0), '-', padLeft(text(month(paid_on), 0), 2, '0'))"
+    sum: amount
+    expect: { 2026-01: 375.00, 2026-02: 120.00 }
+examples:
+  - name: Dev's corrected date of birth
+    source: { members: JC0004 }
+    expect:
+      people:      { first_name: Dev, date_of_birth: 1987-02-14 }
+      memberships: { grade: Advanced, status: Active }
+afterLoad:
+  - { name: Every person has an address, sql: "SELECT COUNT(*) FROM people p WHERE NOT EXISTS (...)", expect: 0 }
+```
+
+- **Constants** are values the mapping reads by name. One that reads as a number is a number.
+- **Overrides** fix a value the incumbent holds wrongly, by decision. Keyed by business key, so they
+  survive a fresh or re-sorted extract; applied to the raw value before reading, and the row's lineage
+  names who decided and when. Prefer a rule or transform in the mapping when a mistake recurs.
+- **Controls**, **reconciliations** and **examples** are checked against the target rows a load
+  would write. An example is a unit test of the mapping: one source row, and the values each table
+  should load from it.
+- **After-load checks** are queries run against the database after a load; they run with the load.
+
+## Runs
+
+A run writes nothing to the new system. `run --out <folder>` writes:
+
+- `result.json`: every source row as read, with its issues and lineage, and every target row as a load
+  would write it, with its key, id, values, source row and status;
+- `run.json`: the run record. The onboarding, mapping and source profile used (key, version, hash), each
+  extract file's hash, when it ran, the source rows' counts, each table's rows and how many would load,
+  issues by code, overrides applied and any that could not be, and every control, reconciliation and
+  example, with `passed`.
+
+A run passes when the extract was read, every override applied and every check held. The same three
+files and extract always give the same `result.json`, and the same `run.json` apart from `ranAt`. The CLI
+exits 0 only when the run passed.
+
+## Codes
+
+| Code | Meaning |
+|---|---|
+| `MAPPING_KEY_MISSING`, `MAPPING_VERSION_INVALID`, `MAPPING_TARGETS_MISSING` | A mapping needs a key, a version from 1 and at least one target table. |
+| `SOURCE_BELONGS_TO_INVALID` | A file belongs to more than one other file. |
+| `TARGET_FROM_UNKNOWN` | A table is filled from a file the source profile does not have. |
+| `TARGET_KEY_UNKNOWN` | A table's key is not one of its columns. |
+| `TARGET_ID_INVALID` | An id needs its own column and exactly one of `generated: true`, `allocate: guid` or `expression`. |
+| `TARGET_EXPRESSION_INVALID`, `TARGET_NAME_UNKNOWN` | A column's expression does not parse, or reads a name it cannot see. |
+| `TARGET_REFERENCE_UNKEYED`, `TARGET_REFERENCE_COLUMN_UNKNOWN` | A reference names a table filled from a file with no key, or a column this table's file does not have. |
+| `TARGET_REFERENCE_CYCLE` | Tables reference each other in a circle. |
+| `RULE_TARGET_UNKNOWN`, `RULE_CODE_MISSING`, `RULE_EXPRESSION_INVALID`, `RULE_NAME_UNKNOWN` | A rule names a table the mapping does not have, has no code, or its assertion does not parse or reads a name it cannot see. |
+| `ONBOARDING_KEY_MISSING`, `ONBOARDING_VERSION_INVALID` | An onboarding needs a key and a version from 1. |
+| `ONBOARDING_FILE_MISSING`, `ONBOARDING_FILE_UNKNOWN` | The onboarding names no extract file for one of the profile's files, or names a file the profile does not have. |
+| `OVERRIDE_FILE_UNKNOWN`, `OVERRIDE_FILE_UNKEYED`, `OVERRIDE_COLUMN_UNKNOWN` | An override names a file the profile does not have, a file with no key, or a column it does not have. |
+| `OVERRIDE_KEY_MISSING`, `OVERRIDE_REASON_MISSING`, `OVERRIDE_DATE_INVALID` | An override needs a key, a reason, who decided it, and the date as `yyyy-MM-dd`. |
+| `CONTROL_INVALID`, `CONTROL_TARGET_UNKNOWN` | A control needs a name and either `rows` (a table) or `sum` (`table.column`) that exists. |
+| `RECONCILE_INVALID` | A reconciliation needs a name, a table, a `groupBy` over its columns, a column to sum, and expected sums. |
+| `EXAMPLE_INVALID`, `EXAMPLE_TARGET_UNKNOWN` | An example needs a name, one row of a keyed file and what to expect, from tables filled from that file. |
+| `AFTER_LOAD_INVALID` | An after-load check needs a name and a query. |
+| `OVERRIDE_KEY_NOT_FOUND`, `OVERRIDE_KEY_AMBIGUOUS` | In a run: no row, or more than one, has the override's business key. The run does not pass. |
+| `TARGET_REFERENCE_NOT_FOUND` | In a run: the referenced table made no row from that key. |
+| `TARGET_EXPRESSION_FAILED`, `TARGET_KEY_BLANK` | In a run: an expression failed on this row, or the row's key is blank. |
+| `WORKSPACE_NOT_FOUND`, `WORKSPACE_PATH_OUTSIDE` | Reading: no `workspace.yaml` above the onboarding, or a path leads outside the workspace. |
+| `EXTRACT_FILE_NOT_FLAT`, `UNSUPPORTED_FILE_TYPE` | Reading: an extract file is one flat CSV or TSV table. |

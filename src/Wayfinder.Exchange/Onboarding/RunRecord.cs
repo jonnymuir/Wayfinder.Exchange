@@ -1,81 +1,70 @@
-using System.Text.Encodings.Web;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using Wayfinder.Exchange.Blueprints;
 using Wayfinder.Exchange.Runtime;
-using Wayfinder.Exchange.Targets;
 
 namespace Wayfinder.Exchange.Onboarding;
 
-internal sealed record RunInputs(OnboardingPackage Package, string PackageYaml, IReadOnlyList<ExtractFile> Files, DateTimeOffset RanAt);
+internal sealed record RunInputs(OnboardingInputs Text, OnboardingDefinition Onboarding, OnboardingMapping Mapping, SourceProfile Profile, DateTimeOffset RanAt);
 
-/// <summary>One record set in a run: its rows in the extract, and how many records a load would write.</summary>
-public sealed record RecordSetCount(string RecordSet, int Rows, int WouldLoad);
+/// <summary>The outcomes of an onboarding's checks.</summary>
+public sealed record CheckOutcomes(IReadOnlyList<ControlOutcome> Controls, IReadOnlyList<ReconcileOutcome> Reconciliations, IReadOnlyList<ExampleOutcome> Examples)
+{
+    public bool AllPassed => Controls.All(c => c.Reconciled) && Reconciliations.All(r => r.Reconciled) && Examples.All(e => e.Passed);
+}
+
+/// <summary>A versioned file a run used: its key, version and the hash of its exact text.</summary>
+public sealed record UsedFile(string Key, int Version, string Hash);
+
+/// <summary>One target table in a run: the rows it made, and how many would load.</summary>
+public sealed record TargetCount(string Table, int Rows, int WouldLoad);
 
 /// <summary>
-/// The audit of one run: exactly what went in (package version and hash, blueprint hash, every file's
-/// hash), what came out (status, counts, issues by code, overrides applied and any that could not be),
-/// and how it reconciled. <see cref="Passed"/> when the batch completed, every override applied and
-/// every control reconciled. Rows needing attention do not fail a run; the controls say whether what
-/// would load is what the incumbent holds.
+/// The audit of one run. What went in: the onboarding, mapping and source profile (key, version, hash),
+/// each extract file's hash. When. What came out: the source rows' status and counts, each target table's
+/// rows, issues by code, overrides applied and any that could not be, and every check's outcome.
+/// <see cref="Passed"/> when the extract was read, every override applied and every check held.
 /// </summary>
 public sealed record RunRecord(
-    string PackageKey,
-    int PackageVersion,
-    string PackageHash,
-    string BlueprintKey,
-    int BlueprintVersion,
-    string BlueprintHash,
+    UsedFile Onboarding,
+    UsedFile Mapping,
+    UsedFile Source,
     IReadOnlyDictionary<string, string> Files,
     string ExtractHash,
     DateTimeOffset RanAt,
     BatchStatus Status,
-    SimulationSummary Summary,
-    IReadOnlyList<RecordSetCount> RecordSets,
+    SimulationSummary SourceRows,
+    IReadOnlyList<TargetCount> Targets,
     IReadOnlyDictionary<string, int> IssuesByCode,
     int OverridesApplied,
-    IReadOnlyList<BlueprintDiagnostic> PackageIssues,
-    IReadOnlyList<ControlOutcome> Controls,
+    IReadOnlyList<BlueprintDiagnostic> Problems,
+    CheckOutcomes Checks,
     bool Passed)
 {
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Converters = { new JsonStringEnumConverter() },
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        WriteIndented = true,
-        NewLine = "\n",
-    };
-
-    public string ToJson() => JsonSerializer.Serialize(this, Options);
+    public string ToJson() => OnboardingResult.Json(this);
 
     internal static RunRecord Of(
-        RunInputs inputs, SimulationResult result, CommitPlan plan, int overridesApplied,
-        IReadOnlyList<BlueprintDiagnostic> problems, IReadOnlyList<ControlOutcome> controls)
+        RunInputs inputs, SimulationResult sources, IReadOnlyList<TargetTableResult> targets, int overridesApplied,
+        IReadOnlyList<BlueprintDiagnostic> problems, CheckOutcomes checks)
     {
-        var issues = result.BatchIssues.Concat(result.RecordSets.SelectMany(set => set.Rows.SelectMany(row => row.Issues)))
+        var issues = sources.BatchIssues
+            .Concat(sources.RecordSets.SelectMany(set => set.Rows.SelectMany(row => row.Issues)))
+            .Concat(targets.SelectMany(t => t.Rows.SelectMany(row => row.Issues)))
             .GroupBy(issue => issue.Code, StringComparer.Ordinal)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
-        var sets = result.RecordSets.Select(set => new RecordSetCount(set.Key, set.Rows.Count, plan.Records.Count(r => r.RecordSet == set.Key)));
         return new RunRecord(
-            inputs.Package.Key,
-            inputs.Package.Version,
-            MappingBlueprintYaml.Hash(inputs.PackageYaml),
-            result.BlueprintKey,
-            result.BlueprintVersion,
-            result.BlueprintHash,
-            new SortedDictionary<string, string>(inputs.Files.ToDictionary(f => f.Name, f => f.Snapshot.SourceFileHash), StringComparer.Ordinal),
-            result.SourceFileHash,
+            new UsedFile(inputs.Onboarding.Key, inputs.Onboarding.Version, MappingBlueprintYaml.Hash(inputs.Text.OnboardingYaml)),
+            new UsedFile(inputs.Mapping.Key, inputs.Mapping.Version, MappingBlueprintYaml.Hash(inputs.Text.MappingYaml)),
+            new UsedFile(inputs.Profile.Key, inputs.Profile.Version, MappingBlueprintYaml.Hash(inputs.Text.SourceYaml)),
+            new SortedDictionary<string, string>(inputs.Text.Files.ToDictionary(f => f.Name, f => f.Snapshot.SourceFileHash), StringComparer.Ordinal),
+            sources.SourceFileHash,
             inputs.RanAt,
-            result.Status,
-            result.Summary,
-            [.. sets],
+            sources.Status,
+            sources.Summary,
+            [.. targets.Select(t => new TargetCount(t.Table, t.Rows.Count, t.Rows.Count(r => r.WouldLoad)))],
             issues,
             overridesApplied,
             problems,
-            controls,
-            result.Status == BatchStatus.Completed && problems.Count == 0 && controls.All(c => c.Reconciled));
+            checks,
+            sources.Status == BatchStatus.Completed && problems.Count == 0 && checks.AllPassed);
     }
 }

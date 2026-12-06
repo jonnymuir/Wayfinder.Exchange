@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Golden results of the worked examples: synthetic data, and ids derived deterministically from it (hashes and GUIDs), not secrets"
+paths = ['''(^|/)examples/.*/expected-(result|run)\.json$''']
