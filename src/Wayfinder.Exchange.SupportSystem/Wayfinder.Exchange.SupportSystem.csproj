@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <PackageId>Wayfinder.Exchange.SupportSystem</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Jonny Muir</Authors>
+    <Description>Runs Wayfinder Exchange as an in-process Wayfinder support system: simulates a batch, answers in the bulk data review shape, replays it with people's corrections and commits it to a target.</Description>
+    <PackageTags>Wayfinder;DataExchange;Mapping;SupportSystem</PackageTags>
+    <PackageProjectUrl>https://github.com/jonnymuir/Wayfinder.Exchange</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/jonnymuir/Wayfinder.Exchange</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Wayfinder.Engine" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Wayfinder.Exchange/Wayfinder.Exchange.csproj" />
+    <ProjectReference Include="../Wayfinder.Exchange.Excel/Wayfinder.Exchange.Excel.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

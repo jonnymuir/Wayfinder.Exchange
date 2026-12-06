@@ -3,6 +3,7 @@
     <Project Path="src/Wayfinder.Exchange/Wayfinder.Exchange.csproj" />
     <Project Path="src/Wayfinder.Exchange.Excel/Wayfinder.Exchange.Excel.csproj" />
     <Project Path="src/Wayfinder.Exchange.Cli/Wayfinder.Exchange.Cli.csproj" />
+    <Project Path="src/Wayfinder.Exchange.SupportSystem/Wayfinder.Exchange.SupportSystem.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Wayfinder.Exchange.Tests/Wayfinder.Exchange.Tests.csproj" />
