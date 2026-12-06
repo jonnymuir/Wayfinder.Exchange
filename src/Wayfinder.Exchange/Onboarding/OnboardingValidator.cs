@@ -21,7 +21,7 @@ internal static class OnboardingValidator
             .. onboarding.Controls.SelectMany((c, i) => ControlChecks(mapping, c, $"controls[{i}]")),
             .. onboarding.Reconcile.SelectMany((r, i) => ReconcileChecks(mapping, r, $"reconcile[{i}]")),
             .. onboarding.Examples.SelectMany((e, i) => ExampleChecks(profile, mapping, e, $"examples[{i}]")),
-            .. onboarding.AfterLoad.Select((a, i) => new Check(string.IsNullOrWhiteSpace(a.Name) || string.IsNullOrWhiteSpace(a.Sql), "AFTER_LOAD_INVALID", $"afterLoad[{i}]", "An after-load check has a name and a query.")),
+            .. onboarding.AfterLoad.Select((a, i) => new Check(string.IsNullOrWhiteSpace(a.Name) || !AfterLoadQuery.Reads(a.Sql), "AFTER_LOAD_INVALID", $"afterLoad[{i}]", "An after-load check has a name and one query that starts with SELECT or WITH.")),
         ];
         return Check.Failures(checks);
     }

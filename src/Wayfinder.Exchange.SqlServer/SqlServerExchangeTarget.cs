@@ -31,39 +31,45 @@ public sealed class SqlServerExchangeTarget : IExchangeTarget
         _audit = new AuditLog(options.AuditSchema);
     }
 
-    public TargetDiff Diff(CommitPlan plan)
-    {
-        ArgumentNullException.ThrowIfNull(plan);
-        using var connection = Open();
-        using var transaction = connection.BeginTransaction(IsolationLevel.Serializable);
-        var (diff, _) = Write(connection, transaction, plan);
-        transaction.Rollback();
-        return diff;
-    }
+    public TargetDiff Diff(CommitPlan plan) => Apply(plan, null, Nothing, (_, _) => false).Diff;
 
     public CommitReceipt Commit(CommitPlan plan, BatchLineage lineage)
     {
-        ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(lineage);
+        var (diff, receipt, _) = Apply(plan, lineage, Nothing, (written, _) => written.Problems.Count == 0);
+        return receipt ?? throw new TargetRejectedException(diff.Problems);
+    }
+
+    private static int Nothing(SqlConnection connection, SqlTransaction transaction) => 0;
+
+    /// <summary>
+    /// Writes the plan inside one serializable transaction, then lets <paramref name="inspect"/> look at the
+    /// written tables before anything is decided. It commits, with the audit, only when there is a
+    /// <paramref name="lineage"/> and <paramref name="commitIf"/> agrees; otherwise it rolls back, so the
+    /// diff and the inspection describe exactly what a commit would leave. A batch already committed with
+    /// the same records is written and inspected again, rolled back, and its first receipt returned.
+    /// </summary>
+    internal (TargetDiff Diff, CommitReceipt? Receipt, T Inspected) Apply<T>(
+        CommitPlan plan, BatchLineage? lineage, Func<SqlConnection, SqlTransaction, T> inspect, Func<TargetDiff, T, bool> commitIf)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
         using var connection = Open();
         using var transaction = connection.BeginTransaction(IsolationLevel.Serializable);
         var planHash = AuditLog.PlanHash(plan);
-        if (_audit.Replayed(connection, transaction, lineage.BatchId, planHash) is { } replayed)
-        {
-            return replayed;
-        }
-
+        var replayed = lineage is null ? null : _audit.Replayed(connection, transaction, lineage.BatchId, planHash);
         var (diff, changes) = Write(connection, transaction, plan);
-        if (diff.Problems.Count > 0)
+        var inspected = inspect(connection, transaction);
+        var commit = lineage is not null && replayed is null && commitIf(diff, inspected);
+        if (!commit)
         {
             transaction.Rollback();
-            throw new TargetRejectedException(diff.Problems);
+            return (diff, replayed, inspected);
         }
 
-        var receipt = new CommitReceipt(lineage.BatchId, plan.Records.Count, plan.HeldAggregates, diff);
+        var receipt = new CommitReceipt(lineage!.BatchId, plan.Records.Count, plan.HeldAggregates, diff);
         _audit.Write(connection, transaction, lineage, planHash, receipt, changes.Select(change => (plan.Records[change.Row], change.Change)));
         transaction.Commit();
-        return receipt;
+        return (diff, receipt, inspected);
     }
 
     private (TargetDiff Diff, List<(int Row, char Change)> Changes) Write(SqlConnection connection, SqlTransaction transaction, CommitPlan plan)

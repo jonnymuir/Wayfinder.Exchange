@@ -1,86 +1,66 @@
-using System.Globalization;
+using Microsoft.Data.SqlClient;
 using Wayfinder.Exchange.Onboarding;
 using Wayfinder.Exchange.Runtime;
+using Wayfinder.Exchange.SqlServer;
 
 namespace Wayfinder.Exchange.Cli;
 
 /// <summary>
-/// <c>wayfinder-exchange run onboarding.yaml [--out folder]</c>: runs an onboarding over its extract and
-/// reports how it went. With <c>--out</c> it writes <c>result.json</c> (every source and target row) and
-/// <c>run.json</c> (the run record). Exits 0 only when the run passed.
+/// <c>wayfinder-exchange run onboarding.yaml</c>: runs an onboarding over its extract. With a target, it
+/// first checks the mapping against the new system's schema and every value against its column, then
+/// stages the load in the database, runs the after-load checks and rolls back; with <c>--load</c> it commits
+/// instead, if everything passed. <c>--out</c> writes <c>result.json</c> and <c>run.json</c>. Exits 0 only
+/// when the run passed.
 /// </summary>
 internal static class RunCommand
 {
-    public static int Run(string onboardingPath, string? outputFolder, TextWriter stdout, TimeProvider clock)
+    public static int Run(string onboardingPath, RunOptions options, TextWriter stdout, TimeProvider clock)
     {
-        OnboardingRun run;
+        var connection = options.TargetVariable is { } variable ? Environment.GetEnvironmentVariable(variable) : null;
+        if (options.TargetVariable is not null && string.IsNullOrWhiteSpace(connection))
+        {
+            stdout.WriteLine($"The environment variable {options.TargetVariable} holds no connection string.");
+            return CliApp.Failed;
+        }
+
         try
         {
-            run = OnboardingRunner.Run(Workspace.Load(onboardingPath), clock);
+            return Run(onboardingPath, options with { Connection = connection }, new Output(stdout, clock));
         }
         catch (InvalidMappingBlueprintException ex)
         {
             ex.Diagnostics.ToList().ForEach(d => stdout.WriteLine($"{d.Code} at source profile {d.Path}: {d.Message}"));
-            return CliApp.Failed;
         }
         catch (InvalidOnboardingException ex)
         {
             ex.Diagnostics.ToList().ForEach(d => stdout.WriteLine($"{d.Code} at {d.Path}: {d.Message}"));
-            return CliApp.Failed;
         }
-
-        if (outputFolder is not null)
+        catch (SqlException ex)
         {
-            Directory.CreateDirectory(outputFolder);
-            File.WriteAllText(Path.Combine(outputFolder, "result.json"), run.Result.ToJson() + "\n");
-            File.WriteAllText(Path.Combine(outputFolder, "run.json"), run.Record.ToJson() + "\n");
+            stdout.WriteLine($"The new system's database: {ex.Message}");
         }
 
-        Report(run.Record, stdout);
-        return run.Record.Passed ? CliApp.Ok : CliApp.Failed;
+        return CliApp.Failed;
     }
 
-    private static string N(decimal n) => n.ToString(CultureInfo.InvariantCulture);
+    /// <summary>Where a run reports, and the clock it records.</summary>
+    private sealed record Output(TextWriter Out, TimeProvider Clock);
 
-    private static void Report(RunRecord record, TextWriter stdout)
+    private static int Run(string onboardingPath, RunOptions options, Output output)
     {
-        stdout.WriteLine($"{record.Onboarding.Key} v{N(record.Onboarding.Version)}, mapping {record.Mapping.Key} v{N(record.Mapping.Version)}: {(record.Passed ? "passed" : "not passed")}");
-        foreach (var target in record.Targets)
+        var (connection, stdout, clock) = (options.Connection, output.Out, output.Clock);
+        var inputs = Workspace.Load(onboardingPath);
+        var schema = connection is null ? null : OnboardingLoad.ReadSchema(connection, WorkspaceYaml.Deserialize<OnboardingMapping>(inputs.MappingYaml, "mapping"));
+        var run = OnboardingRunner.Run(inputs, clock, schema: schema);
+        var record = connection is null ? run.Record : run.Record.WithTarget(OnboardingLoad.Apply(run, connection, options.Load, clock.GetUtcNow()));
+        if (options.Output is { } folder)
         {
-            stdout.WriteLine($"  {target.Table}: {N(target.WouldLoad)} of {N(target.Rows)} rows would load");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "result.json"), run.Result.ToJson() + "\n");
+            File.WriteAllText(Path.Combine(folder, "run.json"), record.ToJson() + "\n");
         }
 
-        stdout.WriteLine($"  overrides applied: {N(record.OverridesApplied)}");
-        foreach (var (code, count) in record.IssuesByCode)
-        {
-            stdout.WriteLine($"  issue {code}: {N(count)}");
-        }
-
-        foreach (var problem in record.Problems)
-        {
-            stdout.WriteLine($"  {problem.Code} at {problem.Path}: {problem.Message}");
-        }
-
-        ReportChecks(record.Checks, stdout);
-    }
-
-    private static void ReportChecks(CheckOutcomes checks, TextWriter stdout)
-    {
-        foreach (var control in checks.Controls)
-        {
-            stdout.WriteLine($"  control {control.Name}: {N(control.Actual)}{(control.Reconciled ? ", reconciled" : $", expected {N(control.Expected)}, off by {N(control.Difference)}")}");
-        }
-
-        foreach (var item in checks.Reconciliations)
-        {
-            var off = item.Groups.Where(g => g.Difference != 0).Select(g => $"{g.Group} off by {N(g.Difference)}");
-            stdout.WriteLine($"  reconcile {item.Name}: {(item.Reconciled ? $"{N(item.Groups.Count)} groups reconciled" : string.Join(", ", off))}");
-        }
-
-        foreach (var example in checks.Examples)
-        {
-            var detail = example.Problem ?? string.Join("; ", example.Mismatches.Select(m => $"{m.Table}.{m.Column} expected {m.Expected}, got {m.Actual ?? "nothing"}"));
-            stdout.WriteLine($"  example {example.Name}: {(example.Passed ? "holds" : detail)}");
-        }
+        RunReport.Write(record, options.Load, stdout);
+        return record.Passed ? CliApp.Ok : CliApp.Failed;
     }
 }

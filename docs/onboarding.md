@@ -134,7 +134,8 @@ afterLoad:
 - **Controls**, **reconciliations** and **examples** are checked against the target rows a load
   would write. An example is a unit test of the mapping: one source row, and the values each table
   should load from it.
-- **After-load checks** are queries run against the database after a load; they run with the load.
+- **After-load checks** are queries run against the new system's database as the load leaves it (see
+  [checking and loading](#checking-against-the-new-system-and-loading)).
 
 ## Runs
 
@@ -150,6 +151,44 @@ A run writes nothing to the new system. `run --out <folder>` writes:
 A run passes when the extract was read, every override applied and every check held. The same three
 files and extract always give the same `result.json`, and the same `run.json` apart from `ranAt`. The CLI
 exits 0 only when the run passed.
+
+## Checking against the new system and loading
+
+Give a run the new system's database and it checks the mapping against the database's own schema, then
+stages the load there:
+
+```bash
+export CLUB_TARGET='Server=...;Database=...;...'
+wayfinder-exchange run onboarding.yaml --target-env CLUB_TARGET            # dry run
+wayfinder-exchange run onboarding.yaml --target-env CLUB_TARGET --load     # load
+```
+
+The connection string is read from the environment variable `--target-env` names, so it never appears in
+a workspace or a shell history. The [worked example's tables](examples/juggling-club/new-system/schema.sql)
+show the shape: `people` keyed by a GUID, the rest by identity columns with foreign keys to `people`.
+
+1. **The schema, before anything runs.** Every target table and column must exist, every column the
+   database needs a value for (not null, no default, not an identity) must be filled, and each table's id
+   strategy must agree with its id column: an identity needs `generated: true`, and an allocated GUID needs
+   a `uniqueidentifier`.
+2. **Every value, on its row.** A blank where a value is needed, text longer than its column, or a value
+   of the wrong kind (text into a number, a number into a date) is an error on that row, holding its
+   aggregate, instead of a database error or a silent truncation at load.
+3. **The load, staged.** Each table is the database table of the same name, found again by its key: new
+   rows are inserted, changed rows updated, unchanged rows left alone, all in one transaction, with the
+   audit described in [the SQL Server target](sql-server-target.md#how-a-commit-is-written). A reference to
+   a table whose ids the database generates is looked up by that table's key; an allocated GUID is written
+   as it is.
+4. **After-load checks** run against the tables as the load left them, inside its transaction. Each must
+   be one query that starts with `SELECT` or `WITH`, and each runs inside a savepoint that is always rolled
+   back, so a check can read what the load wrote but never change it.
+
+A dry run then rolls everything back and reports what a load would insert, update and leave unchanged in
+each table. `--load` commits instead, but only when the whole run passed: every override applied, every
+check held, the database found no problem and every after-load check held. Otherwise nothing is written.
+The same onboarding, mapping, source profile and extract always make the same batch, so loading it again
+changes nothing. The run record gains a `target` section with the batch, the changes, any problems, the
+after-load checks and whether it loaded.
 
 ## Codes
 
@@ -171,7 +210,11 @@ exits 0 only when the run passed.
 | `CONTROL_INVALID`, `CONTROL_TARGET_UNKNOWN` | A control needs a name and either `rows` (a table) or `sum` (`table.column`) that exists. |
 | `RECONCILE_INVALID` | A reconciliation needs a name, a table, a `groupBy` over its columns, a column to sum, and expected sums. |
 | `EXAMPLE_INVALID`, `EXAMPLE_TARGET_UNKNOWN` | An example needs a name, one row of a keyed file and what to expect, from tables filled from that file. |
-| `AFTER_LOAD_INVALID` | An after-load check needs a name and a query. |
+| `AFTER_LOAD_INVALID` | An after-load check needs a name and one query that starts with `SELECT` or `WITH`. |
+| `TARGET_TABLE_NOT_IN_SCHEMA`, `TARGET_COLUMN_NOT_IN_SCHEMA` | With a database: a target table or column does not exist in it. |
+| `TARGET_REQUIRED_COLUMN_UNFILLED` | With a database: a column it needs a value for, and nothing fills. |
+| `TARGET_ID_MISMATCH` | With a database: an id strategy contradicts its column (an identity not marked `generated`, a generated id with no identity or default, an allocated GUID into a column that is not a `uniqueidentifier`). |
+| `TARGET_VALUE_REQUIRED`, `TARGET_VALUE_TOO_LONG`, `TARGET_VALUE_WRONG_TYPE` | In a run with a database: a value is blank where needed, too long for its column, or the wrong kind for it. |
 | `OVERRIDE_KEY_NOT_FOUND`, `OVERRIDE_KEY_AMBIGUOUS` | In a run: no row, or more than one, has the override's business key. The run does not pass. |
 | `TARGET_REFERENCE_NOT_FOUND` | In a run: the referenced table made no row from that key. |
 | `TARGET_EXPRESSION_FAILED`, `TARGET_KEY_BLANK` | In a run: an expression failed on this row, or the row's key is blank. |
