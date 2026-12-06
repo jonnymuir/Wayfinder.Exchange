@@ -1,0 +1,79 @@
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace Wayfinder.Exchange.Workbench;
+
+/// <summary>A changed expression for one column.</summary>
+public sealed record ColumnEdit(string Expression);
+
+/// <summary>
+/// The workbench's page and API. It answers only requests addressed to this machine (which stops a web page
+/// elsewhere reaching it through DNS rebinding), the page only with the session's token in its address, and
+/// the API only with that token in a header, so another site open in the same browser cannot use it.
+/// </summary>
+public static class WorkbenchEndpoints
+{
+    public const string TokenHeader = "X-Workbench-Token";
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private static readonly Dictionary<string, string> Assets = new(StringComparer.Ordinal)
+    {
+        ["/app.js"] = "text/javascript",
+        ["/app.css"] = "text/css",
+    };
+
+    public static void MapWorkbench(this WebApplication app, WorkbenchSession session, string token)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        app.Use(async (context, next) =>
+        {
+            context.Response.Headers.ContentSecurityPolicy = "default-src 'self'; frame-ancestors 'none'";
+            context.Response.Headers.XContentTypeOptions = "nosniff";
+            context.Response.Headers.CacheControl = "no-store";
+            if (context.Request.Host.Host is not ("127.0.0.1" or "localhost"))
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+
+            if (context.Request.Path.StartsWithSegments("/api", StringComparison.Ordinal) && !Matches(context.Request.Headers[TokenHeader], token))
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+
+            await next(context);
+        });
+
+        app.MapGet("/", (HttpContext context) => Matches(context.Request.Query["token"], token) ? Asset("index.html", "text/html") : Results.NotFound());
+        foreach (var (path, type) in Assets)
+        {
+            app.MapGet(path, () => Asset(path.TrimStart('/'), type));
+        }
+
+        app.MapGet("/api/state", () => Results.Json(session.View(), Json));
+        app.MapPost("/api/run", () => Results.Json(session.View(), Json));
+        app.MapPut("/api/tables/{table}/columns/{column}", (string table, string column, ColumnEdit edit) =>
+        {
+            var (view, problems) = session.SetColumn(table, column, edit.Expression);
+            return view is null ? Results.Json(new { problems }, Json, statusCode: StatusCodes.Status400BadRequest) : Results.Json(view, Json);
+        });
+    }
+
+    private static bool Matches(string? given, string token) =>
+        given is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(token));
+
+    private static IResult Asset(string name, string type)
+    {
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"workbench/{name}")
+            ?? throw new InvalidOperationException($"The workbench asset '{name}' is missing.");
+        using var reader = new StreamReader(stream);
+        return Results.Content(reader.ReadToEnd(), type);
+    }
+}

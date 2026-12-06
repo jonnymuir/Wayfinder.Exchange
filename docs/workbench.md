@@ -1,0 +1,46 @@
+# The mapping workbench
+
+A local page for seeing and changing an onboarding's mapping, column by column, with the effect of every
+change visible straight away.
+
+```bash
+dotnet run --project src/Wayfinder.Exchange.Cli -- workbench \
+  docs/examples/juggling-club/onboardings/juggling-club/onboarding.yaml [--port 5190] [--target-env CLUB_TARGET]
+```
+
+It prints the address to open, with a token in it. Each view re-reads the workspace from disk, so changes
+made in an editor, by an agent through MCP, or by git show up when you choose **Run again**.
+
+## What it shows
+
+- **Overview:** the extract's files and their rows flowing into the new system's tables, with how many
+  rows of each would load; the columns the new system needs that nothing fills; and the extract columns
+  nothing reads, which are often a missed mapping.
+- **Each table:** how its rows are made (one per row of which file, found again by which key, which id
+  strategy), then every column with what fills it and three sample rows. Each sample shows the source
+  values the column read and the value it produced, such as `firstName "Ada"` becoming `ADA`. With
+  `--target-env`, each column also shows its type in the database and whether it is required.
+- **Checks:** control totals, reconciliations group by group, and worked examples, with what differed.
+- **Issues:** every row that would not load, with its source row and each reason.
+- **Extract:** each file's columns, how they are read, and whether the mapping reads them.
+
+## Changing a mapping
+
+Edit what fills a column and press Enter. The workbench applies the change to the mapping's text and runs
+the onboarding again:
+
+- if the onboarding still fits, it writes the change to the mapping file, changing that one value and
+  nothing else (comments, order and layout are kept, so the git diff is one line), and shows the new
+  samples, checks and issues;
+- if it does not fit (an expression that reads a name it cannot see, say), it says why and leaves the
+  file alone.
+
+A change that makes a check fail is still written: seeing that is the point. Commit the mapping when you
+are happy with it.
+
+## Who can use it
+
+It listens only on 127.0.0.1, answers only requests addressed to this machine (so a web page elsewhere
+cannot reach it through DNS rebinding), serves the page only with the session's token in its address, and
+answers the API only with the token in a header, so another site open in the same browser cannot use it.
+Values are shown as they are: the extract never leaves the machine.

@@ -1,0 +1,196 @@
+// The mapping workbench: shows an onboarding column by column and lets a person change a column's expression.
+// Every value from the data goes into the page as text, never as HTML.
+const token = new URLSearchParams(location.search).get('token');
+let view = null;
+let current = 'overview';
+let notice = null;
+
+const absent = value => value === undefined || value === null || value === false;
+
+function setProperty(node, name, value) {
+  if (name === 'class') node.className = value;
+  else if (name.startsWith('on')) node.addEventListener(name.slice(2), value);
+  else node.setAttribute(name, value);
+}
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.entries(props).filter(([, value]) => !absent(value)).forEach(([name, value]) => setProperty(node, name, value));
+  node.append(...children.flat().filter(child => !absent(child)).map(child => (child instanceof Node ? child : String(child))));
+  return node;
+}
+
+async function api(path, method = 'GET', body) {
+  const response = await fetch(path, {
+    method,
+    headers: { 'X-Workbench-Token': token, 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { ok: response.ok, body: await response.json() };
+}
+
+async function refresh(method = 'GET') {
+  const result = await api(method === 'GET' ? '/api/state' : '/api/run', method);
+  view = result.body;
+  render();
+}
+
+function go(section) {
+  current = section;
+  notice = null;
+  render();
+}
+
+function render() {
+  renderHeader();
+  renderNav();
+  const main = document.getElementById('main');
+  main.replaceChildren(...[content()].flat(Infinity).filter(node => !absent(node)));
+}
+
+function renderHeader() {
+  const o = view.onboarding;
+  document.getElementById('header').replaceChildren(
+    el('div', { class: 'title' },
+      el('h1', {}, o.title || o.key || 'Onboarding'),
+      el('p', { class: 'quiet' }, o.key ? `${o.key} v${o.version} · mapping ${o.mapping} · source ${o.source}` : '')),
+    el('div', { class: 'actions' },
+      el('span', { class: `pill ${o.passed ? 'good' : 'bad'}` }, o.passed ? 'Passed' : 'Not passed'),
+      el('button', { type: 'button', onclick: () => refresh('POST') }, 'Run again')));
+}
+
+function navItem(section, label, detail) {
+  return el('li', {}, el('button', { type: 'button', class: section === current ? 'current' : '', onclick: () => go(section) },
+    el('span', {}, label), detail === undefined ? null : el('span', { class: 'count' }, detail)));
+}
+
+function renderNav() {
+  const failing = view.checks ? countFailing(view.checks) : 0;
+  document.getElementById('nav').replaceChildren(el('ul', {},
+    navItem('overview', 'Overview'),
+    el('li', { class: 'heading' }, 'Tables'),
+    view.tables.map(t => navItem(`table:${t.table}`, t.table, `${t.wouldLoad}/${t.rows}`)),
+    el('li', { class: 'heading' }, 'Proof'),
+    navItem('checks', 'Checks', failing ? `${failing} failing` : 'all hold'),
+    navItem('issues', 'Issues', view.issues.length),
+    navItem('extract', 'Extract')));
+}
+
+function content() {
+  if (view.tables.length === 0) return problems();
+  if (current.startsWith('table:')) return table(view.tables.find(t => t.table === current.slice(6)));
+  return { overview, checks, issues, extract }[current]();
+}
+
+function problems() {
+  return [
+    el('h2', {}, 'The onboarding does not fit, so it cannot run'),
+    el('p', {}, 'Fix these in the files, then run again.'),
+    el('ul', { class: 'problems' }, view.problems.map(p => el('li', {}, el('code', {}, p.code), ` at ${p.path}: ${p.message}`))),
+  ];
+}
+
+function countFailing(checks) {
+  return checks.controls.filter(c => !c.reconciled).length
+    + checks.reconciliations.filter(r => !r.reconciled).length
+    + checks.examples.filter(e => !e.passed).length;
+}
+
+function overview() {
+  const unused = view.sources.flatMap(s => s.columns.filter(c => !c.used).map(c => `${s.file}.${c.name}`));
+  const unfilled = view.tables.flatMap(t => t.unfilledRequired.map(c => `${t.table}.${c}`));
+  return [
+    el('h2', {}, 'From the extract to the new system'),
+    el('div', { class: 'flow' },
+      el('div', { class: 'column' }, el('h3', {}, 'Extract'), view.sources.map(s => el('div', { class: 'box' }, el('strong', {}, s.file), el('span', {}, `${s.rows} rows`)))),
+      el('div', { class: 'arrow', 'aria-hidden': 'true' }, '→'),
+      el('div', { class: 'column' }, el('h3', {}, 'New system'), view.tables.map(t =>
+        el('button', { type: 'button', class: 'box link', onclick: () => go(`table:${t.table}`) },
+          el('strong', {}, t.table), el('span', {}, `${t.wouldLoad} of ${t.rows} would load · from ${t.from}`))))),
+    unfilled.length ? el('p', { class: 'warning' }, `The new system needs values nothing fills: ${unfilled.join(', ')}.`) : null,
+    unused.length ? el('p', { class: 'note' }, `Nothing reads these extract columns, which is often a missed mapping: ${unused.join(', ')}.`) : null,
+    view.checks ? el('p', {}, `${countFailing(view.checks) || 'No'} checks failing, ${view.issues.length} rows with issues.`) : null,
+  ];
+}
+
+function table(t) {
+  return [
+    el('h2', {}, t.table),
+    el('p', { class: 'quiet' }, `One row per ${t.from} row. Found again by ${t.key}. Id: ${t.id}. ${t.wouldLoad} of ${t.rows} rows would load.`),
+    notice ? el('p', { class: notice.kind }, notice.text) : null,
+    t.unfilledRequired.length ? el('p', { class: 'warning' }, `The new system needs values nothing fills: ${t.unfilledRequired.join(', ')}.`) : null,
+    el('table', { class: 'mapping' },
+      el('thead', {}, el('tr', {}, el('th', {}, 'Column'), el('th', {}, 'Filled by'), t.samples.map(s => el('th', {}, `${s.sourceRow}`, el('span', { class: `status ${s.status.toLowerCase()}` }, s.status))))),
+      el('tbody', {}, t.columns.map(c => columnRow(t, c)))),
+  ];
+}
+
+function columnRow(t, column) {
+  const input = el('input', { type: 'text', value: column.expression, 'aria-label': `What fills ${t.table}.${column.name}`, spellcheck: 'false' });
+  const save = async () => {
+    if (input.value === column.expression) return;
+    const result = await api(`/api/tables/${encodeURIComponent(t.table)}/columns/${encodeURIComponent(column.name)}`, 'PUT', { expression: input.value });
+    if (result.ok) {
+      view = result.body;
+      notice = { kind: 'saved', text: `Saved ${t.table}.${column.name} to ${view.onboarding.mappingFile} and ran again.` };
+    } else {
+      notice = { kind: 'warning', text: `Not saved: ${result.body.problems.map(p => `${p.code}: ${p.message}`).join(' ')}` };
+    }
+    render();
+  };
+  input.addEventListener('change', save);
+  return el('tr', {},
+    el('th', { scope: 'row' }, column.name,
+      column.databaseType ? el('span', { class: 'type' }, `${column.databaseType}${column.required ? ', required' : ''}`) : null),
+    el('td', {}, input, column.reference ? el('span', { class: 'note' }, 'a reference to another table\'s row') : null),
+    t.samples.map(s => el('td', {}, sample(s, column))));
+}
+
+function sample(row, column) {
+  const inputs = Object.entries(row.inputs[column.name] || {}).map(([name, value]) => `${name} ${value === null ? '(blank)' : `“${value}”`}`);
+  const value = row.values[column.name];
+  return [
+    inputs.length ? el('span', { class: 'input' }, inputs.join(', ')) : null,
+    el('span', { class: 'value' }, value === null || value === undefined ? '(blank)' : value),
+  ];
+}
+
+function checks() {
+  const c = view.checks;
+  const mark = ok => el('span', { class: `pill ${ok ? 'good' : 'bad'}` }, ok ? 'holds' : 'off');
+  return [
+    el('h2', {}, 'Checks'),
+    el('h3', {}, 'Control totals'),
+    el('table', {}, el('tbody', {}, c.controls.map(x => el('tr', {}, el('th', {}, x.name), el('td', {}, `${x.actual} of ${x.expected}`), el('td', {}, mark(x.reconciled)))))),
+    el('h3', {}, 'Reconciliations'),
+    c.reconciliations.map(r => el('div', { class: 'box' }, el('strong', {}, r.name), mark(r.reconciled),
+      el('table', {}, el('tbody', {}, r.groups.map(g => el('tr', {}, el('th', {}, g.group), el('td', {}, `${g.actual} of ${g.expected}`), el('td', {}, g.difference === 0 ? '' : `off by ${g.difference}`))))))),
+    el('h3', {}, 'Worked examples'),
+    c.examples.map(e => el('div', { class: 'box' }, el('strong', {}, e.name), mark(e.passed),
+      e.problem ? el('p', {}, e.problem) : null,
+      el('ul', {}, e.mismatches.map(m => el('li', {}, `${m.table}.${m.column}: expected ${m.expected}, got ${m.actual ?? 'nothing'}`))))),
+  ];
+}
+
+function issues() {
+  if (view.issues.length === 0) return [el('h2', {}, 'Issues'), el('p', {}, 'Every row would load.')];
+  return [
+    el('h2', {}, 'Issues'),
+    el('p', {}, Object.entries(view.issuesByCode).map(([code, count]) => `${code} ${count}`).join(' · ')),
+    el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Where'), el('th', {}, 'Row'), el('th', {}, 'Why'))),
+      el('tbody', {}, view.issues.map(i => el('tr', {}, el('td', {}, i.table), el('td', {}, i.sourceRow),
+        el('td', {}, i.issues.map(x => el('div', {}, el('code', {}, x.code), ` ${x.message}`))))))),
+  ];
+}
+
+function extract() {
+  return [
+    el('h2', {}, 'Extract'),
+    view.sources.map(s => el('div', { class: 'box' }, el('strong', {}, `${s.file} · ${s.rows} rows`),
+      el('table', {}, el('tbody', {}, s.columns.map(c => el('tr', { class: c.used ? '' : 'unused' },
+        el('th', {}, c.name), el('td', {}, c.header), el('td', {}, c.type + (c.lookup ? `, lookup ${c.lookup}` : '')),
+        el('td', {}, c.used ? 'read by the mapping' : 'not read')))))) ),
+  ];
+}
+
+refresh();

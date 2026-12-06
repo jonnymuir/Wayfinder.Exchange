@@ -23,6 +23,7 @@ public static class CliApp
           wayfinder-exchange simulate <source.csv|.tsv|.xlsx> <blueprint.yaml> [--out <result.json>]
           wayfinder-exchange run <onboarding.yaml> [--out <folder>] [--target-env <VARIABLE>] [--load]
           wayfinder-exchange compare <run folder> <run folder> [--out <comparison.json>]
+          wayfinder-exchange workbench <onboarding.yaml> [--port <port>] [--target-env <VARIABLE>]
         """;
 
     private static readonly Dictionary<string, Func<Stream, RawBatchSnapshot>> SourceReaders = new(StringComparer.OrdinalIgnoreCase)
@@ -51,6 +52,7 @@ public static class CliApp
                 ["simulate", var source, var blueprint, "--out", var output] => Simulate(new SimulateCommand(source, blueprint, output), terminal),
                 ["compare", var before, var after] => CompareCommand.Run(before, after, null, terminal.Out),
                 ["compare", var before, var after, "--out", var output] => CompareCommand.Run(before, after, output, terminal.Out),
+                ["workbench", var onboarding, ..] when WorkbenchCommand.Parse([.. args.Skip(2)]) is { } options => WorkbenchCommand.Run(onboarding, options, terminal.Out),
                 ["run", var onboarding, ..] when RunOptions.Parse([.. args.Skip(2)]) is { } parsed => RunCommand.Run(onboarding, parsed, terminal.Out, clock ?? TimeProvider.System),
                 _ => WriteUsage(stderr),
             };

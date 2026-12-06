@@ -3,7 +3,11 @@ using Wayfinder.Exchange.Sources;
 namespace Wayfinder.Exchange.Onboarding;
 
 /// <summary>An onboarding read from its workspace: the three files' text, and each extract file read.</summary>
-public sealed record OnboardingInputs(string OnboardingYaml, string MappingYaml, string SourceYaml, IReadOnlyList<ExtractFile> Files);
+public sealed record OnboardingInputs(string OnboardingYaml, string MappingYaml, string SourceYaml, IReadOnlyList<ExtractFile> Files)
+{
+    /// <summary>Where the mapping was read from, so a tool that edits it can write it back.</summary>
+    public string? MappingPath { get; init; }
+}
 
 /// <summary>
 /// Reads an onboarding and everything it builds on from a workspace: the folder holding
@@ -28,7 +32,7 @@ public static class Workspace
         var sourceYaml = File.ReadAllText(Inside(root, mappingFile, mapping.Source));
         var files = onboarding.Files.OrderBy(f => f.Key, StringComparer.Ordinal)
             .Select(file => new ExtractFile(file.Key, Read(Inside(root, onboardingFile, file.Value)))).ToList();
-        return new OnboardingInputs(onboardingYaml, mappingYaml, sourceYaml, files);
+        return new OnboardingInputs(onboardingYaml, mappingYaml, sourceYaml, files) { MappingPath = mappingFile };
     }
 
     private static string RootOf(string file)
