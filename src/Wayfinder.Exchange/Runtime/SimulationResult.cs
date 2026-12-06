@@ -67,7 +67,8 @@ public sealed record RecordSetResult(string Key, IReadOnlyList<SimulatedRow> Row
 /// <summary>
 /// One source row after mapping. <see cref="RowKey"/> is its source coordinate (<c>Members!R12</c>),
 /// stable across correction rounds. <see cref="AggregateKey"/> is the row key of the root row it
-/// commits with, or null for a row with no root (an orphan).
+/// commits with, or null for a row with no root (an orphan). <see cref="Corrections"/> lists the
+/// people's corrections overlaid on its source cells, or is null when there were none.
 /// </summary>
 public sealed record SimulatedRow(
     string RowKey,
@@ -75,7 +76,8 @@ public sealed record SimulatedRow(
     RowStatus Status,
     string? AggregateKey,
     IReadOnlyDictionary<string, object?> Values,
-    IReadOnlyList<SimulationIssue> Issues);
+    IReadOnlyList<SimulationIssue> Issues,
+    IReadOnlyList<SourceCorrection>? Corrections = null);
 
 public sealed record SimulationSummary(
     int TotalRows,

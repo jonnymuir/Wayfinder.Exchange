@@ -21,7 +21,12 @@ public static class BatchSimulator
     /// <exception cref="MappingBlueprintYamlException">The blueprint text is not well-formed.</exception>
     /// <exception cref="InvalidMappingBlueprintException">The blueprint has validation errors.</exception>
     /// <param name="functions">The function packs the host installed, for blueprints that require them; built-in functions only when null.</param>
-    public static SimulationResult Simulate(string blueprintYaml, RawBatchSnapshot snapshot, CalculationFunctionRegistry? functions = null)
+    /// <param name="corrections">People's corrections to overlay on the source cells, as a replay after review applies them.</param>
+    public static SimulationResult Simulate(
+        string blueprintYaml,
+        RawBatchSnapshot snapshot,
+        CalculationFunctionRegistry? functions = null,
+        IReadOnlyList<SourceCorrection>? corrections = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var blueprint = MappingBlueprintYaml.Deserialize(blueprintYaml);
@@ -34,7 +39,7 @@ public static class BatchSimulator
         var batchIssues = new List<SimulationIssue>();
         var layouts = blueprint.RecordSets.Select(r => RecordSetLayout.Build(r, snapshot, batchIssues)).ToList();
         var recordSets = layouts.All(layout => layout is not null)
-            ? Run(blueprint, layouts!, batchIssues, functions)
+            ? Run(blueprint, [.. layouts.OfType<RecordSetLayout>()], batchIssues, new RunOptions(functions, corrections ?? []))
             : [];
 
         return new SimulationResult
@@ -50,10 +55,12 @@ public static class BatchSimulator
         };
     }
 
-    private static List<RecordSetResult> Run(
-        MappingBlueprint blueprint, List<RecordSetLayout> layouts, List<SimulationIssue> batchIssues, CalculationFunctionRegistry? functions)
+    private readonly record struct RunOptions(CalculationFunctionRegistry? Functions, IReadOnlyList<SourceCorrection> Corrections);
+
+    private static List<RecordSetResult> Run(MappingBlueprint blueprint, List<RecordSetLayout> layouts, List<SimulationIssue> batchIssues, RunOptions options)
     {
-        var evaluator = new RowEvaluator(blueprint, new ExpressionRunner(blueprint, functions));
+        var corrections = CorrectionOverlay.Apply(blueprint.RecordSets, layouts, options.Corrections, batchIssues);
+        var evaluator = new RowEvaluator(blueprint, new ExpressionRunner(blueprint, options.Functions));
         var linker = new AggregateLinker();
         var bySet = new List<(RecordSetDefinition Set, List<WorkingRow> Rows)>();
         for (var i = 0; i < blueprint.RecordSets.Count; i++)
@@ -74,7 +81,7 @@ public static class BatchSimulator
         }
 
         var held = AggregateLinker.HoldAggregates([.. bySet.SelectMany(s => s.Rows)]);
-        return [.. bySet.Select(s => new RecordSetResult(s.Set.Key, [.. s.Rows.Select(r => ToResult(r, held))]))];
+        return [.. bySet.Select(s => new RecordSetResult(s.Set.Key, [.. s.Rows.Select(r => ToResult(r, held, corrections.GetValueOrDefault(r.RowKey)))]))];
     }
 
     private static void CheckBatchRules(RecordSetDefinition recordSet, List<WorkingRow> rows, List<SimulationIssue> batchIssues)
@@ -94,13 +101,13 @@ public static class BatchSimulator
         }
     }
 
-    private static SimulatedRow ToResult(WorkingRow row, IReadOnlySet<string> held)
+    private static SimulatedRow ToResult(WorkingRow row, IReadOnlySet<string> held, IReadOnlyList<SourceCorrection>? corrections)
     {
         var status = row.HasError ? RowStatus.Error
             : row.AggregateKey is not null && held.Contains(row.AggregateKey) ? RowStatus.Held
             : row.Row.Issues.Count > 0 ? RowStatus.Warning
             : RowStatus.Clean;
-        return new SimulatedRow(row.RowKey, row.Row.Source.RowNumber, status, row.AggregateKey, row.Row.Values, row.Row.Issues);
+        return new SimulatedRow(row.RowKey, row.Row.Source.RowNumber, status, row.AggregateKey, row.Row.Values, row.Row.Issues, corrections);
     }
 
     private static SimulationSummary Summarise(List<RecordSetResult> recordSets)
