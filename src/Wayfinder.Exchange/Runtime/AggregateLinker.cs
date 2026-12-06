@@ -3,20 +3,6 @@ using Wayfinder.Exchange.Blueprints;
 
 namespace Wayfinder.Exchange.Runtime;
 
-/// <summary>A row being simulated, with where it sits among the batch's aggregates.</summary>
-internal sealed class WorkingRow(string recordSet, string rowKey)
-{
-    public string RecordSet { get; } = recordSet;
-
-    public string RowKey { get; } = rowKey;
-
-    public string? AggregateKey { get; set; }
-
-    public EvaluatedRow Row { get; set; } = null!;
-
-    public bool HasError => Row.Issues.Any(issue => issue.Severity == IssueSeverity.Error);
-}
-
 /// <summary>
 /// Links rows across record sets. Each record set with a <c>rowKey</c> is indexed by its business
 /// key once evaluated, so that its children (always declared after it) can find their parent. A
@@ -68,13 +54,13 @@ internal sealed class AggregateLinker
         var matches = key is null ? null : _indexes[link.RecordSet].GetValueOrDefault(key);
         if (matches is null)
         {
-            issues.Add(new SimulationIssue("ORPHAN_ROW", IssueSeverity.Error, $"No {link.RecordSet} row has {link.On} '{key}'.", link.On));
+            issues.Add(child.ErrorAt(link.On, "ORPHAN_ROW", $"No {link.RecordSet} row has {link.On} '{key}'."));
             return null;
         }
 
         if (matches.Count > 1)
         {
-            issues.Add(new SimulationIssue("AMBIGUOUS_PARENT", IssueSeverity.Error, $"More than one {link.RecordSet} row has {link.On} '{key}'.", link.On));
+            issues.Add(child.ErrorAt(link.On, "AMBIGUOUS_PARENT", $"More than one {link.RecordSet} row has {link.On} '{key}'."));
             return null;
         }
 
@@ -114,7 +100,7 @@ internal sealed class AggregateLinker
             var key = KeyText(row.Row.Values[rowKey]);
             if (key is null)
             {
-                row.Row.Issues.Add(new SimulationIssue("ROW_KEY_MISSING", IssueSeverity.Error, $"The row has no {rowKey}, which identifies it.", rowKey));
+                row.Row.Issues.Add(row.ErrorAt(rowKey, "ROW_KEY_MISSING", $"The row has no {rowKey}, which identifies it."));
                 continue;
             }
 
@@ -129,7 +115,7 @@ internal sealed class AggregateLinker
         var others = string.Join(", ", duplicates.Select(d => d.RowKey));
         foreach (var row in duplicates)
         {
-            row.Row.Issues.Add(new SimulationIssue("DUPLICATE_KEY", IssueSeverity.Error, $"{rowKey} is shared by rows {others}.", rowKey));
+            row.Row.Issues.Add(row.ErrorAt(rowKey, "DUPLICATE_KEY", $"{rowKey} is shared by rows {others}."));
         }
     }
 

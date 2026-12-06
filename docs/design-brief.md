@@ -185,8 +185,9 @@ It is not needed to start.
 - **No hidden inputs.** Invariant culture, no clock (time comes from an injected `TimeProvider`
   and is written only to audit columns), no randomness, stable output order. The same file and
   blueprint version give byte-identical results.
-- **Simulation is the default.** `simulate` produces the full result and diff and writes nothing.
-  `commit` writes the same result through a target adapter.
+- **Simulation is the default.** `simulate` produces the full result and writes nothing. With a
+  target bound (phase 2 onwards) it also gives the diff a commit would make. `commit` writes the
+  same result through a target adapter.
 - **Lineage on every committed row:** `batch_id`, `blueprint_version`, `source_file_hash`,
   `source_row_index`, and the correction overlay if a person changed a value.
 
@@ -227,8 +228,8 @@ as possible, and every later phase plugs into a working product.
 
 | Phase | Delivers | Done when |
 |---|---|---|
-| 1. Core and simulator | Blueprint model and YAML serializer, validation, CSV and `.xlsx` readers, record sets, relationships and aggregates, row evaluator using the calculation language, simulator, CLI | `exchange simulate sample.xlsx blueprint.yaml` on a multi-sheet workbook gives a deterministic result: committable aggregates, held aggregates, exceptions with source cells, diff summary. Golden fixtures pin the output. |
-| 2. Wayfinder extension and reference app | `Wayfinder.Exchange.SupportSystem`, the reference app with a batch service blueprint, bulk data review of exceptions, corrections and replay, mock target | A person uploads a file, reviews only the failing rows, corrects them, and the replay commits to the mock target. A Playwright journey proves it. |
+| 1. Core and simulator | Blueprint model and YAML serializer, validation, CSV and `.xlsx` readers, record sets, relationships and aggregates, row evaluator using the calculation language, simulator, CLI | `exchange simulate sample.xlsx blueprint.yaml` on a multi-sheet workbook gives a deterministic result: committable aggregates, held aggregates, exceptions with source cells. Golden fixtures pin the output. |
+| 2. Wayfinder extension and reference app | `Wayfinder.Exchange.SupportSystem`, the reference app with a batch service blueprint, bulk data review of exceptions, corrections and replay, mock target, and a diff summary of what a commit would insert or change in it | A person uploads a file, reviews only the failing rows, corrects them, and the replay commits to the mock target. A Playwright journey proves it. |
 | 3. MCP authoring | `Wayfinder.Exchange.Mcp`, guides as MCP resources | An agent goes from a sample file and a target schema to a blueprint that passes its fixtures, using only the MCP tools. |
 | 4. SQL Server target | `Wayfinder.Exchange.SqlServer`: staging, transactional merge, foreign-key lookups, effective dating, audit, idempotent replay | Integration tests against a real SQL Server container pass, including a replay of the same batch. |
 | 5. Prism consumer | Prism hosts Exchange through `Wayfinder.Umbraco`, with per-tenant blueprints, lookups and target bindings | Two tenants submit the same logical dataset in different layouts and each lands in the canonical schema, isolated from the other. |

@@ -1,0 +1,69 @@
+key: membership-return
+version: 1
+title: Membership return, members and their salary history
+lookups:
+  memberStatus:
+    values:
+      A: Active
+      D: Deferred
+      P: Pensioner
+recordSets:
+  - key: members
+    source:
+      sheet: Members
+      headerRow: 2
+    rowKey: memberRef
+    minRows: 1
+    columns:
+      - key: memberRef
+        header: Member Ref
+        required: true
+        pattern: '^M[0-9]{6}$'
+      - key: nino
+        header: NI Number
+        required: true
+        pattern: '^QQ[0-9]{6}[A-D]$'
+      - key: dateOfBirth
+        header: Date of Birth
+        type: Date
+        required: true
+        formats: [dd/MM/yyyy]
+      - key: joined
+        header: Date Joined
+        type: Date
+        required: true
+        formats: [excel-serial]
+      - key: status
+        header: Status
+        required: true
+        lookup: memberStatus
+  - key: salaries
+    source:
+      sheet: Salaries
+    parent:
+      recordSet: members
+      on: memberRef
+    columns:
+      - key: memberRef
+        header: Member Ref
+        required: true
+      - key: effectiveFrom
+        header: Effective From
+        type: Date
+        required: true
+        formats: [excel-serial]
+      - key: salary
+        header: Annual Salary
+        type: Decimal
+        required: true
+    derived:
+      - key: monthlySalary
+        expression: round(salary / 12, 2)
+    rules:
+      - code: SALARY_NOT_POSITIVE
+        assert: salary > 0
+        message: An annual salary must be more than zero.
+      - code: SALARY_HIGH
+        assert: salary <= 250000
+        severity: Warning
+        message: The salary is over 250,000. Check it is intended.

@@ -60,7 +60,7 @@ public static class BatchSimulator
             var rows = new List<WorkingRow>();
             foreach (var raw in layout.DataRows)
             {
-                var working = new WorkingRow(recordSet.Key, CellReference.OfRow(layout.SheetName, raw.RowNumber));
+                var working = new WorkingRow(recordSet.Key, layout, raw);
                 working.Row = evaluator.Evaluate(recordSet, layout, raw, (values, issues) => linker.ResolveParent(recordSet, working, values, issues));
                 rows.Add(working);
             }

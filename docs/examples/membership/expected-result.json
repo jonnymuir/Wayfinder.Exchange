@@ -1,0 +1,261 @@
+{
+  "blueprintKey": "membership-return",
+  "blueprintVersion": 1,
+  "blueprintHash": "c8a109c70800d71987c1d6aca533355249ee1f9adcf7af402dcbd268a74ea81b",
+  "sourceFileHash": "9dbaca222fc57a665ae4348c5fb68cb19d72122ddeac07d9dc8d9ff9b1a89c82",
+  "status": "Completed",
+  "batchIssues": [],
+  "summary": {
+    "totalRows": 14,
+    "cleanRows": 6,
+    "warningRows": 1,
+    "errorRows": 4,
+    "heldRows": 3,
+    "committableAggregates": 3,
+    "heldAggregates": 3
+  },
+  "recordSets": [
+    {
+      "key": "members",
+      "rows": [
+        {
+          "rowKey": "Members!R3",
+          "sourceRow": 3,
+          "status": "Clean",
+          "aggregateKey": "Members!R3",
+          "values": {
+            "memberRef": "M000001",
+            "nino": "QQ123456A",
+            "dateOfBirth": "1971-02-14",
+            "joined": "2000-01-01",
+            "status": "Active"
+          },
+          "issues": []
+        },
+        {
+          "rowKey": "Members!R4",
+          "sourceRow": 4,
+          "status": "Held",
+          "aggregateKey": "Members!R4",
+          "values": {
+            "memberRef": "M000002",
+            "nino": "QQ234567B",
+            "dateOfBirth": "1985-09-03",
+            "joined": "2010-01-01",
+            "status": "Active"
+          },
+          "issues": [
+            {
+              "code": "AGGREGATE_HELD",
+              "severity": "Warning",
+              "message": "Held until these rows are fixed: 1 salaries."
+            }
+          ]
+        },
+        {
+          "rowKey": "Members!R5",
+          "sourceRow": 5,
+          "status": "Clean",
+          "aggregateKey": "Members!R5",
+          "values": {
+            "memberRef": "M000003",
+            "nino": "QQ345678C",
+            "dateOfBirth": "1990-06-30",
+            "joined": "2020-01-01",
+            "status": "Deferred"
+          },
+          "issues": []
+        },
+        {
+          "rowKey": "Members!R6",
+          "sourceRow": 6,
+          "status": "Error",
+          "aggregateKey": "Members!R6",
+          "values": {
+            "memberRef": "M000004",
+            "nino": "QQ456789D",
+            "dateOfBirth": "1962-11-21",
+            "joined": "1993-01-01",
+            "status": null
+          },
+          "issues": [
+            {
+              "code": "UNMAPPED_CODE",
+              "severity": "Error",
+              "message": "'X' is not in the memberStatus lookup.",
+              "column": "status",
+              "cell": "Members!E6",
+              "rawValue": "X"
+            }
+          ]
+        },
+        {
+          "rowKey": "Members!R7",
+          "sourceRow": 7,
+          "status": "Error",
+          "aggregateKey": "Members!R7",
+          "values": {
+            "memberRef": "M000005",
+            "nino": "QQ567890A",
+            "dateOfBirth": null,
+            "joined": "2005-01-01",
+            "status": "Active"
+          },
+          "issues": [
+            {
+              "code": "INVALID_DATE",
+              "severity": "Error",
+              "message": "Expected a date in one of these formats: dd/MM/yyyy.",
+              "column": "dateOfBirth",
+              "cell": "Members!C7",
+              "rawValue": "31/02/1979"
+            }
+          ]
+        },
+        {
+          "rowKey": "Members!R8",
+          "sourceRow": 8,
+          "status": "Clean",
+          "aggregateKey": "Members!R8",
+          "values": {
+            "memberRef": "M000006",
+            "nino": "QQ678901B",
+            "dateOfBirth": "1958-08-08",
+            "joined": "1983-01-01",
+            "status": "Pensioner"
+          },
+          "issues": []
+        }
+      ]
+    },
+    {
+      "key": "salaries",
+      "rows": [
+        {
+          "rowKey": "Salaries!R2",
+          "sourceRow": 2,
+          "status": "Clean",
+          "aggregateKey": "Members!R3",
+          "values": {
+            "memberRef": "M000001",
+            "effectiveFrom": "2023-04-01",
+            "salary": 32000,
+            "monthlySalary": 2666.67
+          },
+          "issues": []
+        },
+        {
+          "rowKey": "Salaries!R3",
+          "sourceRow": 3,
+          "status": "Clean",
+          "aggregateKey": "Members!R3",
+          "values": {
+            "memberRef": "M000001",
+            "effectiveFrom": "2024-04-01",
+            "salary": 33600,
+            "monthlySalary": 2800
+          },
+          "issues": []
+        },
+        {
+          "rowKey": "Salaries!R4",
+          "sourceRow": 4,
+          "status": "Error",
+          "aggregateKey": "Members!R4",
+          "values": {
+            "memberRef": "M000002",
+            "effectiveFrom": "2024-04-01",
+            "salary": 0,
+            "monthlySalary": 0
+          },
+          "issues": [
+            {
+              "code": "SALARY_NOT_POSITIVE",
+              "severity": "Error",
+              "message": "An annual salary must be more than zero."
+            }
+          ]
+        },
+        {
+          "rowKey": "Salaries!R5",
+          "sourceRow": 5,
+          "status": "Held",
+          "aggregateKey": "Members!R4",
+          "values": {
+            "memberRef": "M000002",
+            "effectiveFrom": "2023-04-01",
+            "salary": 41000,
+            "monthlySalary": 3416.67
+          },
+          "issues": []
+        },
+        {
+          "rowKey": "Salaries!R6",
+          "sourceRow": 6,
+          "status": "Clean",
+          "aggregateKey": "Members!R5",
+          "values": {
+            "memberRef": "M000003",
+            "effectiveFrom": "2024-04-01",
+            "salary": 27500,
+            "monthlySalary": 2291.67
+          },
+          "issues": []
+        },
+        {
+          "rowKey": "Salaries!R7",
+          "sourceRow": 7,
+          "status": "Held",
+          "aggregateKey": "Members!R7",
+          "values": {
+            "memberRef": "M000005",
+            "effectiveFrom": "2024-04-01",
+            "salary": 29000,
+            "monthlySalary": 2416.67
+          },
+          "issues": []
+        },
+        {
+          "rowKey": "Salaries!R8",
+          "sourceRow": 8,
+          "status": "Warning",
+          "aggregateKey": "Members!R8",
+          "values": {
+            "memberRef": "M000006",
+            "effectiveFrom": "2024-04-01",
+            "salary": 265000,
+            "monthlySalary": 22083.33
+          },
+          "issues": [
+            {
+              "code": "SALARY_HIGH",
+              "severity": "Warning",
+              "message": "The salary is over 250,000. Check it is intended."
+            }
+          ]
+        },
+        {
+          "rowKey": "Salaries!R9",
+          "sourceRow": 9,
+          "status": "Error",
+          "values": {
+            "memberRef": "M000009",
+            "effectiveFrom": "2024-04-01",
+            "salary": 30000,
+            "monthlySalary": 2500
+          },
+          "issues": [
+            {
+              "code": "ORPHAN_ROW",
+              "severity": "Error",
+              "message": "No members row has memberRef 'M000009'.",
+              "column": "memberRef",
+              "cell": "Salaries!A9",
+              "rawValue": "M000009"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

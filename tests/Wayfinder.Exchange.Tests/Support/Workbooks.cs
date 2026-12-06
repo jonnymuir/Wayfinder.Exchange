@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
@@ -18,28 +19,54 @@ public sealed record TestCell
     public static implicit operator TestCell(string text) => new() { Text = text };
 }
 
-/// <summary>Builds real .xlsx workbooks in memory with the OpenXml SDK, so tests read the same format users upload.</summary>
+/// <summary>
+/// Builds real .xlsx workbooks in memory with the OpenXml SDK, so tests read the same format users
+/// upload. The same sheets always give the same bytes, so a workbook's hash can be in a golden result.
+/// </summary>
 public static class Workbooks
 {
+    // The zip format stores a write time per entry, and the SDK invents relationship ids. Fixing both
+    // keeps the bytes, and so the file hash, stable.
+    private static readonly DateTimeOffset FixedEntryTime = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
     public static byte[] Build(params (string Name, TestCell?[][] Rows)[] sheets)
     {
         using var stream = new MemoryStream();
         using (var document = SpreadsheetDocument.Create(stream, SpreadsheetDocumentType.Workbook))
         {
-            var workbook = document.AddWorkbookPart();
+            var workbook = document.AddNewPart<WorkbookPart>("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml", "rIdWorkbook");
             workbook.Workbook = new Workbook(new Sheets());
-            var strings = workbook.AddNewPart<SharedStringTablePart>();
+            var strings = workbook.AddNewPart<SharedStringTablePart>("rIdStrings");
             strings.SharedStringTable = new SharedStringTable();
             uint sheetId = 1;
             foreach (var (name, rows) in sheets)
             {
-                var part = workbook.AddNewPart<WorksheetPart>();
+                var part = workbook.AddNewPart<WorksheetPart>($"rIdSheet{sheetId}");
                 part.Worksheet = new Worksheet(new SheetData(rows.Select((cells, i) => BuildRow(cells, (uint)i + 1, strings.SharedStringTable))));
                 workbook.Workbook.Sheets!.Append(new Sheet { Id = workbook.GetIdOfPart(part), SheetId = sheetId++, Name = name });
             }
         }
 
-        return stream.ToArray();
+        return WithFixedEntryTimes(stream.ToArray());
+    }
+
+    private static byte[] WithFixedEntryTimes(byte[] workbook)
+    {
+        using var output = new MemoryStream();
+        using (var source = new ZipArchive(new MemoryStream(workbook), ZipArchiveMode.Read))
+        using (var target = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var entry in source.Entries)
+            {
+                var copy = target.CreateEntry(entry.FullName, CompressionLevel.Optimal);
+                copy.LastWriteTime = FixedEntryTime;
+                using var from = entry.Open();
+                using var to = copy.Open();
+                from.CopyTo(to);
+            }
+        }
+
+        return output.ToArray();
     }
 
     private static Row BuildRow(TestCell?[] cells, uint rowIndex, SharedStringTable strings)
