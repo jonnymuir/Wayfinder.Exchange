@@ -1,0 +1,101 @@
+using System.Text.Json;
+using FluentAssertions;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+
+namespace Wayfinder.Exchange.Tests.Mcp;
+
+/// <summary>
+/// Step 7's "done when": an agent works on the same workspace a person does, using only the tools: it sees
+/// the extract and how its files join, writes and runs the onboarding, and changes a column, with values
+/// masked unless the host allows raw ones.
+/// </summary>
+public sealed class OnboardingToolsTests
+{
+    private const string Onboarding = "onboardings/juggling-club/onboarding.yaml";
+    private readonly string _workspace = CopyWorkspace();
+
+    private static string CopyWorkspace()
+    {
+        var source = Path.Combine("examples", "juggling-club");
+        var target = Directory.CreateTempSubdirectory("exchange-mcp").FullName;
+        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var to = Path.Combine(target, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Copy(file, to);
+        }
+
+        return target;
+    }
+
+    private Task<McpClient> ConnectAsync() => McpHost.ConnectAsync(McpHost.Start(options => options.WorkspaceRoot = _workspace));
+
+    private static async Task<string> CallAsync(McpClient mcp, string tool, Dictionary<string, object?> arguments)
+    {
+        var result = await mcp.CallToolAsync(tool, arguments);
+        result.IsError.Should().NotBe(true);
+        return result.StructuredContent?.ToString() ?? result.Content.OfType<TextContentBlock>().Single().Text;
+    }
+
+    private string MappingFile => Path.Combine(_workspace, "incumbents", "oldclub", "mapping.yaml");
+
+    [Fact]
+    public async Task Profiling_the_extract_suggests_how_its_files_join_without_showing_any_values()
+    {
+        await using var mcp = await ConnectAsync();
+
+        var profile = await CallAsync(mcp, "profile_extract", new() { ["onboarding"] = Onboarding });
+
+        using var json = JsonDocument.Parse(profile);
+        var joins = json.RootElement.GetProperty("joins").EnumerateArray().Select(j => $"{j.GetProperty("file")}.{j.GetProperty("column")} -> {j.GetProperty("keyFile")}.{j.GetProperty("keyColumn")} {j.GetProperty("matched")}/{j.GetProperty("filled")}").ToList();
+        joins.Should().Contain(["addresses.Member No -> members.Member No 10/10", "payments.Member No -> members.Member No 12/12"]);
+        profile.Should().NotContain("JC0001").And.NotContain("Fenwick").And.Contain("AA9999");
+    }
+
+    [Fact]
+    public async Task Running_the_onboarding_returns_its_record_and_nothing_that_would_not_load()
+    {
+        await using var mcp = await ConnectAsync();
+
+        using var json = JsonDocument.Parse(await CallAsync(mcp, "run_onboarding", new() { ["onboarding"] = Onboarding }));
+
+        json.RootElement.GetProperty("record").GetProperty("passed").GetBoolean().Should().BeTrue();
+        json.RootElement.GetProperty("notLoading").GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Changing_a_column_writes_one_line_and_a_change_that_does_not_fit_writes_nothing()
+    {
+        await using var mcp = await ConnectAsync();
+        var before = await File.ReadAllTextAsync(MappingFile);
+
+        (await CallAsync(mcp, "set_target_column", new() { ["onboarding"] = Onboarding, ["table"] = "people", ["column"] = "first_name", ["expression"] = "upper(trim(firstName))" }))
+            .Should().Contain("\"passed\":false", "Dev's example expects 'Dev'");
+        var changed = await File.ReadAllTextAsync(MappingFile);
+        changed.Should().Be(before.Replace("first_name:    trim(firstName)", "first_name:    upper(trim(firstName))", StringComparison.Ordinal));
+
+        (await CallAsync(mcp, "set_target_column", new() { ["onboarding"] = Onboarding, ["table"] = "people", ["column"] = "first_name", ["expression"] = "trim(forename)" }))
+            .Should().Contain("TARGET_NAME_UNKNOWN");
+        (await File.ReadAllTextAsync(MappingFile)).Should().Be(changed);
+    }
+
+    [Fact]
+    public async Task Only_yaml_inside_the_workspace_can_be_written()
+    {
+        await using var mcp = await ConnectAsync();
+
+        (await CallAsync(mcp, "write_workspace_file", new() { ["path"] = "../escape.yaml", ["yaml"] = "a: 1" })).Should().Contain("WORKSPACE_PATH_OUTSIDE");
+        (await CallAsync(mcp, "write_workspace_file", new() { ["path"] = "onboardings/juggling-club/extract/members.csv", ["yaml"] = "a: 1" })).Should().Contain("NOT_YAML");
+        (await CallAsync(mcp, "write_workspace_file", new() { ["path"] = "incumbents/newclub/source.yaml", ["yaml"] = "key: newclub\nversion: 1\n" })).Should().Contain("incumbents/newclub/source.yaml");
+        (await CallAsync(mcp, "read_workspace_file", new() { ["path"] = "incumbents/newclub/source.yaml" })).Should().Be("key: newclub\nversion: 1\n");
+    }
+
+    [Fact]
+    public async Task A_host_without_a_workspace_says_so()
+    {
+        await using var mcp = await McpHost.ConnectAsync(McpHost.Start());
+
+        (await CallAsync(mcp, "run_onboarding", new() { ["onboarding"] = Onboarding })).Should().Contain("NO_WORKSPACE");
+    }
+}

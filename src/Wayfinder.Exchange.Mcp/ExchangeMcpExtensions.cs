@@ -10,7 +10,12 @@ namespace Wayfinder.Exchange.Mcp;
 public static class ExchangeMcpExtensions
 {
     public const string Instructions =
-        "These tools author Wayfinder Exchange mapping blueprints. Read exchange-docs://mapping-blueprints first. " +
+        "These tools onboard data from an incumbent system into a new one. Read exchange-docs://onboarding first. " +
+        "In the host's workspace: profile_extract shows the extract's files and how they join; inspect_target_schema shows " +
+        "the new system's tables. Write a source profile (the extract's format), a mapping (the new system's tables column " +
+        "by column) and an onboarding (files, constants, overrides, controls, examples) with write_workspace_file, then " +
+        "run_onboarding until it passes, changing columns with set_target_column. For a single file, the older mapping " +
+        "blueprint tools work as follows. Read exchange-docs://mapping-blueprints first. " +
         "Start from a sample file: profile_file shows its sheets, suggested header row and each column's kinds. " +
         "inspect_target_schema shows what the target holds. Write the blueprint YAML, then validate_mapping_blueprint " +
         "and simulate_mapping_blueprint until the only issues left are ones the data really has, and save it with a " +

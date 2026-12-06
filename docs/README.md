@@ -6,7 +6,7 @@
 | [The mapping workbench](workbench.md) | A local page for seeing an onboarding column by column with sample rows, checks and issues, and changing what fills a column |
 | [Mapping blueprints](mapping-blueprints.md) | Reference: writing a blueprint, running it, the result, every issue code, and what is not yet supported |
 | [The SQL Server target](sql-server-target.md) | Binding record sets to tables, how a commit is staged, merged, effective dated and audited, and replaying a batch |
-| [Authoring blueprints with an agent (MCP)](mcp-authoring.md) | The MCP tools, how values are masked, and how a host serves them |
+| [Authoring with an agent (MCP)](mcp-authoring.md) | The MCP tools for onboarding and for single files, how values are masked, and how a host serves them |
 | [The reference app](reference-app.md) | Running the phase 2 journey in a browser, what the host is made of, and its Playwright test |
 | [Exchange as a Wayfinder support system](wayfinder-support-system.md) | Registering the bridge, its capabilities and review files, how replays keep corrections, and writing the service blueprint |
 | [Design brief](design-brief.md) | What Exchange is, how it extends Wayfinder, architecture, projects, phases, guardrails, security and open questions |

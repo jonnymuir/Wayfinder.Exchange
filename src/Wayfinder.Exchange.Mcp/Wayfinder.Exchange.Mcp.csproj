@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="../../docs/mapping-blueprints.md" LogicalName="Wayfinder.Exchange.Mcp.docs.mapping-blueprints.md" />
+    <EmbeddedResource Include="../../docs/onboarding.md" LogicalName="Wayfinder.Exchange.Mcp.docs.onboarding.md" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,11 +1,15 @@
-# Authoring blueprints with an agent (MCP)
+# Authoring with an agent (MCP)
 
-`Wayfinder.Exchange.Mcp` serves MCP tools that let an AI agent author a mapping blueprint from a
-sample file, the way a person would: look at the file, look at the target, draft, check and save.
-The engine that runs a blueprint never calls a model; agents only edit blueprints.
+`Wayfinder.Exchange.Mcp` serves MCP tools that let an AI agent do the work a person does: look at the
+extract, look at the new system, draft the mapping, run it and refine it. The engine never calls a
+model; agents only edit the files.
 
 ```csharp
-builder.Services.AddExchangeMcp(options => options.AllowRawValues = false);
+builder.Services.AddExchangeMcp(options =>
+{
+    options.WorkspaceRoot = "/srv/onboarding";   // the folder holding workspace.yaml
+    options.AllowRawValues = false;
+});
 app.MapExchangeMcp(authorizationPolicy: "BlueprintAuthors");
 ```
 
@@ -14,7 +18,23 @@ must pass `allowAnonymous: true` to open it. Saved blueprints go to the host's
 `IMappingBlueprintStore`, in memory unless it registers its own, and `inspect_target_schema` reads the
 host's `ITargetSchemaProvider`. The [reference app](reference-app.md) serves it at `/exchange/mcp`.
 
-## Tools
+## Onboarding tools
+
+These work in the host's [onboarding workspace](onboarding.md), the same files a person sees in the
+[mapping workbench](workbench.md), so an agent's changes and a person's land in the same YAML.
+
+| Tool | What it does |
+|---|---|
+| `profile_extract` | Every file of an onboarding's extract, profiled with values masked, and **suggested joins**: a column whose values (nine in ten or more) are found in another file's unique, complete column is very likely a reference to it. Works before a mapping exists |
+| `read_workspace_file`, `write_workspace_file` | Read and write a source profile, mapping or onboarding. Only `.yaml` inside the workspace; an extract is never changed |
+| `run_onboarding` | Runs the onboarding, writing nothing to the new system: the run record and the rows that would not load (their codes, and messages only when raw values are allowed) |
+| `set_target_column` | Changes what fills one column and runs again; written only if the onboarding still fits, changing that one value of the mapping file |
+
+The guide is served as `exchange-docs://onboarding`.
+
+## Mapping blueprint tools
+
+For a single file without a workspace:
 
 | Tool | What it does |
 |---|---|
