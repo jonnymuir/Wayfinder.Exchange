@@ -5,6 +5,9 @@
     <Project Path="src/Wayfinder.Exchange.Cli/Wayfinder.Exchange.Cli.csproj" />
     <Project Path="src/Wayfinder.Exchange.SupportSystem/Wayfinder.Exchange.SupportSystem.csproj" />
   </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Wayfinder.Exchange.ReferenceApp/Wayfinder.Exchange.ReferenceApp.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Wayfinder.Exchange.Tests/Wayfinder.Exchange.Tests.csproj" />
   </Folder>

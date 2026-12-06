@@ -1,0 +1,11 @@
+{
+  "name": "wayfinder-exchange-e2e",
+  "private": true,
+  "description": "Playwright journeys against the Wayfinder Exchange reference app.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}
