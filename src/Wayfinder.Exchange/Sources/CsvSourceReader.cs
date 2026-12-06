@@ -59,7 +59,7 @@ public static class CsvSourceReader
                 }
             }
 
-            if (_field.Length > 0 || _cells.Count > 0 || _column > 1)
+            if (RowInProgress)
             {
                 EndRow();
             }
@@ -74,14 +74,9 @@ public static class CsvSourceReader
             {
                 EndField();
             }
-            else if (c == '\r' || c == '\n')
+            else if (IsLineBreak(c))
             {
-                if (c == '\r' && _position < text.Length && text[_position] == '\n')
-                {
-                    _position++;
-                }
-
-                EndRow();
+                EndLine(c);
             }
             else
             {
@@ -99,10 +94,9 @@ public static class CsvSourceReader
                 {
                     Append(c);
                 }
-                else if (_position < text.Length && text[_position] == '"')
+                else if (Consume('"'))
                 {
                     Append('"');
-                    _position++;
                 }
                 else
                 {
@@ -116,12 +110,43 @@ public static class CsvSourceReader
 
         private void RequireFieldEnd()
         {
-            if (_position < text.Length && text[_position] is not ('\r' or '\n') && text[_position] != delimiter)
+            if (!AtFieldEnd)
             {
                 throw new SourceReadException(
                     "TEXT_AFTER_QUOTE",
                     $"Row {_rowNumber}, column {_column} has text after its closing quote.");
             }
+        }
+
+        /// <summary>A row has started: some text, a cell, or a delimiter since the last line break.</summary>
+        private bool RowInProgress => _field.Length > 0 || _cells.Count > 0 || _column > 1;
+
+        /// <summary>At the end of the text, a line break or a delimiter: where a closing quote must be.</summary>
+        private bool AtFieldEnd => _position == text.Length || IsLineBreak(text[_position]) || text[_position] == delimiter;
+
+        private static bool IsLineBreak(char c) => c is '\r' or '\n';
+
+        /// <summary>Moves past the next character if it is <paramref name="expected"/>.</summary>
+        private bool Consume(char expected)
+        {
+            if (_position == text.Length || text[_position] != expected)
+            {
+                return false;
+            }
+
+            _position++;
+            return true;
+        }
+
+        /// <summary>Ends the row at a line break, treating CR LF as one break.</summary>
+        private void EndLine(char lineBreak)
+        {
+            if (lineBreak == '\r')
+            {
+                _ = Consume('\n');
+            }
+
+            EndRow();
         }
 
         private void Append(char c)

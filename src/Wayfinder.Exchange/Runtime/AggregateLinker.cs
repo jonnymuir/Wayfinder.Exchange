@@ -35,31 +35,13 @@ internal sealed class AggregateLinker
             return;
         }
 
-        var index = new Dictionary<string, List<WorkingRow>>(StringComparer.Ordinal);
-        foreach (var row in rows)
-        {
-            var key = KeyText(row.Row.Values[recordSet.RowKey]);
-            if (key is null)
-            {
-                row.Row.Issues.Add(new SimulationIssue("ROW_KEY_MISSING", IssueSeverity.Error, $"The row has no {recordSet.RowKey}, which identifies it.", recordSet.RowKey));
-                continue;
-            }
-
-            if (!index.TryGetValue(key, out var matches))
-            {
-                index[key] = matches = [];
-            }
-
-            matches.Add(row);
-        }
-
+        var rowKey = recordSet.RowKey;
+        var index = KeyedRows(rows, rowKey)
+            .GroupBy(keyed => keyed.Key, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Select(keyed => keyed.Row).ToList(), StringComparer.Ordinal);
         foreach (var duplicates in index.Values.Where(matches => matches.Count > 1))
         {
-            var others = string.Join(", ", duplicates.Select(d => d.RowKey));
-            foreach (var row in duplicates)
-            {
-                row.Row.Issues.Add(new SimulationIssue("DUPLICATE_KEY", IssueSeverity.Error, $"{recordSet.RowKey} is shared by rows {others}.", recordSet.RowKey));
-            }
+            FlagDuplicates(duplicates, rowKey);
         }
 
         _indexes[recordSet.Key] = index;
@@ -121,6 +103,34 @@ internal sealed class AggregateLinker
         }
 
         return held;
+    }
+
+    /// <summary>Each row with its business key as text. A row with a blank key gets an error and is left out.</summary>
+    private static List<(string Key, WorkingRow Row)> KeyedRows(IReadOnlyList<WorkingRow> rows, string rowKey)
+    {
+        var keyed = new List<(string Key, WorkingRow Row)>();
+        foreach (var row in rows)
+        {
+            var key = KeyText(row.Row.Values[rowKey]);
+            if (key is null)
+            {
+                row.Row.Issues.Add(new SimulationIssue("ROW_KEY_MISSING", IssueSeverity.Error, $"The row has no {rowKey}, which identifies it.", rowKey));
+                continue;
+            }
+
+            keyed.Add((key, row));
+        }
+
+        return keyed;
+    }
+
+    private static void FlagDuplicates(List<WorkingRow> duplicates, string rowKey)
+    {
+        var others = string.Join(", ", duplicates.Select(d => d.RowKey));
+        foreach (var row in duplicates)
+        {
+            row.Row.Issues.Add(new SimulationIssue("DUPLICATE_KEY", IssueSeverity.Error, $"{rowKey} is shared by rows {others}.", rowKey));
+        }
     }
 
     private static string? KeyText(object? value) => value switch

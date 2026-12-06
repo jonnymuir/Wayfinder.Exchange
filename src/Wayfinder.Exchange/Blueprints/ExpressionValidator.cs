@@ -9,31 +9,12 @@ namespace Wayfinder.Exchange.Blueprints;
 /// </summary>
 internal static class ExpressionValidator
 {
-    public static void Validate(
-        MappingBlueprint blueprint,
-        RecordSetDefinition recordSet,
-        string path,
-        List<BlueprintDiagnostic> diagnostics)
+    public static void Validate(MappingBlueprint blueprint, RecordSetDefinition recordSet, string path, Diagnostics diagnostics)
     {
-        var scope = new HashSet<string>(recordSet.Columns.Select(c => c.Key), StringComparer.Ordinal);
-        foreach (var name in ParentNames(blueprint, recordSet))
-        {
-            scope.Add(name);
-        }
-
+        var scope = new HashSet<string>(recordSet.Columns.Select(c => c.Key).Concat(ParentNames(blueprint, recordSet)), StringComparer.Ordinal);
         for (var i = 0; i < recordSet.Derived.Count; i++)
         {
-            var derived = recordSet.Derived[i];
-            var derivedPath = $"{path}.derived[{i}]";
-            CheckExpression(derived.Expression, $"{derivedPath}.expression", scope, diagnostics);
-            if (string.IsNullOrWhiteSpace(derived.Key))
-            {
-                diagnostics.Add(new("DERIVED_KEY_MISSING", $"{derivedPath}.key", "Give the derived value a key."));
-            }
-            else if (derived.Key == ExpressionNames.Parent || !scope.Add(derived.Key))
-            {
-                diagnostics.Add(new("DUPLICATE_NAME", $"{derivedPath}.key", $"'{derived.Key}' is already a column, a derived value or reserved."));
-            }
+            ValidateDerived(recordSet.Derived[i], $"{path}.derived[{i}]", scope, diagnostics);
         }
 
         var codes = new HashSet<string>(StringComparer.Ordinal);
@@ -41,17 +22,27 @@ internal static class ExpressionValidator
         {
             var rule = recordSet.Rules[i];
             var rulePath = $"{path}.rules[{i}]";
-            if (string.IsNullOrWhiteSpace(rule.Code))
-            {
-                diagnostics.Add(new("RULE_CODE_MISSING", $"{rulePath}.code", "Give the rule a reason code."));
-            }
-            else if (!codes.Add(rule.Code))
-            {
-                diagnostics.Add(new("DUPLICATE_RULE_CODE", $"{rulePath}.code", $"Another rule already uses the code '{rule.Code}'."));
-            }
-
+            diagnostics.CheckName(
+                rule.Code,
+                codes,
+                new("RULE_CODE_MISSING", $"{rulePath}.code", "Give the rule a reason code."),
+                new("DUPLICATE_RULE_CODE", $"{rulePath}.code", $"Another rule already uses the code '{rule.Code}'."));
             CheckExpression(rule.Assert, $"{rulePath}.assert", scope, diagnostics);
         }
+    }
+
+    /// <summary>Checks one derived value against the names before it, then brings its own name into scope.</summary>
+    private static void ValidateDerived(DerivedDefinition derived, string path, HashSet<string> scope, Diagnostics diagnostics)
+    {
+        CheckExpression(derived.Expression, $"{path}.expression", scope, diagnostics);
+        var duplicate = new BlueprintDiagnostic("DUPLICATE_NAME", $"{path}.key", $"'{derived.Key}' is already a column, a derived value or reserved.");
+        if (derived.Key == ExpressionNames.Parent)
+        {
+            diagnostics.Add(duplicate);
+            return;
+        }
+
+        diagnostics.CheckName(derived.Key, scope, new("DERIVED_KEY_MISSING", $"{path}.key", "Give the derived value a key."), duplicate);
     }
 
     private static IEnumerable<string> ParentNames(MappingBlueprint blueprint, RecordSetDefinition recordSet)
@@ -67,7 +58,7 @@ internal static class ExpressionValidator
             .Select(key => $"{ExpressionNames.Parent}.{key}");
     }
 
-    private static void CheckExpression(string expression, string path, HashSet<string> scope, List<BlueprintDiagnostic> diagnostics)
+    private static void CheckExpression(string expression, string path, HashSet<string> scope, Diagnostics diagnostics)
     {
         if (string.IsNullOrWhiteSpace(expression))
         {

@@ -33,7 +33,7 @@ internal sealed class RowEvaluator(MappingBlueprint blueprint, ExpressionRunner 
         {
             var cell = layout.CellFor(row, column.Key);
             var reference = CellReference.Of(layout.SheetName, row.RowNumber, layout.ColumnIndex(column.Key));
-            var mapped = MapColumn(column, cell, reference, issues);
+            var mapped = MapColumn(cell, new CellSite(column, reference, issues));
             failsBatch |= mapped.FailsBatch;
             values[column.Key] = mapped.Value;
         }
@@ -57,61 +57,85 @@ internal sealed class RowEvaluator(MappingBlueprint blueprint, ExpressionRunner 
 
     private readonly record struct Mapped(object? Value, bool FailsBatch);
 
-    private Mapped MapColumn(ColumnDefinition column, RawCell? cell, string reference, List<SimulationIssue> issues)
+    /// <summary>Where a column's issues are reported: its column key and source cell.</summary>
+    private readonly record struct CellSite(ColumnDefinition Column, string Reference, List<SimulationIssue> Issues)
+    {
+        public void Report(string code, IssueSeverity severity, string message, string? raw) =>
+            Issues.Add(new SimulationIssue(code, severity, message, Column.Key, Reference, raw));
+    }
+
+    private Mapped MapColumn(RawCell? cell, CellSite site)
     {
         if (cell is null || string.IsNullOrWhiteSpace(cell.Value))
         {
-            if (column.Required)
-            {
-                issues.Add(Issue("REQUIRED_MISSING", IssueSeverity.Error, "A value is required.", column, reference, cell?.Value));
-            }
+            return MapBlank(cell, site);
+        }
 
+        if (!PassesCellChecks(cell, site))
+        {
             return new Mapped(null, false);
         }
 
-        var raw = cell.Value;
-        if (cell.IsError)
+        var (translated, failsBatch) = Translate(cell.Value, site);
+        if (translated is null)
         {
-            issues.Add(Issue("CELL_ERROR", IssueSeverity.Error, $"The cell holds the error {raw}.", column, reference, raw));
-            return new Mapped(null, false);
+            return new Mapped(null, failsBatch);
         }
 
-
-        if (cell.IsFormula)
-        {
-            issues.Add(Issue("FORMULA_VALUE", IssueSeverity.Warning, "The cell is a formula; its last calculated value was used.", column, reference, raw));
-        }
-
-        if (column.Pattern is not null && !Regex.IsMatch(raw, column.Pattern, RegexOptions.None, RegexPolicy.Timeout))
-        {
-            issues.Add(Issue("PATTERN_MISMATCH", IssueSeverity.Error, $"Does not match the pattern {column.Pattern}.", column, reference, raw));
-            return new Mapped(null, false);
-        }
-
-        var failsBatch = false;
-        if (column.Lookup is not null)
-        {
-            (var translated, failsBatch) = Translate(column, raw, reference, issues);
-            if (translated is null)
-            {
-                return new Mapped(null, failsBatch);
-            }
-
-            raw = translated;
-        }
-
-        var typed = ValueTyper.Convert(raw, column);
+        var typed = ValueTyper.Convert(translated, site.Column);
         if (typed.ErrorCode is not null)
         {
-            issues.Add(Issue(typed.ErrorCode, IssueSeverity.Error, typed.ErrorMessage!, column, reference, cell.Value));
+            site.Report(typed.ErrorCode, IssueSeverity.Error, typed.ErrorMessage!, cell.Value);
         }
 
         return new Mapped(typed.Value, failsBatch);
     }
 
-    private (string? Value, bool FailsBatch) Translate(ColumnDefinition column, string raw, string reference, List<SimulationIssue> issues)
+    private static Mapped MapBlank(RawCell? cell, CellSite site)
     {
-        if (blueprint.Lookups[column.Lookup!].Values.TryGetValue(raw, out var mapped))
+        if (site.Column.Required)
+        {
+            site.Report("REQUIRED_MISSING", IssueSeverity.Error, "A value is required.", cell?.Value);
+        }
+
+        return new Mapped(null, false);
+    }
+
+    /// <summary>Checks a non-blank cell before translation: not an error value, and matching the column's pattern.</summary>
+    private static bool PassesCellChecks(RawCell cell, CellSite site)
+    {
+        var raw = cell.Value;
+        if (cell.IsError)
+        {
+            site.Report("CELL_ERROR", IssueSeverity.Error, $"The cell holds the error {raw}.", raw);
+            return false;
+        }
+
+        if (cell.IsFormula)
+        {
+            site.Report("FORMULA_VALUE", IssueSeverity.Warning, "The cell is a formula; its last calculated value was used.", raw);
+        }
+
+        var pattern = site.Column.Pattern;
+        if (pattern is not null && !Regex.IsMatch(raw, pattern, RegexOptions.None, RegexPolicy.Timeout))
+        {
+            site.Report("PATTERN_MISMATCH", IssueSeverity.Error, $"Does not match the pattern {pattern}.", raw);
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Translates a code through the column's lookup, if it has one. A null value means the code could not pass.</summary>
+    private (string? Value, bool FailsBatch) Translate(string raw, CellSite site)
+    {
+        var column = site.Column;
+        if (column.Lookup is null)
+        {
+            return (raw, false);
+        }
+
+        if (blueprint.Lookups[column.Lookup].Values.TryGetValue(raw, out var mapped))
         {
             return (mapped, false);
         }
@@ -120,13 +144,13 @@ internal sealed class RowEvaluator(MappingBlueprint blueprint, ExpressionRunner 
         switch (column.OnUnmapped)
         {
             case LookupFallback.Default:
-                issues.Add(Issue("LOOKUP_DEFAULTED", IssueSeverity.Warning, $"{unmapped}, so the default '{column.Default}' was used.", column, reference, raw));
+                site.Report("LOOKUP_DEFAULTED", IssueSeverity.Warning, $"{unmapped}, so the default '{column.Default}' was used.", raw);
                 return (column.Default, false);
             case LookupFallback.Fail:
-                issues.Add(Issue("UNMAPPED_CODE", IssueSeverity.Error, $"{unmapped}, and this lookup rejects the whole batch.", column, reference, raw));
+                site.Report("UNMAPPED_CODE", IssueSeverity.Error, $"{unmapped}, and this lookup rejects the whole batch.", raw);
                 return (null, true);
             default:
-                issues.Add(Issue("UNMAPPED_CODE", IssueSeverity.Error, $"{unmapped}.", column, reference, raw));
+                site.Report("UNMAPPED_CODE", IssueSeverity.Error, $"{unmapped}.", raw);
                 return (null, false);
         }
     }
@@ -168,7 +192,4 @@ internal sealed class RowEvaluator(MappingBlueprint blueprint, ExpressionRunner 
 
         return scope;
     }
-
-    private static SimulationIssue Issue(string code, IssueSeverity severity, string message, ColumnDefinition column, string reference, string? raw) =>
-        new(code, severity, message, column.Key, reference, raw);
 }

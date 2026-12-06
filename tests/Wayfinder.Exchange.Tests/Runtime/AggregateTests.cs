@@ -29,7 +29,7 @@ public class AggregateTests
     private static SimulationResult Run(TestCell?[][] members, TestCell?[][] salaries) =>
         Simulate.Xlsx(Onboarding, Workbooks.Build(("Members", members), ("Salary history", salaries)));
 
-    private static TestCell N(string number) => new(Number: number);
+    private static TestCell N(string number) => new() { Number = number };
 
     [Fact]
     public void Each_root_row_and_its_children_form_one_aggregate()
@@ -107,7 +107,7 @@ public class AggregateTests
     public void Formula_and_error_cells_are_reported_at_their_cell()
     {
         var result = Run(
-            [["Member Ref", "Salary"], ["M1", new TestCell(Number: "30000", Formula: "B9*12")], ["M2", new TestCell(Error: "#REF!")]],
+            [["Member Ref", "Salary"], ["M1", new TestCell { Number = "30000", Formula = "B9*12" }], ["M2", new TestCell { Error = "#REF!" }]],
             [["Member Ref", "Amount"]]);
 
         result.Row("Members!R2").Issues.Single().Should().BeEquivalentTo(new { Code = "FORMULA_VALUE", Cell = "Members!B2" });

@@ -5,9 +5,17 @@ using DocumentFormat.OpenXml.Spreadsheet;
 namespace Wayfinder.Exchange.Tests.Support;
 
 /// <summary>A cell to write: text (stored as a shared string), a number, a formula with its cached value, or an error.</summary>
-public sealed record TestCell(string? Text = null, string? Number = null, string? Formula = null, string? Error = null)
+public sealed record TestCell
 {
-    public static implicit operator TestCell(string text) => new(Text: text);
+    public string? Text { get; init; }
+
+    public string? Number { get; init; }
+
+    public string? Formula { get; init; }
+
+    public string? Error { get; init; }
+
+    public static implicit operator TestCell(string text) => new() { Text = text };
 }
 
 /// <summary>Builds real .xlsx workbooks in memory with the OpenXml SDK, so tests read the same format users upload.</summary>

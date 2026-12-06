@@ -23,18 +23,30 @@ public static class CliApp
           wayfinder-exchange simulate <source.csv|.tsv|.xlsx> <blueprint.yaml> [--out <result.json>]
         """;
 
+    private static readonly Dictionary<string, Func<Stream, RawBatchSnapshot>> SourceReaders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".csv"] = stream => CsvSourceReader.Read(stream),
+        [".tsv"] = stream => CsvSourceReader.Read(stream, '\t'),
+        [".xlsx"] = stream => XlsxSourceReader.Read(stream),
+    };
+
+    private sealed record Terminal(TextWriter Out, TextWriter Error);
+
+    private sealed record SimulateCommand(string Source, string Blueprint, string? Output);
+
     public static int Run(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr)
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(stdout);
         ArgumentNullException.ThrowIfNull(stderr);
+        var terminal = new Terminal(stdout, stderr);
         try
         {
             return args switch
             {
                 ["validate", var blueprint] => Validate(blueprint, stdout),
-                ["simulate", var source, var blueprint] => Simulate(source, blueprint, null, stdout),
-                ["simulate", var source, var blueprint, "--out", var output] => Simulate(source, blueprint, output, stdout),
+                ["simulate", var source, var blueprint] => Simulate(new SimulateCommand(source, blueprint, null), terminal),
+                ["simulate", var source, var blueprint, "--out", var output] => Simulate(new SimulateCommand(source, blueprint, output), terminal),
                 _ => WriteUsage(stderr),
             };
         }
@@ -53,49 +65,44 @@ public static class CliApp
         return diagnostics.Count == 0 ? Ok : Failed;
     }
 
-    private static int Simulate(string sourcePath, string blueprintPath, string? outputPath, TextWriter stdout)
+    private static int Simulate(SimulateCommand command, Terminal terminal)
     {
-        var readSource = ReaderFor(sourcePath);
-        if (readSource is null)
+        var extension = Path.GetExtension(command.Source);
+        if (!SourceReaders.TryGetValue(extension, out var readSource))
         {
-            stdout.WriteLine($"Unsupported source file type '{Path.GetExtension(sourcePath)}'. Use .csv, .tsv or .xlsx.");
+            terminal.Error.WriteLine($"Unsupported source file type '{extension}'. Use .csv, .tsv or .xlsx.");
             return Usage;
         }
 
         SimulationResult result;
         try
         {
-            using var source = File.OpenRead(sourcePath);
-            result = BatchSimulator.Simulate(File.ReadAllText(blueprintPath), readSource(source));
+            using var source = File.OpenRead(command.Source);
+            result = BatchSimulator.Simulate(File.ReadAllText(command.Blueprint), readSource(source));
         }
         catch (InvalidMappingBlueprintException ex)
         {
-            WriteDiagnostics(ex.Diagnostics, stdout);
+            WriteDiagnostics(ex.Diagnostics, terminal.Out);
             return Failed;
         }
 
+        WriteResult(result, command.Output, terminal.Out);
+        return result.Status == BatchStatus.Completed ? Ok : Failed;
+    }
+
+    /// <summary>Writes the result JSON to the output file with a one-line summary, or to stdout when there is no file.</summary>
+    private static void WriteResult(SimulationResult result, string? outputPath, TextWriter stdout)
+    {
         var json = SimulationResultJson.Serialize(result);
         if (outputPath is null)
         {
             stdout.WriteLine(json);
-        }
-        else
-        {
-            File.WriteAllText(outputPath, json + "\n");
-            stdout.WriteLine(Describe(result));
+            return;
         }
 
-        return result.Status == BatchStatus.Completed ? Ok : Failed;
+        File.WriteAllText(outputPath, json + "\n");
+        stdout.WriteLine(Describe(result));
     }
-
-    private static Func<Stream, RawBatchSnapshot>? ReaderFor(string path) =>
-        Path.GetExtension(path).ToUpperInvariant() switch
-        {
-            ".CSV" => stream => CsvSourceReader.Read(stream),
-            ".TSV" => stream => CsvSourceReader.Read(stream, '\t'),
-            ".XLSX" => stream => XlsxSourceReader.Read(stream),
-            _ => null,
-        };
 
     private static string Describe(SimulationResult result)
     {

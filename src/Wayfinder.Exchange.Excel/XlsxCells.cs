@@ -4,11 +4,15 @@ using Wayfinder.Exchange.Sources;
 
 namespace Wayfinder.Exchange.Excel;
 
+/// <summary>What reading any row of one sheet needs: the sheet's name, the workbook's shared strings and the limits.</summary>
+internal sealed record SheetContext(string Name, IReadOnlyList<string> SharedStrings, SourceLimits Limits);
+
 /// <summary>Reads one worksheet row's cells as stored, resolving shared strings and booleans.</summary>
 internal static class XlsxCells
 {
-    public static List<RawCell> Read(Row row, List<string> sharedStrings, string sheet, int rowNumber, SourceLimits limits)
+    public static List<RawCell> Read(Row row, int rowNumber, SheetContext context)
     {
+        var limits = context.Limits;
         var cells = new List<RawCell>();
         var previousColumn = 0;
         foreach (var cell in row.Elements<Cell>())
@@ -17,10 +21,10 @@ internal static class XlsxCells
             previousColumn = column;
             if (column > limits.MaxColumns)
             {
-                throw new SourceReadException("TOO_MANY_COLUMNS", $"Sheet '{sheet}' row {rowNumber} has more than {limits.MaxColumns} columns.");
+                throw new SourceReadException("TOO_MANY_COLUMNS", $"Sheet '{context.Name}' row {rowNumber} has more than {limits.MaxColumns} columns.");
             }
 
-            var value = ValueOf(cell, sharedStrings);
+            var value = ValueOf(cell, context.SharedStrings);
             if (string.IsNullOrEmpty(value))
             {
                 continue;
@@ -28,7 +32,7 @@ internal static class XlsxCells
 
             if (value.Length > limits.MaxCellLength)
             {
-                throw new SourceReadException("CELL_TOO_LONG", $"{CellReference.Of(sheet, rowNumber, column)} is longer than {limits.MaxCellLength} characters.");
+                throw new SourceReadException("CELL_TOO_LONG", $"{CellReference.Of(context.Name, rowNumber, column)} is longer than {limits.MaxCellLength} characters.");
             }
 
             var isError = cell.DataType?.Value == CellValues.Error;
@@ -38,29 +42,45 @@ internal static class XlsxCells
         return cells;
     }
 
-    private static string? ValueOf(Cell cell, List<string> sharedStrings)
+    private static string? ValueOf(Cell cell, IReadOnlyList<string> sharedStrings)
     {
         var stored = cell.CellValue?.Text;
         var type = cell.DataType?.Value;
         if (type == CellValues.SharedString)
         {
-            return int.TryParse(stored, NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index < sharedStrings.Count
-                ? sharedStrings[index]
-                : throw new SourceReadException("BROKEN_SHARED_STRING", "A cell refers to a shared string the workbook does not have.");
+            return SharedString(stored, sharedStrings);
         }
 
         if (type == CellValues.InlineString)
         {
-            return cell.InlineString?.Text?.Text ?? string.Concat(cell.InlineString?.Elements<Run>().Select(run => run.Text?.Text ?? "") ?? []);
+            return InlineText(cell.InlineString);
         }
 
-        if (type == CellValues.Boolean)
-        {
-            return stored switch { "1" => "TRUE", "0" => "FALSE", _ => stored };
-        }
-
-        return stored;
+        return type == CellValues.Boolean ? BooleanText(stored) : stored;
     }
+
+    private static string SharedString(string? index, IReadOnlyList<string> sharedStrings) =>
+        int.TryParse(index, NumberStyles.None, CultureInfo.InvariantCulture, out var position) && position < sharedStrings.Count
+            ? sharedStrings[position]
+            : throw new SourceReadException("BROKEN_SHARED_STRING", "A cell refers to a shared string the workbook does not have.");
+
+    /// <summary>An inline string's plain text, or its rich-text runs joined.</summary>
+    private static string InlineText(InlineString? inline)
+    {
+        if (inline?.Text?.Text is { } text)
+        {
+            return text;
+        }
+
+        return string.Concat(inline?.Elements<Run>().Select(run => run.Text?.Text ?? "") ?? []);
+    }
+
+    private static string? BooleanText(string? stored) => stored switch
+    {
+        "1" => "TRUE",
+        "0" => "FALSE",
+        _ => stored,
+    };
 
     /// <summary>The 1-based column of an A1 reference such as <c>AB12</c>, or null when absent.</summary>
     private static int? ColumnOf(string? reference)

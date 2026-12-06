@@ -90,25 +90,13 @@ public static class XlsxSourceReader
 
     private static RawSheet ReadSheet(WorkbookPart workbook, Sheet sheet, List<string> sharedStrings, SourceLimits limits)
     {
-        var name = sheet.Name?.Value ?? "";
+        var context = new SheetContext(sheet.Name?.Value ?? "", sharedStrings, limits);
         var rows = new List<RawRow>();
-        if (sheet.Id?.Value is not { } id || workbook.GetPartById(id) is not WorksheetPart part)
-        {
-            return new RawSheet(name, rows);
-        }
-
-        using var reader = OpenXmlReader.Create(part);
         var previousRow = 0;
-        while (reader.Read())
+        foreach (var row in RowsOf(workbook, sheet))
         {
-            if (reader.ElementType != typeof(Row) || !reader.IsStartElement)
-            {
-                continue;
-            }
-
-            var row = (Row)reader.LoadCurrentElement()!;
             previousRow = (int?)row.RowIndex?.Value ?? previousRow + 1;
-            var cells = XlsxCells.Read(row, sharedStrings, name, previousRow, limits);
+            var cells = XlsxCells.Read(row, previousRow, context);
             if (cells.Count == 0)
             {
                 continue;
@@ -116,12 +104,30 @@ public static class XlsxSourceReader
 
             if (rows.Count >= limits.MaxRows)
             {
-                throw new SourceReadException("TOO_MANY_ROWS", $"Sheet '{name}' has more than {limits.MaxRows} rows.");
+                throw new SourceReadException("TOO_MANY_ROWS", $"Sheet '{context.Name}' has more than {limits.MaxRows} rows.");
             }
 
             rows.Add(new RawRow(previousRow, cells));
         }
 
-        return new RawSheet(name, rows);
+        return new RawSheet(context.Name, rows);
+    }
+
+    /// <summary>Streams a sheet's rows one at a time, so a large sheet is never loaded whole. A sheet with no part has no rows.</summary>
+    private static IEnumerable<Row> RowsOf(WorkbookPart workbook, Sheet sheet)
+    {
+        if (sheet.Id?.Value is not { } id || workbook.GetPartById(id) is not WorksheetPart part)
+        {
+            yield break;
+        }
+
+        using var reader = OpenXmlReader.Create(part);
+        while (reader.Read())
+        {
+            if (reader.ElementType == typeof(Row) && reader.IsStartElement)
+            {
+                yield return (Row)reader.LoadCurrentElement()!;
+            }
+        }
     }
 }

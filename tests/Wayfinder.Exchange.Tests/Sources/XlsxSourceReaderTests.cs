@@ -16,7 +16,7 @@ public class XlsxSourceReaderTests
     public void Every_sheet_is_read_in_workbook_order_with_stored_values_and_coordinates()
     {
         var workbook = Workbooks.Build(
-            ("Members", [["Member Ref", "Joined"], ["M000001", new TestCell(Number: "45382")]]),
+            ("Members", [["Member Ref", "Joined"], ["M000001", new TestCell { Number = "45382" }]]),
             ("Salary history", [["Member Ref"], [null, null], ["M000001"]]));
 
         var snapshot = Read(workbook);
@@ -29,7 +29,7 @@ public class XlsxSourceReaderTests
     [Fact]
     public void A_formula_cell_gives_its_cached_value_and_is_flagged()
     {
-        var workbook = Workbooks.Build(("Sheet1", [[new TestCell(Number: "42", Formula: "6*7")]]));
+        var workbook = Workbooks.Build(("Sheet1", [[new TestCell { Number = "42", Formula = "6*7" }]]));
 
         Read(workbook).Sheets.Single().Rows.Single().Cells.Single().Should().Be(new RawCell(1, "42", IsFormula: true));
     }
@@ -37,7 +37,7 @@ public class XlsxSourceReaderTests
     [Fact]
     public void An_error_cell_is_flagged()
     {
-        var workbook = Workbooks.Build(("Sheet1", [[new TestCell(Error: "#N/A")]]));
+        var workbook = Workbooks.Build(("Sheet1", [[new TestCell { Error = "#N/A" }]]));
 
         Read(workbook).Sheets.Single().Rows.Single().Cells.Single().Should().Be(new RawCell(1, "#N/A", IsError: true));
     }

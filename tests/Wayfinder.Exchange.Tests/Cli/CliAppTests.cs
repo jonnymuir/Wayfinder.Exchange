@@ -82,6 +82,9 @@ public sealed class CliAppTests : IDisposable
     public void An_unsupported_file_type_is_a_usage_error()
     {
         Run("simulate", WriteFile("s.json", "{}"), WriteFile("b.yaml", Blueprint)).Should().Be(CliApp.Usage);
+
+        _err.ToString().Should().Contain("Unsupported source file type '.json'");
+        _out.ToString().Should().BeEmpty();
     }
 
     [Fact]
