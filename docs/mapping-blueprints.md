@@ -146,6 +146,22 @@ The result also carries the blueprint key, version and SHA-256, and the source f
 it names exactly which rules ran over exactly which file. The same file and blueprint always give
 a byte-identical result.
 
+## Corrections and committing
+
+A person fixes a failing row in review; the fix is a **correction** to one source cell, with who
+made it and when (`SourceCorrection`). The source file is never changed. A replay overlays every
+correction on the original cells and runs the same blueprint again
+(`BatchSimulator.Simulate(yaml, snapshot, corrections: corrections)`), and each row lists the
+corrections applied to it, so lineage names the person behind every corrected value.
+
+A commit writes only whole aggregates that can commit. `CommitPlan.From(blueprint, result)` lists
+the records to write, keyed for the target: a record set with a `rowKey` by that value, and a child
+record set without one by its parent's key and its position (`M000001/2`), so a target replaces a
+parent's children as a set. A target (`IExchangeTarget`) reports the **diff** a commit would make,
+rows inserted, updated, unchanged and removed, without writing anything, and commits the plan with
+the batch's lineage on every row. `InMemoryExchangeTarget` is the mock a reference app commits to
+before a real database is bound.
+
 ## Issue codes
 
 | Code | Level | Meaning |
@@ -153,6 +169,7 @@ a byte-identical result.
 | `SHEET_MISSING`, `HEADER_NOT_FOUND`, `HEADER_REPEATED` | Batch | The file does not match the blueprint's source fingerprint. |
 | `ROW_COUNT_OUT_OF_RANGE` | Batch | A record set has fewer than `minRows` or more than `maxRows` rows. |
 | `UNMAPPED_CODE` | Batch | A code was not in a lookup whose `onUnmapped` is `Fail`. |
+| `CORRECTION_NOT_APPLIED` | Batch | A correction names a row or column the batch does not have, so it could not be applied. |
 | `REQUIRED_MISSING` | Row | A required value is blank. |
 | `PATTERN_MISMATCH` | Row | The raw value does not match the column's pattern. |
 | `UNMAPPED_CODE` | Row | The raw value is not in the column's lookup. |

@@ -50,7 +50,7 @@ internal sealed class AggregateLinker
         }
 
         var link = recordSet.Parent;
-        var key = KeyText(childValues[link.On]);
+        var key = BusinessKey.Text(childValues[link.On]);
         var matches = key is null ? null : _indexes[link.RecordSet].GetValueOrDefault(key);
         if (matches is null)
         {
@@ -97,7 +97,7 @@ internal sealed class AggregateLinker
         var keyed = new List<(string Key, WorkingRow Row)>();
         foreach (var row in rows)
         {
-            var key = KeyText(row.Row.Values[rowKey]);
+            var key = BusinessKey.Text(row.Row.Values[rowKey]);
             if (key is null)
             {
                 row.Row.Issues.Add(row.ErrorAt(rowKey, "ROW_KEY_MISSING", $"The row has no {rowKey}, which identifies it."));
@@ -118,13 +118,4 @@ internal sealed class AggregateLinker
             row.Row.Issues.Add(row.ErrorAt(rowKey, "DUPLICATE_KEY", $"{rowKey} is shared by rows {others}."));
         }
     }
-
-    private static string? KeyText(object? value) => value switch
-    {
-        null => null,
-        decimal number => number.ToString("G29", CultureInfo.InvariantCulture),
-        DateOnly date => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
-        _ => value.ToString(),
-    };
 }

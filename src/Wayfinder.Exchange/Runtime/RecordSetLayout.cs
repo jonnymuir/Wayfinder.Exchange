@@ -32,6 +32,15 @@ internal sealed class RecordSetLayout
         return row.Cells.FirstOrDefault(cell => cell.Column == index);
     }
 
+    /// <summary>This layout with one row's cells replaced: each given column gets the value, or loses its cell when the value is blank.</summary>
+    public RecordSetLayout WithCells(RawRow row, IReadOnlyDictionary<int, string?> cells)
+    {
+        var kept = row.Cells.Where(cell => !cells.ContainsKey(cell.Column));
+        var added = cells.Where(pair => !string.IsNullOrEmpty(pair.Value)).Select(pair => new RawCell(pair.Key, pair.Value!));
+        var corrected = row with { Cells = [.. kept.Concat(added).OrderBy(cell => cell.Column)] };
+        return new RecordSetLayout(SheetName, _columns, [.. DataRows.Select(r => ReferenceEquals(r, row) ? corrected : r)]);
+    }
+
     public static RecordSetLayout? Build(RecordSetDefinition recordSet, RawBatchSnapshot snapshot, List<SimulationIssue> batchIssues)
     {
         var sheetName = recordSet.Source.Sheet;
