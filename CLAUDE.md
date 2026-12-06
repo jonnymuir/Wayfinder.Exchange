@@ -22,10 +22,11 @@ Follow them; this file adds only what is specific to this repo.
 | `src/Wayfinder.Exchange.Excel` | NuGet | `.xlsx` reader on `DocumentFormat.OpenXml`, with archive limits checked before opening. |
 | `src/Wayfinder.Exchange.SupportSystem` | NuGet | The bridge: Exchange as an in-process Wayfinder support system. Simulates, answers in the bulk data review shape, replays with people's corrections and commits. The only project that references `Wayfinder.Engine`. |
 | `src/Wayfinder.Exchange.Mcp` | NuGet | MCP authoring tools: profile, target schema, validate, simulate, save. Values masked by default. |
+| `src/Wayfinder.Exchange.SqlServer` | NuGet | SQL Server target: staging, foreign-key lookups, transactional merge, effective dating, audit, idempotent replay. |
 | `src/Wayfinder.Exchange.Cli` | dotnet tool `wayfinder-exchange` | `validate` and `simulate`. |
 | `samples/Wayfinder.Exchange.ReferenceApp` | never | A local Wayfinder host with Exchange as a support system, everything in memory. See [docs/reference-app.md](docs/reference-app.md). |
 | `tests/e2e` | never | Playwright journey against the reference app. |
-| `tests/Wayfinder.Exchange.Tests` | never | xUnit. Workbooks are built in memory by `Support/Workbooks.cs`, never committed as binaries. |
+| `tests/Wayfinder.Exchange.Tests` | never | xUnit. SQL Server tests run against a real container, so the suite needs Docker. Workbooks are built in memory by `Support/Workbooks.cs`, never committed as binaries. |
 
 Later phases add projects as listed in the [design brief](docs/design-brief.md#4-projects). Add a
 project only when its phase starts.

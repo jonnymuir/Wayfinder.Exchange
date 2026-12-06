@@ -23,10 +23,11 @@ internal sealed class ExchangeOutcomes(ExchangeHost host, SupportSystemInvocatio
     public async Task<SupportSystemOutcome> SimulatedAsync(ExchangeBatch batch, CancellationToken ct)
     {
         var raw = SourceView.Of(batch.Entry.Blueprint, batch.Snapshot, batch.Corrections);
-        var diff = host.Target.Diff(batch.Plan).RecordSets;
+        var targetDiff = host.Target.Diff(batch.Plan);
+        var diff = targetDiff.RecordSets;
         var payload = new JsonObject
         {
-            [Outputs.BatchIssues] = "",
+            [Outputs.BatchIssues] = TargetProblem.Describe(targetDiff.Problems),
             [Outputs.CommittableAggregates] = batch.Result.Summary.CommittableAggregates,
             [Outputs.HeldAggregates] = batch.Result.Summary.HeldAggregates,
             [Outputs.PendingInserts] = diff.Sum(set => set.Inserts),
@@ -47,7 +48,16 @@ internal sealed class ExchangeOutcomes(ExchangeHost host, SupportSystemInvocatio
         var result = batch.Result;
         var lineage = new BatchLineage(
             context.InvocationId, result.BlueprintKey, result.BlueprintVersion, result.BlueprintHash, result.SourceFileHash, host.Clock.GetUtcNow());
-        var receipt = host.Target.Commit(batch.Plan, lineage);
+        CommitReceipt receipt;
+        try
+        {
+            receipt = host.Target.Commit(batch.Plan, lineage);
+        }
+        catch (TargetRejectedException ex)
+        {
+            return Rejected(ex.Message);
+        }
+
         return new SupportSystemOutcome
         {
             OutcomeKey = CommittedOutcome,

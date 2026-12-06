@@ -99,6 +99,8 @@ stages:
             fieldKey: pendingInserts
           - label: Rows a commit would change
             fieldKey: pendingUpdates
+          - label: Problems the target found
+            fieldKey: batchIssues
       - type: bulk-data-review
         title: Rows needing attention
         datasetIdField: contributionsDatasetId

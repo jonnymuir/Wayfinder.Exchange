@@ -10,6 +10,7 @@
     <PackageReference Include="DocumentFormat.OpenXml" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Testcontainers.MsSql" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
@@ -28,6 +29,7 @@
     <ProjectReference Include="../../src/Wayfinder.Exchange.Cli/Wayfinder.Exchange.Cli.csproj" />
     <ProjectReference Include="../../src/Wayfinder.Exchange.SupportSystem/Wayfinder.Exchange.SupportSystem.csproj" />
     <ProjectReference Include="../../src/Wayfinder.Exchange.Mcp/Wayfinder.Exchange.Mcp.csproj" />
+    <ProjectReference Include="../../src/Wayfinder.Exchange.SqlServer/Wayfinder.Exchange.SqlServer.csproj" />
   </ItemGroup>
 
   <ItemGroup>

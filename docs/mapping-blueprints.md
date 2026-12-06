@@ -188,6 +188,10 @@ Reading the file can also fail outright, before any of this: `FILE_TOO_LARGE`, `
 `TOO_MANY_COLUMNS`, `CELL_TOO_LONG`, `INVALID_ENCODING`, `UNTERMINATED_QUOTE`, `TEXT_AFTER_QUOTE`,
 `NOT_A_WORKBOOK`, `ARCHIVE_TOO_LARGE`, `ARCHIVE_TOO_COMPLEX` and `BROKEN_SHARED_STRING`.
 
+A target can also refuse records, such as a foreign key it cannot find. Those codes start with
+`TARGET_`, show on the review page as batch issues, and stop a commit; the SQL Server target's are
+listed in [the SQL Server target](sql-server-target.md#problems).
+
 ### Blueprint validation codes
 
 `validate`, and `simulate` before it reads anything, report every problem with the blueprint itself
