@@ -2,13 +2,15 @@
 
 ## What this is
 
-Wayfinder Exchange is the data exchange and mapping engine of the Wayfinder family. It reads
-messy external files (CSV, `.xlsx`), maps and validates every row through a versioned YAML
-**mapping blueprint**, and loads clean rows into a target system. AI agents author blueprints at
-design time; the engine that runs them is deterministic. It is an extension of
-[Wayfinder](https://github.com/jonnymuir/Wayfinder): it plugs in as a support system, and failing
-rows go to people through Wayfinder's bulk data review. It deliberately has no workflow, queue,
-review UI, tenancy or auth of its own. The design is in [docs/design-brief.md](docs/design-brief.md).
+Wayfinder Exchange onboards data from an incumbent system into a host system. It maps the
+incumbent's flat files (CSV, `.xlsx`) onto the host's schema through versioned YAML **mapping
+blueprints**, validates every row, and loads the result. AI agents author blueprints at design
+time; the engine that runs them is deterministic. The work converges on an **onboarding package**,
+a reproducible script for the whole load. It is part of the
+[Wayfinder](https://github.com/jonnymuir/Wayfinder) family: it uses Wayfinder's calculation
+language and can run as a Wayfinder support system, with failing rows reviewed in Wayfinder's bulk
+data review. It deliberately has no workflow, queue, review UI, tenancy or auth of its own. The
+design is in [docs/design-brief.md](docs/design-brief.md).
 
 Engineering standards (security, simplicity, testing, change flow, docs, writing style) are in
 [jonnymuir/engineering-standards](https://github.com/jonnymuir/engineering-standards/blob/main/STANDARDS.md).

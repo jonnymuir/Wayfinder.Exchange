@@ -1,16 +1,17 @@
 # Wayfinder Exchange
 
-The data exchange and mapping engine of the [Wayfinder](https://github.com/jonnymuir/Wayfinder)
-family. It reads the messy files other organisations send, maps and validates every row through a
-versioned mapping blueprint, and loads the clean rows into a target system. AI authors the
-blueprint; a deterministic engine runs it; people only see the rows that need attention, in
-Wayfinder's bulk data review.
+Onboards data from an incumbent system into a host system, as part of the
+[Wayfinder](https://github.com/jonnymuir/Wayfinder) family. It takes the flat files an incumbent
+exports, maps them onto the host's schema through versioned mapping blueprints, validates every
+row and loads the result. An AI agent proposes the mapping; a deterministic engine runs it; people
+decide what to change. The work converges on an onboarding package: a reproducible script that
+turns the extract into the host's data the same way every time.
 
-Status: phases 1 to 4 of the [design brief](docs/design-brief.md): mapping blueprints, CSV and
-`.xlsx` readers, record sets and aggregates, a deterministic simulator with a command line, and
-Exchange running inside Wayfinder as a support system, with review, corrections and commit, MCP
-authoring tools for agents, and a SQL Server target. Try the
-whole journey in the [reference app](docs/reference-app.md).
+Status: phases 1 to 4 of the [design brief](docs/design-brief.md) are built: mapping blueprints,
+CSV and `.xlsx` readers, record sets and aggregates, a deterministic simulator with a command line,
+MCP authoring tools for agents, a SQL Server target, and Exchange running inside Wayfinder as a
+support system (try it in the [reference app](docs/reference-app.md)). Next is the onboarding
+package itself.
 
 ```bash
 dotnet run --project src/Wayfinder.Exchange.Cli -- simulate \
