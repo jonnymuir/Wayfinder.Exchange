@@ -39,7 +39,13 @@ public sealed record RunRecord(
     CheckOutcomes Checks,
     bool Passed)
 {
+    /// <summary>What the run did against the new system's database, when it had one: the changes, the after-load checks, and whether it loaded.</summary>
+    public TargetOutcome? Target { get; init; }
+
     public string ToJson() => OnboardingResult.Json(this);
+
+    /// <summary>This record with what happened against the database; it passes only if that passed too.</summary>
+    public RunRecord WithTarget(TargetOutcome target) => this with { Target = target, Passed = Passed && target.Passed };
 
     internal static RunRecord Of(
         RunInputs inputs, SimulationResult sources, IReadOnlyList<TargetTableResult> targets, int overridesApplied,

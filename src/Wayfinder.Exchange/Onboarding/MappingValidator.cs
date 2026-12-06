@@ -15,7 +15,7 @@ internal static class MappingValidator
 
     public static IReadOnlyList<BlueprintDiagnostic> Validate(OnboardingModel model)
     {
-        var (profile, mapping, _) = model;
+        var (profile, mapping) = (model.Profile, model.Mapping);
         Check[] checks =
         [
             new(string.IsNullOrWhiteSpace(mapping.Key), "MAPPING_KEY_MISSING", "key", "A mapping needs a key."),

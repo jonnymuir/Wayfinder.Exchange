@@ -139,6 +139,18 @@ public class OnboardingTests
             .Which.Diagnostics.Select(d => d.Code).Should().BeEquivalentTo(["ONBOARDING_FILE_MISSING", "OVERRIDE_FILE_UNKEYED", "OVERRIDE_COLUMN_UNKNOWN", "CONTROL_TARGET_UNKNOWN"]);
     }
 
+    [Theory]
+    [InlineData("DELETE FROM people")]
+    [InlineData("SELECT COUNT(*) FROM people; DROP TABLE people")]
+    public void An_after_load_check_must_be_one_query_that_reads(string sql)
+    {
+        var writing = Inputs.OnboardingYaml.Replace(
+            "sql: SELECT COUNT(*) FROM people p WHERE NOT EXISTS (SELECT 1 FROM addresses a WHERE a.person_id = p.id)", $"sql: {sql}", StringComparison.Ordinal);
+
+        FluentActions.Invoking(() => Run(WithOnboarding(writing))).Should().Throw<InvalidOnboardingException>()
+            .Which.Diagnostics.Single().Code.Should().Be("AFTER_LOAD_INVALID");
+    }
+
     [Fact]
     public void An_override_follows_its_business_key_into_a_re_sorted_extract()
     {

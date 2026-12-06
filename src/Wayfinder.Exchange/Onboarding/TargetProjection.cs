@@ -70,6 +70,7 @@ internal sealed class TargetProjection(OnboardingModel model, SimulationResult s
         }
 
         CheckRules(filling, values);
+        CheckValues(filling, table, values);
         var target = new TargetRow(name, key ?? row.RowKey, id, values, row.RowKey, row.AggregateKey, StatusOf(filling.Issues), filling.Issues, row.Corrections ?? []);
         if (profile.Files[table.From].Key is { } fromKey && BusinessKey.Text(row.Values.GetValueOrDefault(fromKey)) is { } sourceKey)
         {
@@ -142,6 +143,20 @@ internal sealed class TargetProjection(OnboardingModel model, SimulationResult s
         }
 
         return BusinessKey.Text(id);
+    }
+
+    /// <summary>With the new system's schema, each value is checked against its column; a reference to a generated id is resolved, and checked, at load.</summary>
+    private void CheckValues(Filling filling, TargetTable table, Dictionary<string, object?> values)
+    {
+        if (model.Schema?.Table(filling.Table) is not { } schema)
+        {
+            return;
+        }
+
+        var resolvedAtLoad = table.Columns
+            .Where(c => TargetReferences.IsReference(c.Value, mapping.Targets, out var other, out _) && mapping.Targets[other].Id is { Generated: true })
+            .Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
+        filling.Issues.AddRange(TargetValues.Problems(filling.Table, values, schema, resolvedAtLoad).Select(p => TargetValues.Issue(p, filling.Row.RowKey)));
     }
 
     private void CheckRules(Filling filling, Dictionary<string, object?> values)
