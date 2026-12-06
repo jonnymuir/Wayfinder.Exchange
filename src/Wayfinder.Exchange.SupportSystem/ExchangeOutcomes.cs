@@ -36,7 +36,7 @@ internal sealed class ExchangeOutcomes(ExchangeHost host, SupportSystemInvocatio
         foreach (var (definition, set) in batch.Entry.Blueprint.RecordSets.Zip(batch.Result.RecordSets))
         {
             var csv = ReviewFile.Write(definition, set, raw[definition.Key]);
-            payload[ResponseFileOutput(definition.Key)] = await SaveAsync(context.InstanceId, ResponseFileOutput(definition.Key), $"{definition.Key}-review.csv", csv, ct);
+            payload[ResponseFileOutput(definition.Key)] = await SaveAsync(ResponseFileOutput(definition.Key), $"{definition.Key}-review.csv", csv, ct);
         }
 
         return new SupportSystemOutcome { OutcomeKey = SimulatedOutcome, ResultPayload = payload };
@@ -64,11 +64,11 @@ internal sealed class ExchangeOutcomes(ExchangeHost host, SupportSystemInvocatio
         };
     }
 
-    private async Task<JsonNode?> SaveAsync(string instanceId, string fieldKey, string fileName, string csv, CancellationToken ct)
+    private async Task<JsonNode?> SaveAsync(string fieldKey, string fileName, string csv, CancellationToken ct)
     {
         var bytes = Encoding.UTF8.GetBytes(csv);
         await using var content = new MemoryStream(bytes);
-        var storageKey = await host.Files.SaveAsync(instanceId, fieldKey, content, fileName, ct);
+        var storageKey = await host.Files.SaveAsync(context.InstanceId, fieldKey, content, fileName, ct);
         return JsonSerializer.SerializeToNode(new ServiceRequestFileReference
         {
             StorageKey = storageKey,

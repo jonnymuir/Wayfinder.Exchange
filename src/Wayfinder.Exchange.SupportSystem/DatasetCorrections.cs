@@ -15,13 +15,16 @@ internal static class DatasetCorrections
 {
     private const int PageSize = 500;
 
+    /// <summary>Where a request's review datasets live: the store, and the request that owns them.</summary>
+    public sealed record Source(IBulkDatasetStore? Datasets, string InstanceId);
+
     public static async Task<IReadOnlyList<SourceCorrection>> ReadAsync(
-        IBulkDatasetStore? datasets,
-        string instanceId,
+        Source source,
         MappingBlueprint blueprint,
         IReadOnlyDictionary<string, SupportSystemInputValue> inputs,
         CancellationToken ct)
     {
+        var (datasets, instanceId) = source;
         var corrections = new List<SourceCorrection>();
         foreach (var recordSet in blueprint.RecordSets)
         {
@@ -81,7 +84,8 @@ internal static class DatasetCorrections
         var stored = row.OriginalValues.GetValueOrDefault(ReviewFile.CorrectionsColumn);
         return string.IsNullOrWhiteSpace(stored)
             ? []
-            : (JsonSerializer.Deserialize<List<AppliedCorrection>>(stored) ?? []).Select(correction => correction.On(row.RowKey));
+            : (JsonSerializer.Deserialize<List<AppliedCorrection>>(stored) ?? [])
+                .Select(correction => new SourceCorrection(row.RowKey, correction.Column, correction.Value, correction.By, correction.At));
     }
 
     private static bool Edited(BulkDatasetRow row, string column) =>

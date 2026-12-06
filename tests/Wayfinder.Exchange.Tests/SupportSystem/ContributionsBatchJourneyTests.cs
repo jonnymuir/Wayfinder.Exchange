@@ -56,7 +56,7 @@ public class ContributionsBatchJourneyTests
         var key = await host.Files.SaveAsync(started.InstanceId, "contributionsFile", content, fileName);
         var file = new ServiceRequestFileReference { StorageKey = key, OriginalFileName = fileName, ContentType = "text/csv", SizeBytes = csv.Length };
         var submitted = host.Engine.Advance(started.InstanceId, Tenant, User, DataTeam, "submit", started.StateVersion, new Dictionary<string, object?> { ["contributionsFile"] = file });
-        submitted.ResponseState.Should().Be("defer", string.Join("; ", submitted.Problems.Select(p => $"{p.Code}: {p.Message}")));
+        submitted.Problems.Should().BeEmpty();
         return host.Engine.GetCurrent("contributions-batch", Tenant, User, DataTeam, submitted.InstanceId);
     }
 
@@ -82,12 +82,12 @@ public class ContributionsBatchJourneyTests
         await host.Datasets.ApplyCorrectionAsync(review.InstanceId, datasetId, "R8", new Dictionary<string, string?> { ["pensionablePay"] = "2750.00" }, User);
         await host.Datasets.ApplyCorrectionAsync(review.InstanceId, datasetId, "R9", new Dictionary<string, string?> { ["basis"] = "F" }, User);
         var rechecked = host.Engine.Advance(review.InstanceId, Tenant, User, DataTeam, "recheck", review.StateVersion, null);
-        rechecked.ResponseState.Should().Be("defer");
+        rechecked.Problems.Should().BeEmpty();
         var round2 = host.Engine.GetCurrent("contributions-batch", Tenant, User, DataTeam, review.InstanceId);
 
         Actions(round2).Should().Contain("commit", "nothing has an error now; rows with a warning commit as they are");
         var committing = host.Engine.Advance(round2.InstanceId, Tenant, User, DataTeam, "commit", round2.StateVersion, null);
-        committing.ResponseState.Should().Be("defer");
+        committing.Problems.Should().BeEmpty();
         var done = host.Engine.GetCurrent("contributions-batch", Tenant, User, DataTeam, round2.InstanceId);
 
         done.Render!.StateDisplayName.Should().Be("Contributions file committed");

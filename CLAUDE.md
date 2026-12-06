@@ -20,6 +20,7 @@ Follow them; this file adds only what is specific to this repo.
 |---|---|---|
 | `src/Wayfinder.Exchange` | NuGet | Mapping blueprint model, YAML serializer and validator, CSV reader, record sets and aggregates, the deterministic simulator, corrections overlay, commit plans, the target interface and an in-memory target. Depends only on `Wayfinder` and YamlDotNet. |
 | `src/Wayfinder.Exchange.Excel` | NuGet | `.xlsx` reader on `DocumentFormat.OpenXml`, with archive limits checked before opening. |
+| `src/Wayfinder.Exchange.SupportSystem` | NuGet | The bridge: Exchange as an in-process Wayfinder support system. Simulates, answers in the bulk data review shape, replays with people's corrections and commits. The only project that references `Wayfinder.Engine`. |
 | `src/Wayfinder.Exchange.Cli` | dotnet tool `wayfinder-exchange` | `validate` and `simulate`. |
 | `tests/Wayfinder.Exchange.Tests` | never | xUnit. Workbooks are built in memory by `Support/Workbooks.cs`, never committed as binaries. |
 

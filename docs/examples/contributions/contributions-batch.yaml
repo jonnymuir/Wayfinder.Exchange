@@ -8,6 +8,7 @@ queues:
   - key: data-team
     displayName: Data team
     actor: caseworker
+    assignmentPolicy: assign-to-initiator
   - key: exchange
     displayName: Wayfinder Exchange
     actor: system

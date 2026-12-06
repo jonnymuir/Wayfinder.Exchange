@@ -43,7 +43,7 @@ public static class ReviewFile
                 .. columns.Select(column => raw.GetValueOrDefault(column) ?? ""),
                 Describe(recordSet, row, IssueSeverity.Error),
                 Warnings(recordSet, row),
-                row.Corrections is { Count: > 0 } corrections ? JsonSerializer.Serialize(corrections.Select(AppliedCorrection.From)) : "",
+                row.Corrections is { Count: > 0 } corrections ? JsonSerializer.Serialize(corrections.Select(Stored)) : "",
             ]);
         }
 
@@ -62,6 +62,9 @@ public static class ReviewFile
     private static string Label(RecordSetDefinition recordSet, SimulationIssue issue) =>
         recordSet.Columns.Find(column => column.Key == issue.Column) is { } column ? $"{column.Header}: " : "";
 
+    private static AppliedCorrection Stored(SourceCorrection correction) =>
+        new(correction.Column, correction.Value, correction.CorrectedBy, correction.CorrectedAt);
+
     private static void AppendLine(StringBuilder text, IReadOnlyList<string> fields)
     {
         text.AppendJoin(',', fields.Select(Quote)).Append('\n');
@@ -71,10 +74,5 @@ public static class ReviewFile
         field.AsSpan().IndexOfAny(",\"\r\n") >= 0 ? $"\"{field.Replace("\"", "\"\"", StringComparison.Ordinal)}\"" : field;
 }
 
-/// <summary>A correction as the hidden column stores it.</summary>
-internal sealed record AppliedCorrection(string Column, string? Value, string By, DateTimeOffset At)
-{
-    public static AppliedCorrection From(SourceCorrection correction) => new(correction.Column, correction.Value, correction.CorrectedBy, correction.CorrectedAt);
-
-    public SourceCorrection On(string rowKey) => new(rowKey, Column, Value, By, At);
-}
+/// <summary>A correction as the hidden column stores it; the row it belongs to is the row it is stored on.</summary>
+internal sealed record AppliedCorrection(string Column, string? Value, string By, DateTimeOffset At);

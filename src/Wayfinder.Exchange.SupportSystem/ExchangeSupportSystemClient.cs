@@ -37,8 +37,7 @@ public sealed class ExchangeSupportSystemClient(ExchangeBlueprintCatalog catalog
     {
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(context);
-        var (operation, entry) = catalog.Resolve(capabilityKey);
-        var outcome = await RunAsync(operation, entry, inputs, context, ct);
+        var outcome = await RunAsync(catalog.Resolve(capabilityKey), inputs, context, ct);
         _outcomes[context.InvocationId] = outcome;
         return new SupportSystemInvocationReceipt { ExternalReference = context.InvocationId };
     }
@@ -50,12 +49,12 @@ public sealed class ExchangeSupportSystemClient(ExchangeBlueprintCatalog catalog
     }
 
     private async Task<SupportSystemOutcome> RunAsync(
-        ExchangeBlueprintCatalog.Operation operation,
-        ExchangeBlueprintCatalog.Entry entry,
+        (ExchangeBlueprintCatalog.Operation Operation, ExchangeBlueprintCatalog.Entry Entry) capability,
         IReadOnlyDictionary<string, SupportSystemInputValue> inputs,
         SupportSystemInvocationContext context,
         CancellationToken ct)
     {
+        var (operation, entry) = capability;
         var file = inputs.GetValueOrDefault(FileInput)?.FileReference;
         if (file is null)
         {
@@ -72,7 +71,7 @@ public sealed class ExchangeSupportSystemClient(ExchangeBlueprintCatalog catalog
             return ExchangeOutcomes.Rejected($"{ex.Code}: {ex.Message}");
         }
 
-        var corrections = await DatasetCorrections.ReadAsync(host.Datasets, context.InstanceId, entry.Blueprint, inputs, ct);
+        var corrections = await DatasetCorrections.ReadAsync(new(host.Datasets, context.InstanceId), entry.Blueprint, inputs, ct);
         var batch = new ExchangeBatch(entry, snapshot, corrections, BatchSimulator.Simulate(entry.Yaml, snapshot, host.Functions, corrections));
         if (batch.Result.Status == BatchStatus.Rejected)
         {

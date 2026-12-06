@@ -49,8 +49,9 @@ than grow a second workflow, queue or review UI. The fit, checked against Wayfin
 | Mock before live | Mock support systems | The reference app runs end to end against a mock target before SQL Server exists. |
 | AI authoring over MCP | `Wayfinder.Engine.Mcp` and guides served as MCP resources | `Wayfinder.Exchange.Mcp` follows the same pattern and serves its own guides the same way. |
 
-None of this needs a change to Wayfinder for the first end-to-end slice. The calculation language
-extensions are the one planned Wayfinder change, and Exchange's first slice does not wait for them.
+Two Wayfinder changes were needed: the calculation language extensions (Wayfinder 0.29), and in
+0.29.1 letting a support-system input be bound to a field an action writes, so a replay can send
+Exchange the id of the review dataset whose corrections it applies.
 
 ### What "extension" means for dependencies
 
