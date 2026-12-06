@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Wayfinder.Engine.Abstractions;
 using Wayfinder.Engine.Http;
 using Wayfinder.Engine.Worklist;
+using Wayfinder.Exchange.Mcp;
 using Wayfinder.Exchange.Targets;
 
 namespace Wayfinder.Exchange.ReferenceApp;
@@ -45,5 +46,6 @@ internal static class ReferenceEndpoints
         }).RequireAuthorization(ReferenceServices.DataTeamPolicy);
         app.MapWorklist(prefix: queue, authorizationPolicy: ReferenceServices.DataTeamPolicy).ValidateWayfinderAntiforgery();
         app.MapBulkDatasetReview(prefix: queue, authorizationPolicy: ReferenceServices.DataTeamPolicy).ValidateWayfinderAntiforgery();
+        app.MapExchangeMcp(authorizationPolicy: ReferenceServices.DataTeamPolicy);
     }
 }

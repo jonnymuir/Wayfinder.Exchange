@@ -18,9 +18,10 @@ Follow them; this file adds only what is specific to this repo.
 
 | Project | Ships as | Purpose |
 |---|---|---|
-| `src/Wayfinder.Exchange` | NuGet | Mapping blueprint model, YAML serializer and validator, CSV reader, record sets and aggregates, the deterministic simulator, corrections overlay, commit plans, the target interface and an in-memory target. Depends only on `Wayfinder` and YamlDotNet. |
+| `src/Wayfinder.Exchange` | NuGet | Mapping blueprint model, YAML serializer and validator, CSV reader, record sets and aggregates, the deterministic simulator, corrections overlay, commit plans, the target and target schema interfaces, a blueprint store, and the source profiler with value masking. Depends only on `Wayfinder` and YamlDotNet. |
 | `src/Wayfinder.Exchange.Excel` | NuGet | `.xlsx` reader on `DocumentFormat.OpenXml`, with archive limits checked before opening. |
 | `src/Wayfinder.Exchange.SupportSystem` | NuGet | The bridge: Exchange as an in-process Wayfinder support system. Simulates, answers in the bulk data review shape, replays with people's corrections and commits. The only project that references `Wayfinder.Engine`. |
+| `src/Wayfinder.Exchange.Mcp` | NuGet | MCP authoring tools: profile, target schema, validate, simulate, save. Values masked by default. |
 | `src/Wayfinder.Exchange.Cli` | dotnet tool `wayfinder-exchange` | `validate` and `simulate`. |
 | `samples/Wayfinder.Exchange.ReferenceApp` | never | A local Wayfinder host with Exchange as a support system, everything in memory. See [docs/reference-app.md](docs/reference-app.md). |
 | `tests/e2e` | never | Playwright journey against the reference app. |

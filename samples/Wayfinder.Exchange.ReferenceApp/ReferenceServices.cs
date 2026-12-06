@@ -3,6 +3,7 @@ using Wayfinder.Engine.Abstractions;
 using Wayfinder.Engine.Services;
 using Wayfinder.Engine.Stores;
 using Wayfinder.Engine.Worklist;
+using Wayfinder.Exchange.Mcp;
 using Wayfinder.Exchange.SupportSystem;
 using Wayfinder.Exchange.Targets;
 using Wayfinder.Models.ServiceDesign;
@@ -24,6 +25,7 @@ internal static class ReferenceServices
         services.AddAntiforgery();
         services.AddStores(blueprints);
         services.AddEngine(blueprints);
+        services.AddAuthoring();
     }
 
     private static void AddStores(this IServiceCollection services, string blueprints)
@@ -34,6 +36,25 @@ internal static class ReferenceServices
         services.AddSingleton<InMemoryExchangeTarget>();
         services.AddSingleton<IExchangeTarget>(sp => sp.GetRequiredService<InMemoryExchangeTarget>());
         services.AddExchangeSupportSystem([File.ReadAllText(Path.Combine(blueprints, "contributions.yaml"))]);
+    }
+
+    /// <summary>MCP authoring tools for agents, with the contributions table as the target schema. Values stay masked.</summary>
+    private static void AddAuthoring(this IServiceCollection services)
+    {
+        services.AddExchangeMcp();
+        services.AddSingleton<ITargetSchemaProvider>(new FixedTargetSchema(
+        [
+            new TargetTable("contributions",
+            [
+                new TargetColumn("memberRef", "text", true, "The member's reference, M and six digits."),
+                new TargetColumn("nino", "text", true, "National Insurance number."),
+                new TargetColumn("payDate", "date", true),
+                new TargetColumn("pensionablePay", "decimal", true),
+                new TargetColumn("employeeContribution", "decimal", true),
+                new TargetColumn("employerContribution", "decimal", true),
+                new TargetColumn("basis", "text", false, "Percentage or Fixed."),
+            ], "One row per member per pay date."),
+        ]));
     }
 
     private static void AddEngine(this IServiceCollection services, string blueprints)

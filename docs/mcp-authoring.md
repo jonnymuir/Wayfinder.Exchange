@@ -1,0 +1,38 @@
+# Authoring blueprints with an agent (MCP)
+
+`Wayfinder.Exchange.Mcp` serves MCP tools that let an AI agent author a mapping blueprint from a
+sample file, the way a person would: look at the file, look at the target, draft, check and save.
+The engine that runs a blueprint never calls a model; agents only edit blueprints.
+
+```csharp
+builder.Services.AddExchangeMcp(options => options.AllowRawValues = false);
+app.MapExchangeMcp(authorizationPolicy: "BlueprintAuthors");
+```
+
+`MapExchangeMcp` is deny by default: it needs an authenticated caller, or the named policy, and a host
+must pass `allowAnonymous: true` to open it. Saved blueprints go to the host's
+`IMappingBlueprintStore`, in memory unless it registers its own, and `inspect_target_schema` reads the
+host's `ITargetSchemaProvider`. The [reference app](reference-app.md) serves it at `/exchange/mcp`.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `profile_file` | Each sheet's first rows, the row most likely to hold the headers, and per column the filled count, the kinds its values read as (integer, decimal, dates, text), distinct count, longest value and samples |
+| `inspect_target_schema` | The target's tables and columns |
+| `validate_mapping_blueprint` | Every problem with a draft, each with its code and path; see [the codes](mapping-blueprints.md#blueprint-validation-codes) |
+| `simulate_mapping_blueprint` | Runs a draft over the sample without writing anything: status, summary, and every issue with its cell |
+| `list_mapping_blueprints`, `read_mapping_blueprint` | The saved blueprints |
+| `save_mapping_blueprint` | Saves a draft that validates, at a version higher than any saved version of its key |
+
+The [mapping blueprint reference](mapping-blueprints.md) is served as the resource
+`exchange-docs://mapping-blueprints`, and the server's instructions tell a connecting agent the order
+to work in.
+
+## Data sent to an agent is data leaving the system
+
+Profiles and simulation results show values masked, keeping their shape: each digit becomes `9`,
+each capital `A` and each small letter `a`, so `QQ123456A` reads as `AA999999A` and `31/03/2026` as
+`99/99/9999`. That is enough to write a pattern or a date format. An agent can ask for raw values with
+`includeRawValues`, and gets them only if the host sets `AllowRawValues`. Sample files are limited to
+`MaxFileBytes`, 10 MB by default.
