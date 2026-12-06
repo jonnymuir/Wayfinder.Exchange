@@ -1,95 +1,107 @@
 # Design brief: Wayfinder Exchange
 
-Wayfinder Exchange is the data exchange and mapping engine of the Wayfinder family. It takes the
-messy files other organisations send (CSV, Excel workbooks, fixed-width exports), maps them
-through a versioned, declarative **mapping blueprint**, validates every row, and loads the clean
-rows into a target system. Rows that fail go to a person, through Wayfinder's existing
-[bulk data review](https://github.com/jonnymuir/Wayfinder/blob/main/docs/guides/bulk-data-review.md),
-as an "only show me what needs attention" queue.
+Wayfinder Exchange onboards data from an incumbent system into a host system. It takes the flat
+files the incumbent exports (usually CSV, sometimes SQL exports), maps them onto the host's schema
+through declarative, versioned **mapping blueprints**, validates every row, and loads the result.
+An AI agent proposes the mapping and the transforms; a deterministic engine runs them; people
+decide what to change. Each run is audited, and the work converges on an **onboarding package**:
+a reproducible script that turns the incumbent's extract into the host's data the same way every
+time.
 
-It follows the same rule as the rest of the family: **AI authors the blueprint, a deterministic
-engine executes it, and people only see the exceptions.**
+It follows the rule of the Wayfinder family: **AI authors the blueprint, a deterministic engine
+executes it, and people only see the exceptions.**
 
 ## 1. Who it is for and how we will know it worked
 
-**Who:** data stewards and caseworkers in organisations that receive recurring files they cannot
-change the shape of. The first domain is UK pensions administration on legacy SQL Server
-databases: payroll contribution feeds, bulk scheme onboarding, migrations from an incumbent
-administrator. Nothing in the engine is pensions-specific.
+**Who:** the people who move a customer from an incumbent system onto a host system: onboarding
+analysts and data stewards. The first domain is UK pensions administration (bringing a scheme and
+all its members' history across from an incumbent administrator), but nothing in the engine is
+pensions specific: a juggling club moving its members, addresses and subscription history off an
+old membership system is the same problem. Recurring feeds (a monthly contributions file) use the
+same engine and are a second use.
 
-**The problem:** every new file layout means hand-written import code or a spreadsheet macro. Bad
-rows either stop the whole load or get coerced silently. Fixing a row means editing the file in
-Excel and uploading it again. Nobody can say afterwards which cell produced which database value.
+**The problem:** a migration is a pile of extract files in the incumbent's shape, a host schema in
+another shape, and weeks of hand-written import scripts in between. Bad rows are fixed by hand in
+spreadsheets, so a fresh extract undoes the fixes. Each rehearsal is a little different from the
+last, and nobody can say afterwards which incumbent value produced which host value, or why it
+was changed.
 
 **How we will know it worked:**
 
-- A new file layout is onboarded by an agent drafting a mapping blueprint against a sample file,
-  with a person reviewing a diff, not writing code.
-- On a recurring feed, clean rows commit with no human touch, and a person sees only the rows
-  that need attention.
-- Every committed value traces back to a batch, a blueprint version, a file hash and a source
-  cell.
-- No value is ever changed without a rule in the blueprint or a named person's correction saying
-  so.
+- An agent, given the extract and the host schema, proposes a mapping that runs, and a person
+  reviews and improves it rather than writing import code.
+- Every fix is part of the package, as a rule, a transform or an override keyed by the
+  incumbent's business key, so a fresh extract replays with every fix still applied.
+- Each run is recorded, with control totals reconciled against the incumbent's own figures, and
+  two runs can be compared to see what changed and why.
+- The final load is one command against the package and the extract, and gives the same result
+  every time.
+- Every host value traces back to an extract file, a cell, a blueprint version, and the rule or
+  named person that changed it, if anything did.
 
-## 2. Is it an extension of Wayfinder? Yes
+## 2. The onboarding package and the loop
 
-Wayfinder already has every seam Exchange needs. Exchange should plug into those seams rather
-than grow a second workflow, queue or review UI. The fit, checked against Wayfinder 0.28:
+An onboarding package is a folder kept in version control, so its history is the audit of how the
+mapping evolved and why (commit messages, pull requests, reviewers):
 
-| Exchange needs | Wayfinder already has | How Exchange uses it |
-|---|---|---|
-| A place in the service model | The **Support Systems** lane of the NN/g service blueprint, and `ISupportSystemClient` | Exchange registers as an in-process support system with capabilities such as `simulate-batch` and `commit-batch`. A `support-system-call` action sends it the uploaded file. |
-| A batch lifecycle | Stages, gateways, routes and queues in a YAML service blueprint | The lifecycle (uploaded, simulated, awaiting review, committed) is an ordinary service blueprint, not code. |
-| An exception queue | `bulk-dataset-ingest`, `BulkDataReviewComponent`, `IBulkDatasetStore` | Exchange answers in the same whole-file-in, whole-file-out shape as the SafetyNet worked example: the source rows plus appended columns for a row key, errors and warnings. Ingest turns that into the paged review. |
-| Human corrections with an audit trail | `BulkDatasetRowCorrection`: an overlay with who and when, never an in-place edit | The bridge reads corrections straight from the store. Lineage for a corrected value names the person as well as the cell. |
-| Deterministic replay | A revalidate route back to the split | Exchange overlays the corrections on its immutable snapshot and re-runs the same blueprint version (see [3.3](#33-complex-datasets-record-sets-and-aggregates)). |
-| Work allocation and caseworker queues | Worklist, team assignment, work allocation | Review stages sit in a caseworker queue like any other stage. |
-| Row-level expressions | The calculation language: total, side-effect-free, `decimal` arithmetic, regex with a timeout | Derivations, conditional mappings and cross-field rules are calculation expressions, evaluated by `CalculationEvaluator` from the `Wayfinder` package. No second expression language. Its text and date functions, code tables and function packs were added upstream for Exchange, in Wayfinder 0.29 ([guide](https://github.com/jonnymuir/Wayfinder/blob/main/docs/guides/calculation-language.md)). |
-| Mock before live | Mock support systems | The reference app runs end to end against a mock target before SQL Server exists. |
-| AI authoring over MCP | `Wayfinder.Engine.Mcp` and guides served as MCP resources | `Wayfinder.Exchange.Mcp` follows the same pattern and serves its own guides the same way. |
+```text
+juggling-club/
+  onboarding.yaml     the package: which files, which blueprint, overrides, control totals, target
+  mapping.yaml        the mapping blueprint: record sets, columns, types, lookups, rules, transforms
+  extract/            the incumbent's files (kept out of git when they hold personal data)
+  runs/               one record per run: what went in, what came out, how it reconciled
+```
 
-Two Wayfinder changes were needed: the calculation language extensions (Wayfinder 0.29), and in
-0.29.1 letting a support-system input be bound to a field an action writes, so a replay can send
-Exchange the id of the review dataset whose corrections it applies.
+The loop:
 
-### What "extension" means for dependencies
-
-Exchange depends on Wayfinder; Wayfinder never depends on Exchange. The dependency is split so
-the engine stays host-agnostic:
-
-- The **core** (`Wayfinder.Exchange`) depends only on the `Wayfinder` package, which has no
-  framework dependency, for the calculation language. It does not depend on `Wayfinder.Engine`.
-  The CLI runs on the core alone, which proves the engine works with no Wayfinder host at all.
-- The **bridge** (`Wayfinder.Exchange.SupportSystem`) depends on `Wayfinder.Engine` and is the only
-  place the two engines meet.
-
-### Should the reference version include Wayfinder? Yes, but not Prism
-
-The reference app should host Wayfinder, because the review queue, corrections, work allocation
-and lifecycle are the product's human half. Rebuilding them inside Exchange would duplicate a
-package the estate already ships, which the standards forbid. A reference app without Wayfinder
-would only demonstrate half the idea.
-
-Prism stays out of the reference app. Prism is a consumer of Wayfinder (through
-`Wayfinder.Umbraco`), and it will consume Exchange the same way. Tenancy enters Exchange through
-a host-supplied seam, as it does in Wayfinder, so the reference app can run single-tenant and a
-Prism host supplies its own tenant resolution. GOV.UK rendering and design tokens arrive through
-`Wayfinder.Rendering.GovUk`, so Exchange needs no styling of its own.
+1. **Profile** the extract: every file's columns, the kinds of value in each, and the likely keys
+   that join one file to another. Values are masked before an agent sees them.
+2. **Propose** a mapping: the agent drafts the blueprint against the host schema, using the
+   profile and the MCP tools.
+3. **Run** the package. Nothing is written; the run gives every row's outcome, every exception with
+   its source cell, the control totals and what a load would change in the host.
+4. **Decide** what to do about each exception: change the mapping (a type, a format, a lookup, a
+   rule, a transform), or, for a single bad value the incumbent holds, add an **override** keyed by
+   business key with a reason and who decided it. Commit the change to the package.
+5. **Re-run** and **compare** with the last run, until the exceptions left are ones the business
+   accepts and the controls reconcile.
+6. **Load**: the same command, with the target bound, writes the host's tables in one transaction,
+   with lineage on every row. Rehearse against a scratch host; run it for real at cutover.
 
 ## 3. Architecture
 
 ```text
- source file ──► Source reader ──► Raw batch snapshot ──► Row evaluator ──► Simulation result
- (csv, xlsx)     (cell coords,     (immutable, SHA-256)   (mapping          (clean rows, exceptions
-                  raw values)                              blueprint)        with reason codes, diff)
-                                                                │
-                                                                ▼
-                                                         Target adapter ──► target system
-                                                         (mock, SQL Server)  + audit and lineage
+ extract files ──► Source readers ──► Raw snapshot ──► Overrides ──► Simulator ──► Run result
+ (csv, sql export) (cell coords,      (one named      (by business  (mapping       (rows, exceptions,
+                    raw values)        source a file)  key)          blueprint)     controls, diff)
+                                                                         │
+                                                                         ▼
+                                                                Target adapter ──► host database
+                                                                (SQL Server)       + audit, lineage
 ```
 
-### 3.1 Source readers
+### 3.1 Onboarding package
+
+`onboarding.yaml` names the extract's files (each becomes a named source), the mapping blueprint,
+the overrides, the control totals, and the target bindings. Its key and version, the blueprint's
+hash and every file's hash go into each run's record, so a run can always be reproduced.
+
+**Overrides** are the package's answer to a value the incumbent got wrong: a record set, a business
+key, a column, the value to use, a reason, who decided and when. They are applied to the raw
+snapshot before mapping, exactly like a person's correction, and the lineage names them. An
+override whose key is no longer in the extract, or matches more than one row, is reported, never
+ignored.
+
+**Control totals** are the incumbent's own figures (4,212 members; subscriptions paid summing to
+£1,234.50). A run reports each one as expected, actual and the difference.
+
+### 3.2 Runs and comparing them
+
+A run writes its full result and a run record: the package version and hashes, the overrides
+applied, the summary, issues by code, the controls, and the diff a load would make. Comparing two
+runs shows what moved: counts, issue codes, controls, and which rows changed outcome.
+
+### 3.3 Source readers
 
 - Read CSV, TSV and `.xlsx` into an immutable **raw batch snapshot**: a batch id, the file's
   SHA-256, and every cell as `(sheet, row, column, raw value)`. Fixed-width follows when a real
@@ -101,7 +113,7 @@ Prism host supplies its own tenant resolution. GOV.UK rendering and design token
 - Read cached values from Excel, never evaluate formulas, and flag formula cells and merged cells
   so the blueprint must say how to treat them.
 
-### 3.2 Mapping blueprint
+### 3.4 Mapping blueprint
 
 A mapping blueprint is YAML, like a Wayfinder service blueprint, with one C# model and one
 serializer. It has four parts:
@@ -121,10 +133,11 @@ Types, date formats and code lookups are declarative properties of a column. A b
 are also calculation code tables, so expressions can call `lookup()` on them, and derived values use
 the calculation language (see [Mapping blueprints](mapping-blueprints.md#derived-values-and-rules)).
 
-### 3.3 Complex datasets: record sets and aggregates
+### 3.5 Record sets, relationships and aggregates
 
-Real feeds are relational. An onboarding workbook might have a Members sheet, a Salary history
-sheet keyed by member reference, and an Addresses sheet. A fixed-width payroll file might mix
+Real extracts are relational. An incumbent's export might have a members file, a salary history
+file keyed by member reference, and an addresses file. In an onboarding package each file is a
+named source, used exactly like a workbook's sheet, so the same record sets work across files. A fixed-width payroll file might mix
 header, detail and trailer records in one stream. Three ideas cover both.
 
 **Record sets.** A blueprint declares one or more record sets. Each says where its rows come from
@@ -156,7 +169,7 @@ target never holds half a member. The root row carries a warning that names the 
 ("held: 1 salary row needs attention"), so the reason is visible from either side. Batch rules (row
 counts, a trailer's control total) apply across everything.
 
-**How review works.** Wayfinder's bulk dataset is a single table, so each record set becomes its own
+**How review works in Wayfinder.** When a batch runs through Wayfinder (section 3.9), Wayfinder's bulk dataset is a single table, so each record set becomes its own
 bulk dataset, with no Wayfinder change:
 
 - The bridge registers a support system capability per published mapping blueprint, at host
@@ -178,7 +191,7 @@ If reviewing linked record sets side by side turns out to matter (seeing a membe
 failing salary rows), that is a candidate Wayfinder feature, a linked-datasets review component.
 It is not needed to start.
 
-### 3.4 Deterministic runtime
+### 3.6 Deterministic runtime
 
 - **No silent coercion.** A value that cannot be typed exactly, a date that matches more than one
   declared format, an unmapped code or a failed rule makes an exception with a reason code and the
@@ -192,54 +205,67 @@ It is not needed to start.
 - **Lineage on every committed row:** `batch_id`, `blueprint_version`, `source_file_hash`,
   `source_row_index`, and the correction overlay if a person changed a value.
 
-### 3.5 Target adapters
+### 3.7 Target adapters
 
-A target adapter receives a simulation result and writes it. The first is a mock that records
-what it would write. The SQL Server adapter stages rows, validates them, then merges or inserts in
-one transaction and writes an audit log. Replaying a batch is idempotent.
+A target adapter receives a run's commit plan and writes it. The SQL Server adapter, bound by the
+package to the host's tables, stages rows, looks up foreign keys, merges in one transaction with
+effective dating, and writes an audit of every batch. Replaying a batch changes nothing. An
+in-memory target stands in for tests and the reference app.
 
-### 3.6 MCP authoring
+### 3.8 MCP authoring
 
-`Wayfinder.Exchange.Mcp` exposes `profile_file`, `inspect_target_schema`, `validate_blueprint`,
-`simulate_blueprint` and `save_blueprint`, mapped by the host the way `Wayfinder.Engine.Mcp` is.
-An agent drafts a blueprint against a sample, simulates it, reads the exceptions and iterates.
-The guidance it follows is plain markdown served as MCP resources, so it works with any agent,
-not only Claude Code.
+`Wayfinder.Exchange.Mcp` gives an agent the tools for the loop: profile files, inspect the host
+schema, validate, simulate, and save. The guidance it follows is plain markdown served as MCP
+resources, so it works with any agent. Values are masked by default: data sent to an agent is data
+leaving the system.
+
+### 3.9 Wayfinder
+
+Exchange is part of the Wayfinder family and reuses Wayfinder rather than growing its own workflow.
+The calculation language is Wayfinder's, and Wayfinder 0.29 gained text and date functions, code
+tables and function packs for it. Exchange can also run as a Wayfinder support system, so a batch
+moves through an ordinary service blueprint and the rows needing attention go to people in
+Wayfinder's bulk data review, with their corrections overlaid on a replay
+([guide](wayfinder-support-system.md)). That suits a recurring feed handled by caseworkers. For an
+onboarding, where the fixes belong in the package, it is optional: a way to hand the stubborn
+residue of bad data to the business.
+
+Exchange depends on Wayfinder; Wayfinder never depends on Exchange. The core depends only on the
+`Wayfinder` package (no framework); `Wayfinder.Exchange.SupportSystem` is the only project that
+references `Wayfinder.Engine`.
 
 ## 4. Projects
 
-| Project | Ships | Depends on | Purpose |
-|---|---|---|---|
-| `Wayfinder.Exchange` | NuGet | `Wayfinder`, YamlDotNet | Mapping blueprint model and serializer, validation, CSV reader, record sets and aggregates, row evaluator, simulator, target adapter interface |
-| `Wayfinder.Exchange.Excel` | NuGet | Core, `DocumentFormat.OpenXml` | `.xlsx` source reader. Separate so the core carries no spreadsheet dependency |
-| `Wayfinder.Exchange.Cli` | dotnet tool | Core, Excel | `profile`, `validate`, `simulate` from the command line |
-| `Wayfinder.Exchange.SupportSystem` | NuGet | Core, `Wayfinder.Engine` | The bridge: Exchange as an in-process support system answering in the bulk data review shape |
-| `Wayfinder.Exchange.Mcp` | NuGet | Core | MCP authoring tools |
-| `Wayfinder.Exchange.SqlServer` | NuGet | Core | SQL Server target adapter |
-| `Wayfinder.Exchange.ReferenceApp` + `AppHost` | never | Wayfinder packages, all of the above | Aspire host: a service blueprint for the batch lifecycle, review queue, mock target, then SQL Server in a container |
-| `Wayfinder.Exchange.Tests` | never | | xUnit, real in-memory implementations, golden simulation fixtures |
+| Project | Ships | Purpose |
+|---|---|---|
+| `Wayfinder.Exchange` | NuGet | Mapping blueprints, onboarding packages, CSV reader, record sets and aggregates, simulator, overrides and corrections, commit plans, target interfaces, profiler |
+| `Wayfinder.Exchange.Excel` | NuGet | `.xlsx` reader, separate so the core carries no spreadsheet dependency |
+| `Wayfinder.Exchange.Cli` | dotnet tool | `validate`, `simulate`, `run` and `compare` |
+| `Wayfinder.Exchange.SqlServer` | NuGet | SQL Server target |
+| `Wayfinder.Exchange.Mcp` | NuGet | MCP authoring tools |
+| `Wayfinder.Exchange.SupportSystem` | NuGet | Exchange as a Wayfinder support system |
+| `Wayfinder.Exchange.ReferenceApp` | never | A local Wayfinder host running a batch through review |
 
-Projects are added when the phase that needs them starts, not before.
+Projects are added when the phase that needs them starts.
 
 ## 5. Phases
 
-The brief's original order put Wayfinder last. Because the extension needs no Wayfinder changes,
-the end-to-end slice moves to phase 2: it tests the whole idea with a person in the loop as early
-as possible, and every later phase plugs into a working product.
-
-| Phase | Delivers | Done when |
+| Phase | Delivers | State |
 |---|---|---|
-| 1. Core and simulator | Blueprint model and YAML serializer, validation, CSV and `.xlsx` readers, record sets, relationships and aggregates, row evaluator using the calculation language, simulator, CLI | `exchange simulate sample.xlsx blueprint.yaml` on a multi-sheet workbook gives a deterministic result: committable aggregates, held aggregates, exceptions with source cells. Golden fixtures pin the output. |
-| 2. Wayfinder extension and reference app | `Wayfinder.Exchange.SupportSystem`, the reference app with a batch service blueprint, bulk data review of exceptions, corrections and replay, mock target, and a diff summary of what a commit would insert or change in it | A person uploads a file, reviews only the failing rows, corrects them, and the replay commits to the mock target. A Playwright journey proves it. |
-| 3. MCP authoring | `Wayfinder.Exchange.Mcp`, guides as MCP resources | An agent goes from a sample file and a target schema to a blueprint that passes its fixtures, using only the MCP tools. |
-| 4. SQL Server target | `Wayfinder.Exchange.SqlServer`: staging, transactional merge, foreign-key lookups, effective dating, audit, idempotent replay | Integration tests against a real SQL Server container pass, including a replay of the same batch. |
-| 5. Prism consumer | Prism hosts Exchange through `Wayfinder.Umbraco`, with per-tenant blueprints, lookups and target bindings | Two tenants submit the same logical dataset in different layouts and each lands in the canonical schema, isolated from the other. |
+| 1. Core and simulator | Blueprints, CSV and `.xlsx` readers, record sets and aggregates, deterministic simulator, CLI | Done |
+| 2. Wayfinder support system | Batch review, corrections and replay through a service blueprint; reference app and Playwright journey | Done |
+| 3. MCP authoring | Profile, target schema, validate, simulate, save; masking | Done |
+| 4. SQL Server target | Staging, foreign keys, transactional merge, effective dating, audit, idempotent replay | Done |
+| 5. Onboarding package | `onboarding.yaml`: several files as named sources, overrides by business key, control totals; `run` writes a run record; a worked migration example | Next. Done when the example's extract runs from one command, its overrides apply, and its controls reconcile, byte-identically each time |
+| 6. Load and compare | Target bindings in the package, `run --commit` against SQL Server, `compare` two runs | Done when a rehearsal loads a scratch database and a second run of a fixed extract shows exactly the rows that changed |
+| 7. Agent across an extract | MCP: profile a whole extract, suggest joins between files, simulate a package, propose overrides | Done when an agent goes from an extract and a host schema to a package that runs, using only the tools |
+| 8. Prism | Onboarding a new Prism tenant from an incumbent's extract | Shaped once phases 5 to 7 have run against a real extract |
 
 ## 6. Guardrails
 
 1. **No AI at run time.** Models edit versioned blueprints and may suggest corrections. They never
    transform or write a production record.
-2. **Cell-level lineage** on every committed row, as in [3.4](#34-deterministic-runtime).
+2. **Cell-level lineage** on every committed row, as in [3.6](#36-deterministic-runtime).
 3. **Host-agnostic core.** `Wayfinder.Exchange` takes no dependency on ASP.NET Core, Umbraco,
    `Wayfinder.Engine` or any UI. Identity and tenancy enter through a seam the host supplies.
 4. **One expression language.** Expressions are Wayfinder's calculation language. A general
@@ -266,15 +292,16 @@ named up front:
 
 ## 8. Open questions
 
-1. **Capabilities per blueprint.** Wayfinder's `SupportSystemRegistry` is static and
-   process-wide, and it freezes the first time it is read. So the bridge can register a capability
-   per mapping blueprint only at startup, a newly published blueprint needs a restart, and every
-   tenant in a process sees the same catalog. The proposal: accept the restart for the phase 2
-   reference app, and before Prism (phase 5) make a Wayfinder change so that a capability's
-   outputs can follow a fixed input (here, the mapping blueprint key) through a resolver the host
-   supplies, checked when the service blueprint is saved.
-2. **Re-sorted re-uploads.** Row keys are source coordinates, which survive correction rounds but
-   not a wholesale re-upload of a re-sorted file. A re-upload is treated as a new batch. Is that
-   acceptable, or do some feeds need a business key to carry corrections across uploads?
-3. **Legacy `.xls`.** Not supported. `DocumentFormat.OpenXml` reads `.xlsx` only, and `.xls` would
-   need another dependency. It is added only if a real feed needs it.
+1. **Host rules.** Writing straight to the host's tables is fast and fully audited, but bypasses
+   any rules the host enforces in code. For Prism, should a load go through Prism's own domain or
+   API instead, as a different target adapter?
+2. **One record set per file.** A source feeds one record set today. Some extracts put two kinds
+   of record in one file (a members file that also holds the membership); that needs a record set
+   per record type, or several record sets reading one file.
+3. **SQL exports.** Which shape do incumbents send: CSV from `bcp` or a query tool (already read),
+   a `.bak`, or `INSERT` scripts? Build the reader for the first real one.
+4. **Scale.** The simulator holds a run in memory, comfortable for a scheme of tens of thousands
+   of members. A much larger extract needs streaming by aggregate.
+5. **Wayfinder's support-system catalog** is process-wide and fixed at startup, with a capability
+   per mapping blueprint. That suits a reference app and a recurring feed; it is revisited only if
+   onboarding through Wayfinder needs blueprints published at run time.
