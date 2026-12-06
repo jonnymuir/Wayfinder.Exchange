@@ -1,0 +1,76 @@
+# Wayfinder.Exchange: Project Guide
+
+## What this is
+
+Wayfinder Exchange is the data exchange and mapping engine of the Wayfinder family. It reads
+messy external files (CSV, `.xlsx`), maps and validates every row through a versioned YAML
+**mapping blueprint**, and loads clean rows into a target system. AI agents author blueprints at
+design time; the engine that runs them is deterministic. It is an extension of
+[Wayfinder](https://github.com/jonnymuir/Wayfinder): it plugs in as a support system, and failing
+rows go to people through Wayfinder's bulk data review. It deliberately has no workflow, queue,
+review UI, tenancy or auth of its own. The design is in [docs/design-brief.md](docs/design-brief.md).
+
+Engineering standards (security, simplicity, testing, change flow, docs, writing style) are in
+[jonnymuir/engineering-standards](https://github.com/jonnymuir/engineering-standards/blob/main/STANDARDS.md).
+Follow them; this file adds only what is specific to this repo.
+
+## Projects
+
+| Project | Ships as | Purpose |
+|---|---|---|
+| `src/Wayfinder.Exchange` | NuGet | Mapping blueprint model, YAML serializer and validator, CSV reader, record sets and aggregates, the deterministic simulator. Depends only on `Wayfinder` and YamlDotNet. |
+| `src/Wayfinder.Exchange.Excel` | NuGet | `.xlsx` reader on `DocumentFormat.OpenXml`, with archive limits checked before opening. |
+| `src/Wayfinder.Exchange.Cli` | dotnet tool `wayfinder-exchange` | `validate` and `simulate`. |
+| `tests/Wayfinder.Exchange.Tests` | never | xUnit. Workbooks are built in memory by `Support/Workbooks.cs`, never committed as binaries. |
+
+Later phases add projects as listed in the [design brief](docs/design-brief.md#4-projects). Add a
+project only when its phase starts.
+
+## Build and test
+
+```bash
+dotnet build Wayfinder.Exchange.slnx -c Release
+dotnet test Wayfinder.Exchange.slnx -c Release --no-build
+node scripts/check-policies.mjs
+node scripts/check-doc-links.mjs
+
+# The CLI against the worked example
+dotnet run --project src/Wayfinder.Exchange.Cli -- simulate docs/examples/contributions/contributions.csv docs/examples/contributions/contributions.yaml
+```
+
+The worked example in `docs/examples/contributions/` is the golden fixture: `DeterminismTests`
+checks the simulator gives exactly `expected-result.json`. When a deliberate change alters the
+result, regenerate it with the CLI's `--out` and review the diff in the PR.
+
+## Releasing
+
+Not released yet. When it is, packages publish to nuget.org through Trusted Publishing, and a
+release follows any `Wayfinder` package bump it depends on.
+
+## Rules specific to this repo
+
+- **No AI at run time.** Nothing in the runtime calls a model. Agents only edit blueprints.
+- **Deterministic runtime.** Invariant culture, no `DateTime.Now` (use an injected `TimeProvider`,
+  written only to audit columns), no randomness, stable ordering. The same file and blueprint
+  version give byte-identical output; golden simulation fixtures prove it.
+- **No silent coercion.** A value that cannot be typed exactly, an ambiguous date, an unmapped
+  code or a failed rule becomes an exception with a reason code and its source cell.
+- **A mapping blueprint is YAML**, with one C# model and one serializer, the same as Wayfinder's
+  service blueprints. No back-compat shapes.
+- **One expression language.** Expressions are Wayfinder's calculation language, evaluated by
+  `CalculationEvaluator`. A missing general function is added upstream in Wayfinder with golden
+  fixtures; a domain function ships as a function pack
+  ([proposal](docs/calculation-language-extensions.md)). Never fork or wrap the language here.
+- **The core is host-agnostic.** `Wayfinder.Exchange` depends on the `Wayfinder` package only, not
+  `Wayfinder.Engine`, ASP.NET Core or Umbraco. `Wayfinder.Exchange.SupportSystem` is the only
+  project that references `Wayfinder.Engine`.
+- **Don't rebuild Wayfinder.** Lifecycle, queues, review UI and corrections come from Wayfinder.
+  If Exchange seems to need its own, raise it as a Wayfinder change instead.
+- **Fixtures are synthetic.** No real member or payroll data in the repo. National Insurance numbers
+  in fixtures use the `QQ` prefix, which is never issued.
+- **Every issue code is documented** in [docs/mapping-blueprints.md](docs/mapping-blueprints.md#issue-codes).
+  A new code updates that table in the same PR.
+- **Data sent to an agent is data leaving the system.** MCP tools return masked samples by
+  default; raw values need an explicit opt-in the host can refuse.
+- Use Wayfinder's vocabulary (support system, service blueprint, stage, gateway, queue) and its
+  bulk data terms (needs attention, error, warning, correction).
