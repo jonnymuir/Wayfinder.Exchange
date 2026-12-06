@@ -1,3 +1,5 @@
+using Wayfinder.Models.ServiceDesign.Calculations;
+
 namespace Wayfinder.Exchange.Blueprints;
 
 /// <summary>
@@ -17,6 +19,13 @@ public sealed class MappingBlueprint
 
     /// <summary>Code translations, keyed by lookup name. Each maps a source code to its target value.</summary>
     public Dictionary<string, LookupDefinition> Lookups { get; set; } = [];
+
+    /// <summary>
+    /// The function packs this blueprint's expressions call, each at a major version
+    /// (<c>{ pack: uk, version: 1 }</c>). A pack function can only be called when its pack is listed
+    /// here, and the host running the blueprint must have that pack at that version.
+    /// </summary>
+    public List<ServiceBlueprintCalculationRequirement> Requires { get; set; } = [];
 }
 
 /// <summary>

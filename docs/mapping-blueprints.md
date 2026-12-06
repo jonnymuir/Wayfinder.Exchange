@@ -35,6 +35,8 @@ title: Member onboarding     # optional
 lookups:
   genderCode:
     values: { M: Male, F: Female }
+requires:                    # optional: function packs the expressions call
+  - { pack: uk, version: 1 }
 recordSets:
   - key: members
     source: { sheet: Members, headerRow: 2 }
@@ -98,20 +100,28 @@ rules:
 ```
 
 Expressions are [Wayfinder's calculation language](https://github.com/jonnymuir/Wayfinder/blob/main/docs/guides/calculation-language.md):
-decimal arithmetic, comparisons, `and`/`or`/`not`, and functions such as `round`, `min`, `max`,
-`if` and `matches`. Quote an expression that contains a comma, because YAML reads an unquoted
-comma inside `{ }` as a separator: `expression: 'round(pay / 12, 2)'`.
+decimal arithmetic, comparisons, `and`/`or`/`not`, and functions for numbers (`round`, `min`,
+`if`), text (`trim`, `upper`, `padLeft`, `concat`, `number`, `text`), dates (`date`, `addMonths`,
+`wholeYearsBetween`) and blanks (`isBlank`, `coalesce`). Quote an expression that contains a comma,
+because YAML reads an unquoted comma inside `{ }` as a separator: `expression: 'round(pay / 12, 2)'`.
 
 - An expression reads the row's columns, earlier derived values, and in a child record set the
   parent row's values as `parent.<key>`.
 - A derived value is computed in declaration order. A rule must evaluate to `true`; otherwise the
   row gets the rule's `code` and `message` at its `severity`.
 - **Blank values propagate.** If anything an expression reads is blank, a derived value is blank and
-  a rule is not applied. Use `required` to insist on a value.
+  a rule is not applied. Use `required` to insist on a value. An expression that calls `isBlank` or
+  `coalesce` handles blanks itself, so it runs with a blank value as nothing:
+  `coalesce(preferredName, firstName)`, or a rule `not isBlank(reference)`.
 - An expression that fails, such as a division by zero, gives `EXPRESSION_FAILED` on the row.
-- Dates appear in expressions as ISO text (`2026-03-31`), which `=` can compare. Ordering and date
-  arithmetic arrive with the language's date value kind (see the
-  [calculation language proposal](calculation-language-extensions.md)).
+- A date column is a date in expressions, so rules can compare dates and derive new ones:
+  `joined >= date(2000, 1, 1)`, `addMonths(joined, 6)`.
+- The blueprint's `lookups` are code tables too: `lookup(genderCode, code)` translates a code in an
+  expression. A code not in the lookup fails the expression.
+- **Function packs.** A host can install packs of domain functions, called by namespaced name,
+  such as `uk.isNino(nino)`. List each pack the expressions call under `requires`. The host passes
+  its packs to the simulator (`BatchSimulator.Simulate(yaml, snapshot, registry)`), and validation
+  fails if it lacks a required pack. The command line has only the built-in functions.
 
 ## Aggregates
 
@@ -160,6 +170,31 @@ a byte-identical result.
 Reading the file can also fail outright, before any of this: `FILE_TOO_LARGE`, `TOO_MANY_ROWS`,
 `TOO_MANY_COLUMNS`, `CELL_TOO_LONG`, `INVALID_ENCODING`, `UNTERMINATED_QUOTE`, `TEXT_AFTER_QUOTE`,
 `NOT_A_WORKBOOK`, `ARCHIVE_TOO_LARGE`, `ARCHIVE_TOO_COMPLEX` and `BROKEN_SHARED_STRING`.
+
+### Blueprint validation codes
+
+`validate`, and `simulate` before it reads anything, report every problem with the blueprint itself
+in one pass, each with the path to the part of the blueprint it concerns.
+
+| Code | Meaning |
+|---|---|
+| `KEY_MISSING`, `VERSION_INVALID`, `NO_RECORD_SETS` | The blueprint needs a key, a version of 1 or more, and a record set. |
+| `RECORD_SET_KEY_MISSING`, `DUPLICATE_RECORD_SET`, `DUPLICATE_SOURCE_SHEET` | Each record set needs its own key and its own sheet. |
+| `HEADER_ROW_INVALID`, `ROW_BOUNDS_INVALID` | `headerRow` must be 1 or more; `minRows` and `maxRows` must make sense. |
+| `UNKNOWN_ROW_KEY` | `rowKey` names no column. |
+| `NO_COLUMNS`, `COLUMN_KEY_MISSING`, `DUPLICATE_COLUMN_KEY`, `COLUMN_HEADER_MISSING`, `DUPLICATE_COLUMN_HEADER` | Each column needs its own key and its own source header. |
+| `DATE_FORMATS_MISSING` | A date column must list the formats it accepts. |
+| `INVALID_PATTERN` | A column's pattern is not a valid regular expression. |
+| `UNKNOWN_LOOKUP` | A column, or a `lookup()` in an expression, names no lookup. |
+| `DEFAULT_MISSING` | `onUnmapped: Default` needs a `default`. |
+| `UNKNOWN_PARENT`, `PARENT_DECLARED_LATER`, `PARENT_WITHOUT_ROW_KEY`, `UNKNOWN_PARENT_COLUMN` | A parent link must name an earlier record set with a `rowKey`, and a column of its own. |
+| `DERIVED_KEY_MISSING`, `DUPLICATE_NAME` | Each derived value needs its own key, not a column's or `parent`. |
+| `RULE_CODE_MISSING`, `DUPLICATE_RULE_CODE` | Each rule needs its own code. |
+| `EXPRESSION_MISSING`, `INVALID_EXPRESSION` | An expression is blank, or does not parse. |
+| `UNKNOWN_NAME` | An expression reads a name that is not a column, an earlier derived value or a parent value. |
+| `UNKNOWN_FUNCTION` | An expression calls a function this host does not have. |
+| `PACK_NOT_REQUIRED` | An expression calls a pack function whose pack is not listed under `requires`. |
+| `PACK_UNAVAILABLE` | The blueprint requires a function pack this host does not have, or has at another version. |
 
 ## Not yet supported
 

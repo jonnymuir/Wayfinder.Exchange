@@ -64,7 +64,8 @@ release follows any `Wayfinder` package bump it depends on.
 - **One expression language.** Expressions are Wayfinder's calculation language, evaluated by
   `CalculationEvaluator`. A missing general function is added upstream in Wayfinder with golden
   fixtures; a domain function ships as a function pack
-  ([proposal](docs/calculation-language-extensions.md)). Never fork or wrap the language here.
+  ([function packs](https://github.com/jonnymuir/Wayfinder/blob/main/docs/guides/calculation-language.md#function-packs)).
+  Never fork or wrap the language here.
 - **The core is host-agnostic.** `Wayfinder.Exchange` depends on the `Wayfinder` package only, not
   `Wayfinder.Engine`, ASP.NET Core or Umbraco. `Wayfinder.Exchange.SupportSystem` is the only
   project that references `Wayfinder.Engine`.

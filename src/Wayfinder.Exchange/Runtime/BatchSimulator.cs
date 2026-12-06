@@ -1,6 +1,7 @@
 using System.Globalization;
 using Wayfinder.Exchange.Blueprints;
 using Wayfinder.Exchange.Sources;
+using Wayfinder.Services.Calculations;
 
 namespace Wayfinder.Exchange.Runtime;
 
@@ -19,11 +20,12 @@ public static class BatchSimulator
 {
     /// <exception cref="MappingBlueprintYamlException">The blueprint text is not well-formed.</exception>
     /// <exception cref="InvalidMappingBlueprintException">The blueprint has validation errors.</exception>
-    public static SimulationResult Simulate(string blueprintYaml, RawBatchSnapshot snapshot)
+    /// <param name="functions">The function packs the host installed, for blueprints that require them; built-in functions only when null.</param>
+    public static SimulationResult Simulate(string blueprintYaml, RawBatchSnapshot snapshot, CalculationFunctionRegistry? functions = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var blueprint = MappingBlueprintYaml.Deserialize(blueprintYaml);
-        var diagnostics = MappingBlueprintValidator.Validate(blueprint);
+        var diagnostics = MappingBlueprintValidator.Validate(blueprint, functions);
         if (diagnostics.Count > 0)
         {
             throw new InvalidMappingBlueprintException(diagnostics);
@@ -32,7 +34,7 @@ public static class BatchSimulator
         var batchIssues = new List<SimulationIssue>();
         var layouts = blueprint.RecordSets.Select(r => RecordSetLayout.Build(r, snapshot, batchIssues)).ToList();
         var recordSets = layouts.All(layout => layout is not null)
-            ? Run(blueprint, layouts!, batchIssues)
+            ? Run(blueprint, layouts!, batchIssues, functions)
             : [];
 
         return new SimulationResult
@@ -48,9 +50,10 @@ public static class BatchSimulator
         };
     }
 
-    private static List<RecordSetResult> Run(MappingBlueprint blueprint, List<RecordSetLayout> layouts, List<SimulationIssue> batchIssues)
+    private static List<RecordSetResult> Run(
+        MappingBlueprint blueprint, List<RecordSetLayout> layouts, List<SimulationIssue> batchIssues, CalculationFunctionRegistry? functions)
     {
-        var evaluator = new RowEvaluator(blueprint, new ExpressionRunner(blueprint));
+        var evaluator = new RowEvaluator(blueprint, new ExpressionRunner(blueprint, functions));
         var linker = new AggregateLinker();
         var bySet = new List<(RecordSetDefinition Set, List<WorkingRow> Rows)>();
         for (var i = 0; i < blueprint.RecordSets.Count; i++)
