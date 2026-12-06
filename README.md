@@ -6,8 +6,10 @@ versioned mapping blueprint, and loads the clean rows into a target system. AI a
 blueprint; a deterministic engine runs it; people only see the rows that need attention, in
 Wayfinder's bulk data review.
 
-Status: phase 1 of the [design brief](docs/design-brief.md): mapping blueprints, CSV and `.xlsx`
-readers, record sets and aggregates, and a deterministic simulator with a command line.
+Status: phases 1 and 2 of the [design brief](docs/design-brief.md): mapping blueprints, CSV and
+`.xlsx` readers, record sets and aggregates, a deterministic simulator with a command line, and
+Exchange running inside Wayfinder as a support system, with review, corrections and commit. Try the
+whole journey in the [reference app](docs/reference-app.md).
 
 ```bash
 dotnet run --project src/Wayfinder.Exchange.Cli -- simulate \

@@ -22,6 +22,8 @@ Follow them; this file adds only what is specific to this repo.
 | `src/Wayfinder.Exchange.Excel` | NuGet | `.xlsx` reader on `DocumentFormat.OpenXml`, with archive limits checked before opening. |
 | `src/Wayfinder.Exchange.SupportSystem` | NuGet | The bridge: Exchange as an in-process Wayfinder support system. Simulates, answers in the bulk data review shape, replays with people's corrections and commits. The only project that references `Wayfinder.Engine`. |
 | `src/Wayfinder.Exchange.Cli` | dotnet tool `wayfinder-exchange` | `validate` and `simulate`. |
+| `samples/Wayfinder.Exchange.ReferenceApp` | never | A local Wayfinder host with Exchange as a support system, everything in memory. See [docs/reference-app.md](docs/reference-app.md). |
+| `tests/e2e` | never | Playwright journey against the reference app. |
 | `tests/Wayfinder.Exchange.Tests` | never | xUnit. Workbooks are built in memory by `Support/Workbooks.cs`, never committed as binaries. |
 
 Later phases add projects as listed in the [design brief](docs/design-brief.md#4-projects). Add a
@@ -34,6 +36,10 @@ dotnet build Wayfinder.Exchange.slnx -c Release
 dotnet test Wayfinder.Exchange.slnx -c Release --no-build
 node scripts/check-policies.mjs
 node scripts/check-doc-links.mjs
+
+# The reference app, and its Playwright journey
+dotnet run --project samples/Wayfinder.Exchange.ReferenceApp
+cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test
 
 # The CLI against the worked example
 dotnet run --project src/Wayfinder.Exchange.Cli -- simulate docs/examples/contributions/contributions.csv docs/examples/contributions/contributions.yaml

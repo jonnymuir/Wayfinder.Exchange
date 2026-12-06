@@ -3,6 +3,7 @@
 | Document | What it covers |
 |---|---|
 | [Mapping blueprints](mapping-blueprints.md) | Reference: writing a blueprint, running it, the result, every issue code, and what is not yet supported |
+| [The reference app](reference-app.md) | Running the phase 2 journey in a browser, what the host is made of, and its Playwright test |
 | [Exchange as a Wayfinder support system](wayfinder-support-system.md) | Registering the bridge, its capabilities and review files, how replays keep corrections, and writing the service blueprint |
 | [Design brief](design-brief.md) | What Exchange is, how it extends Wayfinder, architecture, projects, phases, guardrails, security and open questions |
 
