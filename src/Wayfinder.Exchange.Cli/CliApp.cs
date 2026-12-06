@@ -21,7 +21,7 @@ public static class CliApp
         Usage:
           wayfinder-exchange validate <blueprint.yaml>
           wayfinder-exchange simulate <source.csv|.tsv|.xlsx> <blueprint.yaml> [--out <result.json>]
-          wayfinder-exchange run <onboarding.yaml> [--out <folder>]
+          wayfinder-exchange run <onboarding.yaml> [--out <folder>]   (inside a workspace)
         """;
 
     private static readonly Dictionary<string, Func<Stream, RawBatchSnapshot>> SourceReaders = new(StringComparer.OrdinalIgnoreCase)

@@ -188,8 +188,8 @@ Reading the file can also fail outright, before any of this: `FILE_TOO_LARGE`, `
 `TOO_MANY_COLUMNS`, `CELL_TOO_LONG`, `INVALID_ENCODING`, `UNTERMINATED_QUOTE`, `TEXT_AFTER_QUOTE`,
 `NOT_A_WORKBOOK`, `ARCHIVE_TOO_LARGE`, `ARCHIVE_TOO_COMPLEX` and `BROKEN_SHARED_STRING`.
 
-An onboarding package has its own codes, for its overrides and control totals; they are listed in
-[onboarding packages](onboarding-packages.md#codes).
+An onboarding has its own codes, for its mapping, overrides and checks; they are listed in
+[onboarding](onboarding.md#codes).
 
 A target can also refuse records, such as a foreign key it cannot find. Those codes start with
 `TARGET_`, show on the review page as batch issues, and stop a commit; the SQL Server target's are

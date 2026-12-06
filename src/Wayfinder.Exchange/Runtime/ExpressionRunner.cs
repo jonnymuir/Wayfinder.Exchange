@@ -24,6 +24,7 @@ internal sealed class ExpressionRunner
     private readonly record struct Reads(IReadOnlySet<string> Names, bool HandlesBlanks);
 
     /// <param name="functions">The function packs the host installed; the built-in functions only when null.</param>
+    /// <remarks>Any expression may be evaluated, not only the blueprint's: each is parsed once, the first time.</remarks>
     public ExpressionRunner(MappingBlueprint blueprint, CalculationFunctionRegistry? functions = null)
     {
         _evaluator = new CalculationEvaluator(functions);
@@ -34,22 +35,27 @@ internal sealed class ExpressionRunner
                 pair => pair.Key, pair => new ServiceBlueprintCalculationTable { Codes = pair.Value.Values }, StringComparer.Ordinal),
             Requires = blueprint.Requires,
         };
-        var expressions = blueprint.RecordSets
-            .SelectMany(r => r.Derived.Select(d => d.Expression).Concat(r.Rules.Select(rule => rule.Assert)));
-        foreach (var expression in expressions.Distinct(StringComparer.Ordinal))
+    }
+
+    /// <summary>What an expression reads, parsed the first time it is met.</summary>
+    private Reads ReadsOf(string expression)
+    {
+        if (!_reads.TryGetValue(expression, out var reads))
         {
             var node = CalculationExpressionParser.Parse(expression);
-            _reads[expression] = new Reads(
+            reads = _reads[expression] = new Reads(
                 ExpressionNames.Collect(node),
                 ExpressionNames.Calls(node).Any(call => call.Name is "isBlank" or "coalesce"));
         }
+
+        return reads;
     }
 
     public readonly record struct Outcome(bool Evaluated, object? Value, string? Error);
 
     public Outcome Evaluate(string expression, IReadOnlyDictionary<string, object?> scope)
     {
-        var reads = _reads[expression];
+        var reads = ReadsOf(expression);
         if (reads.Names.Any(name => Skips(name, scope, reads.HandlesBlanks)))
         {
             return new Outcome(false, null, null);

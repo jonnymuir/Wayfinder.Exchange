@@ -10,12 +10,13 @@ turns the extract into the host's data the same way every time.
 Status: phases 1 to 4 of the [design brief](docs/design-brief.md) are built: mapping blueprints,
 CSV and `.xlsx` readers, record sets and aggregates, a deterministic simulator with a command line,
 MCP authoring tools for agents, a SQL Server target, and Exchange running inside Wayfinder as a
-support system (try it in the [reference app](docs/reference-app.md)), and the first
-[onboarding package](docs/onboarding-packages.md): several extract files, overrides by business
-key and control totals, run from one command.
+support system (try it in the [reference app](docs/reference-app.md)), and
+[onboarding](docs/onboarding.md): a source profile, a mapping onto the new system's tables, and an
+onboarding with overrides, controls, reconciliations and worked examples, run from one command.
 
 ```bash
-dotnet run --project src/Wayfinder.Exchange.Cli -- run docs/examples/juggling-club/onboarding.yaml
+dotnet run --project src/Wayfinder.Exchange.Cli -- run \
+  docs/examples/juggling-club/onboardings/juggling-club/onboarding.yaml
 ```
 
 That prints a [result](docs/examples/contributions/expected-result.json) in which every row is

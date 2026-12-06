@@ -1,0 +1,125 @@
+{
+  "onboarding": {
+    "key": "juggling-club",
+    "version": 1,
+    "hash": "c9f201a810822941bba6edd2462331b6d3684ef15b3cce87689272331135c163"
+  },
+  "mapping": {
+    "key": "oldclub-to-new-system",
+    "version": 1,
+    "hash": "d92ac5b354c13aa1c30fd2761fd64e2a4066d08e9d37134aac80ff42e0eaece9"
+  },
+  "source": {
+    "key": "oldclub",
+    "version": 1,
+    "hash": "aad78cf2a0fdc1b6443dc015a464abab0b51eddde8a5bfa0e8b14bd081fd56a7"
+  },
+  "files": {
+    "addresses": "d36feac9840b99fb85497c4f7d3d15e5a471f8fbf6f68d6f58133150c2e0c629",
+    "members": "2437d3792ba6433e8a88bb3b4ceadf7825bb5cf97459d9d93283e9a3762583f7",
+    "payments": "099d1740c0f67b46d65185c9d6fecdadbdd9b56345889254ab692aa5d4d3cc52"
+  },
+  "extractHash": "1db721595bbce1e44b08ef90dc7515e18101f0fb23a76d533b16fca03b0f1eda",
+  "ranAt": "2026-12-06T12:00:00+00:00",
+  "status": "Completed",
+  "sourceRows": {
+    "totalRows": 32,
+    "cleanRows": 32,
+    "warningRows": 0,
+    "errorRows": 0,
+    "heldRows": 0,
+    "committableAggregates": 10,
+    "heldAggregates": 0
+  },
+  "targets": [
+    {
+      "table": "people",
+      "rows": 10,
+      "wouldLoad": 10
+    },
+    {
+      "table": "memberships",
+      "rows": 10,
+      "wouldLoad": 10
+    },
+    {
+      "table": "addresses",
+      "rows": 10,
+      "wouldLoad": 10
+    },
+    {
+      "table": "payments",
+      "rows": 12,
+      "wouldLoad": 12
+    }
+  ],
+  "issuesByCode": {},
+  "overridesApplied": 3,
+  "problems": [],
+  "checks": {
+    "controls": [
+      {
+        "name": "Members in OldClub",
+        "expected": 10,
+        "actual": 10,
+        "difference": 0,
+        "reconciled": true
+      },
+      {
+        "name": "Addresses in OldClub",
+        "expected": 10,
+        "actual": 10,
+        "difference": 0,
+        "reconciled": true
+      },
+      {
+        "name": "Payments in OldClub",
+        "expected": 12,
+        "actual": 12,
+        "difference": 0,
+        "reconciled": true
+      },
+      {
+        "name": "Subscriptions received",
+        "expected": 495.00,
+        "actual": 495.00,
+        "difference": 0.00,
+        "reconciled": true
+      }
+    ],
+    "reconciliations": [
+      {
+        "name": "Subscriptions by month",
+        "groups": [
+          {
+            "group": "2026-01",
+            "expected": 375.00,
+            "actual": 375.00,
+            "difference": 0.00
+          },
+          {
+            "group": "2026-02",
+            "expected": 120.00,
+            "actual": 120.00,
+            "difference": 0.00
+          }
+        ],
+        "reconciled": true
+      }
+    ],
+    "examples": [
+      {
+        "name": "Dev's corrected date of birth",
+        "passed": true,
+        "mismatches": []
+      },
+      {
+        "name": "Ada's grade code becomes its name",
+        "passed": true,
+        "mismatches": []
+      }
+    ],
+    "allPassed": true
+  },
+  "passed": true
+}

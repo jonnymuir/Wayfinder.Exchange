@@ -6,94 +6,159 @@ using Wayfinder.Exchange.Sources;
 namespace Wayfinder.Exchange.Tests.Onboarding;
 
 /// <summary>
-/// Phase 5's "done when": the juggling club's extract runs from one command, its overrides apply by
-/// business key, its controls reconcile, and the output is byte-identical every time.
+/// The juggling club, target shaped: OldClub's three files fill the new system's four tables through a
+/// source profile, a mapping and an onboarding; overrides apply by business key; every check holds; and
+/// the output is byte-identical every time.
 /// </summary>
 public class OnboardingTests
 {
-    private static readonly string Folder = Path.Combine("examples", "juggling-club");
-    private static readonly string Package = Path.Combine(Folder, "onboarding.yaml");
-    private static readonly OnboardingInputs Inputs = OnboardingFolder.Load(Package);
+    private static readonly string WorkspaceFolder = Path.Combine("examples", "juggling-club");
+    private static readonly string Folder = Path.Combine(WorkspaceFolder, "onboardings", "juggling-club");
+    private static readonly string OnboardingFile = Path.Combine(Folder, "onboarding.yaml");
+    private static readonly OnboardingInputs Inputs = Wayfinder.Exchange.Onboarding.Workspace.Load(OnboardingFile);
 
     internal sealed class FixedClock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => new(2026, 12, 6, 12, 0, 0, TimeSpan.Zero);
     }
 
-    private static OnboardingRun Run(string? packageYaml = null, IReadOnlyList<ExtractFile>? files = null) =>
-        OnboardingRunner.Run(packageYaml ?? Inputs.PackageYaml, Inputs.BlueprintYaml, files ?? Inputs.Files, new FixedClock());
+    private static OnboardingRun Run(OnboardingInputs? inputs = null) => OnboardingRunner.Run(inputs ?? Inputs, new FixedClock());
 
-    private static string WithoutOverrides(string yaml) => yaml[..yaml.IndexOf("overrides:", StringComparison.Ordinal)] + yaml[yaml.IndexOf("controls:", StringComparison.Ordinal)..];
+    private static OnboardingInputs WithOnboarding(string yaml) => Inputs with { OnboardingYaml = yaml };
+
+    private static OnboardingInputs WithMapping(string yaml) => Inputs with { MappingYaml = yaml };
+
+    private static string WithoutOverrides(string yaml) =>
+        yaml[..yaml.IndexOf("overrides:", StringComparison.Ordinal)] + yaml[yaml.IndexOf("controls:", StringComparison.Ordinal)..];
 
     [Fact]
-    public void The_cli_runs_the_package_and_writes_exactly_the_committed_result_and_run_record()
+    public void The_cli_runs_the_onboarding_and_writes_exactly_the_committed_result_and_run_record()
     {
         var output = Directory.CreateTempSubdirectory("exchange-run").FullName;
         using var stdout = new StringWriter();
 
-        var exit = CliApp.Run(["run", Package, "--out", output], stdout, TextWriter.Null, new FixedClock());
+        var exit = CliApp.Run(["run", OnboardingFile, "--out", output], stdout, TextWriter.Null, new FixedClock());
 
         exit.Should().Be(CliApp.Ok, stdout.ToString());
         File.ReadAllText(Path.Combine(output, "result.json")).Should().Be(File.ReadAllText(Path.Combine(Folder, "expected-result.json")));
         File.ReadAllText(Path.Combine(output, "run.json")).Should().Be(File.ReadAllText(Path.Combine(Folder, "expected-run.json")));
-        stdout.ToString().Should().Contain("control Subscriptions received: 495.00, reconciled");
     }
 
     [Fact]
-    public void Without_its_overrides_the_run_holds_the_bad_members_and_the_controls_say_by_how_much()
+    public void One_file_fills_two_tables_and_every_row_points_at_the_person_it_belongs_to()
     {
-        var record = Run(WithoutOverrides(Inputs.PackageYaml)).Record;
+        var run = Run();
+        var person = run.Result.Targets.Single(t => t.Table == "people").Rows.Single(r => r.Key == "JC0004");
+
+        person.Id.Should().MatchRegex("^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$");
+        person.Values["date_of_birth"].Should().Be(new DateOnly(1987, 2, 14));
+        person.Values["source_system"].Should().Be("OldClub");
+        foreach (var table in new[] { "memberships", "addresses", "payments" })
+        {
+            run.Result.Targets.Single(t => t.Table == table).Rows.Should().Contain(r => Equals(r.Values["person_id"], person.Values["id"]), table);
+        }
+
+        run.Result.Targets.Single(t => t.Table == "addresses").Rows.Select(r => r.Values["postcode"]).Should().Contain("LS6 2AB");
+    }
+
+    [Fact]
+    public void An_allocated_id_is_the_same_on_every_run_and_differs_between_onboardings()
+    {
+        string IdOf(OnboardingRun run) => run.Result.Targets.Single(t => t.Table == "people").Rows.Single(r => r.Key == "JC0001").Id!;
+
+        IdOf(Run()).Should().Be(IdOf(Run()));
+        IdOf(Run(WithOnboarding(Inputs.OnboardingYaml.Replace("key: juggling-club", "key: second-club", StringComparison.Ordinal)))).Should().NotBe(IdOf(Run()));
+    }
+
+    [Fact]
+    public void Without_its_overrides_the_rules_controls_reconciliation_and_examples_all_say_what_is_wrong()
+    {
+        var record = Run(WithOnboarding(WithoutOverrides(Inputs.OnboardingYaml))).Record;
 
         record.Passed.Should().BeFalse();
         record.IssuesByCode.Keys.Should().Contain(["BORN_BEFORE_1900", "UNMAPPED_CODE", "INVALID_DECIMAL"]);
-        record.Controls.Single(c => c.Name == "Members in OldClub").Difference.Should().Be(-3);
-        record.Controls.Single(c => c.Name == "Subscriptions received").Actual.Should().Be(315.00m);
+        record.Checks.Controls.Single(c => c.Name == "Members in OldClub").Difference.Should().Be(-3);
+        record.Checks.Reconciliations.Single().Groups.Should().BeEquivalentTo([new ReconcileGroup("2026-01", 375m, 240m, -135m), new ReconcileGroup("2026-02", 120m, 75m, -45m)]);
+        record.Checks.Examples.Single(e => e.Name.StartsWith("Dev", StringComparison.Ordinal)).Mismatches
+            .Should().BeEquivalentTo([new ExampleMismatch("people", "*", "a row that loads", "none: the row is error"), new ExampleMismatch("memberships", "*", "a row that loads", "none: the row is held")]);
     }
 
     [Fact]
-    public void An_override_follows_its_business_key_into_a_re_sorted_extract_and_names_who_decided_it()
+    public void A_target_rule_failure_holds_the_whole_member_across_every_table()
+    {
+        var strict = Inputs.MappingYaml.Replace("assert: \"amount > 0\"", "assert: \"amount > 40\"", StringComparison.Ordinal);
+
+        var run = Run(WithMapping(strict));
+
+        var cleo = run.Result.Targets.Single(t => t.Table == "people").Rows.Single(r => r.Key == "JC0003");
+        cleo.Status.Should().Be(Wayfinder.Exchange.Runtime.RowStatus.Held, "Cleo's £30 payment breaks the stricter rule, so none of Cleo loads");
+        run.Plan.Records.Should().NotContain(r => r.SourceRow == "members!R4");
+    }
+
+    [Fact]
+    public void A_wrong_example_says_which_value_differs()
+    {
+        var wrong = Inputs.OnboardingYaml.Replace("memberships: { grade: Advanced }", "memberships: { grade: Beginner }", StringComparison.Ordinal);
+
+        var example = Run(WithOnboarding(wrong)).Record.Checks.Examples.Single(e => e.Name.StartsWith("Ada", StringComparison.Ordinal));
+
+        example.Mismatches.Should().ContainSingle().Which.Should().Be(new ExampleMismatch("memberships", "grade", "Beginner", "Advanced"));
+    }
+
+    [Fact]
+    public void A_mapping_that_does_not_fit_reports_every_problem_before_running()
+    {
+        var broken = Inputs.MappingYaml
+            .Replace("from: addresses", "from: postcodes", StringComparison.Ordinal)
+            .Replace("first_name:    trim(firstName)", "first_name:    trim(forename)", StringComparison.Ordinal)
+            .Replace("person_id: people(memberNo)\n      grade", "person_id: people(memberRef)\n      grade", StringComparison.Ordinal)
+            .Replace("on: payments, code", "on: refunds, code", StringComparison.Ordinal);
+
+        FluentActions.Invoking(() => Run(WithMapping(broken))).Should().Throw<InvalidOnboardingException>()
+            .Which.Diagnostics.Select(d => d.Code).Should().BeEquivalentTo(["TARGET_FROM_UNKNOWN", "TARGET_NAME_UNKNOWN", "TARGET_REFERENCE_COLUMN_UNKNOWN", "RULE_TARGET_UNKNOWN"]);
+    }
+
+    [Fact]
+    public void References_that_go_round_in_a_circle_are_refused()
+    {
+        var cycle = Inputs.MappingYaml.Replace("source_key:    memberNo", "source_key:    memberships(memberNo)", StringComparison.Ordinal);
+
+        FluentActions.Invoking(() => Run(WithMapping(cycle))).Should().Throw<InvalidOnboardingException>()
+            .Which.Diagnostics.Select(d => d.Code).Should().Contain("TARGET_REFERENCE_CYCLE");
+    }
+
+    [Fact]
+    public void An_onboarding_that_does_not_fit_reports_every_problem_before_running()
+    {
+        var broken = Inputs.OnboardingYaml
+            .Replace("  payments:  extract/payments.csv\n", "", StringComparison.Ordinal)
+            .Replace("file: payments\n    key: R1012\n    column: amount", "file: addresses\n    key: R1012\n    column: amount", StringComparison.Ordinal)
+            .Replace("rows: people, expect: 10", "rows: persons, expect: 10", StringComparison.Ordinal);
+
+        FluentActions.Invoking(() => Run(WithOnboarding(broken))).Should().Throw<InvalidOnboardingException>()
+            .Which.Diagnostics.Select(d => d.Code).Should().BeEquivalentTo(["ONBOARDING_FILE_MISSING", "OVERRIDE_FILE_UNKEYED", "OVERRIDE_COLUMN_UNKNOWN", "CONTROL_TARGET_UNKNOWN"]);
+    }
+
+    [Fact]
+    public void An_override_follows_its_business_key_into_a_re_sorted_extract()
     {
         var members = Inputs.Files.Single(f => f.Name == "members").Snapshot.Sheets[0];
         var reversed = new RawBatchSnapshot("re-sorted", [members with { Rows = [members.Rows[0], .. members.Rows.Skip(1).Reverse().Select((row, i) => row with { RowNumber = i + 2 })] }]);
-        var files = Inputs.Files.Select(f => f.Name == "members" ? new ExtractFile("members", reversed) : f).ToList();
 
-        var run = Run(files: files);
+        var run = Run(Inputs with { Files = [.. Inputs.Files.Select(f => f.Name == "members" ? new ExtractFile("members", reversed) : f)] });
 
         run.Record.Passed.Should().BeTrue();
-        var dev = run.Plan.Records.Single(r => r.Key == "JC0004");
-        dev.Values["dateOfBirth"].Should().Be(new DateOnly(1987, 2, 14));
-        dev.SourceRow.Should().Be("members!R8", "the extract was re-sorted, so JC0004 moved");
-        dev.Corrections.Should().ContainSingle(c => c.CorrectedBy == "data.officer" && c.CorrectedAt == new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero));
+        run.Result.Targets.Single(t => t.Table == "people").Rows.Single(r => r.Key == "JC0004").SourceRow.Should().Be("members!R8");
     }
 
     [Fact]
-    public void An_override_whose_key_the_extract_no_longer_has_is_reported_and_the_run_does_not_pass()
+    public void An_onboarding_cannot_read_a_file_outside_its_workspace()
     {
-        var record = Run(Inputs.PackageYaml.Replace("key: JC0004", "key: JC9999", StringComparison.Ordinal)).Record;
+        var folder = Directory.CreateTempSubdirectory("exchange-workspace").FullName;
+        File.WriteAllText(Path.Combine(folder, "workspace.yaml"), "title: t\n");
+        File.WriteAllText(Path.Combine(folder, "onboarding.yaml"), "key: o\nversion: 1\nmapping: ../mapping.yaml\n");
 
-        record.PackageIssues.Should().ContainSingle().Which.Code.Should().Be("OVERRIDE_KEY_NOT_FOUND");
-        record.Passed.Should().BeFalse();
-    }
-
-    [Fact]
-    public void A_package_that_does_not_fit_its_blueprint_reports_every_problem_before_running()
-    {
-        var broken = Inputs.PackageYaml
-            .Replace("  payments: extract/payments.csv\n", "", StringComparison.Ordinal)
-            .Replace("recordSet: members\n    key: JC0007", "recordSet: addresses\n    key: JC0007", StringComparison.Ordinal)
-            .Replace("    rows: 10\n  - name: Addresses", "  - name: Addresses", StringComparison.Ordinal);
-
-        FluentActions.Invoking(() => Run(broken)).Should().Throw<InvalidOnboardingPackageException>()
-            .Which.Diagnostics.Select(d => d.Code).Should().BeEquivalentTo(["PACKAGE_SOURCE_UNKNOWN", "OVERRIDE_RECORD_SET_UNKEYED", "OVERRIDE_COLUMN_UNKNOWN", "CONTROL_INVALID"]);
-    }
-
-    [Fact]
-    public void A_package_cannot_read_a_file_outside_its_own_folder()
-    {
-        var folder = Directory.CreateTempSubdirectory("exchange-package").FullName;
-        File.WriteAllText(Path.Combine(folder, "onboarding.yaml"), "key: p\nversion: 1\nfiles:\n  secrets: ../outside.csv\nblueprint: mapping.yaml\n");
-
-        FluentActions.Invoking(() => OnboardingFolder.Load(Path.Combine(folder, "onboarding.yaml")))
-            .Should().Throw<SourceReadException>().Which.Code.Should().Be("PACKAGE_PATH_OUTSIDE");
+        FluentActions.Invoking(() => Wayfinder.Exchange.Onboarding.Workspace.Load(Path.Combine(folder, "onboarding.yaml")))
+            .Should().Throw<SourceReadException>().Which.Code.Should().Be("WORKSPACE_PATH_OUTSIDE");
     }
 }

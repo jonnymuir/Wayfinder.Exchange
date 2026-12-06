@@ -29,8 +29,13 @@ public static class BatchSimulator
         IReadOnlyList<SourceCorrection>? corrections = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        var blueprint = MappingBlueprintYaml.Deserialize(blueprintYaml);
-        var diagnostics = MappingBlueprintValidator.Validate(blueprint, functions);
+        return Simulate(MappingBlueprintYaml.Deserialize(blueprintYaml), MappingBlueprintYaml.Hash(blueprintYaml), snapshot, new RunOptions(functions, corrections ?? []));
+    }
+
+    /// <summary>Simulates a blueprint already in memory, such as one compiled from a source profile; <paramref name="hash"/> names its text.</summary>
+    internal static SimulationResult Simulate(MappingBlueprint blueprint, string hash, RawBatchSnapshot snapshot, RunOptions options)
+    {
+        var diagnostics = MappingBlueprintValidator.Validate(blueprint, options.Functions);
         if (diagnostics.Count > 0)
         {
             throw new InvalidMappingBlueprintException(diagnostics);
@@ -39,14 +44,14 @@ public static class BatchSimulator
         var batchIssues = new List<SimulationIssue>();
         var layouts = blueprint.RecordSets.Select(r => RecordSetLayout.Build(r, snapshot, batchIssues)).ToList();
         var recordSets = layouts.All(layout => layout is not null)
-            ? Run(blueprint, [.. layouts.OfType<RecordSetLayout>()], batchIssues, new RunOptions(functions, corrections ?? []))
+            ? Run(blueprint, [.. layouts.OfType<RecordSetLayout>()], batchIssues, options)
             : [];
 
         return new SimulationResult
         {
             BlueprintKey = blueprint.Key,
             BlueprintVersion = blueprint.Version,
-            BlueprintHash = MappingBlueprintYaml.Hash(blueprintYaml),
+            BlueprintHash = hash,
             SourceFileHash = snapshot.SourceFileHash,
             Status = batchIssues.Any(i => i.Severity == IssueSeverity.Error) ? BatchStatus.Rejected : BatchStatus.Completed,
             BatchIssues = batchIssues,
@@ -55,7 +60,8 @@ public static class BatchSimulator
         };
     }
 
-    private readonly record struct RunOptions(CalculationFunctionRegistry? Functions, IReadOnlyList<SourceCorrection> Corrections);
+    /// <summary>The function packs a run may call, and the corrections it overlays on the source cells.</summary>
+    internal readonly record struct RunOptions(CalculationFunctionRegistry? Functions, IReadOnlyList<SourceCorrection> Corrections);
 
     private static List<RecordSetResult> Run(MappingBlueprint blueprint, List<RecordSetLayout> layouts, List<SimulationIssue> batchIssues, RunOptions options)
     {

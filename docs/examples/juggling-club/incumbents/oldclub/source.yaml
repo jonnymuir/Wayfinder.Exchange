@@ -1,0 +1,33 @@
+key: oldclub
+version: 1
+title: OldClub's membership export
+files:
+  members:
+    key: memberNo
+    columns:
+      memberNo:    { header: Member No, pattern: '^JC[0-9]{4}$' }
+      firstName:   { header: First Name }
+      surname:     { header: Surname }
+      dateOfBirth: { header: Date of Birth, type: Date, formats: [dd/MM/yyyy] }
+      joined:      { header: Joined, type: Date, formats: [dd/MM/yyyy] }
+      grade:       { header: Grade, lookup: grades }
+      email:       { header: Email, required: false }
+  addresses:
+    belongsTo: { members: memberNo }
+    columns:
+      memberNo: { header: Member No }
+      line1:    { header: Address Line 1 }
+      town:     { header: Town }
+      postcode: { header: Postcode }
+  payments:
+    key: receiptNo
+    belongsTo: { members: memberNo }
+    columns:
+      receiptNo: { header: Receipt No, pattern: '^R[0-9]{4}$' }
+      memberNo:  { header: Member No }
+      paidOn:    { header: Paid On, type: Date, formats: [yyyy-MM-dd] }
+      amount:    { header: Amount, type: Decimal }
+      method:    { header: Method, lookup: methods }
+lookups:
+  grades:  { B: Beginner, I: Intermediate, A: Advanced }
+  methods: { C: Cash, B: Bank transfer, S: Standing order }

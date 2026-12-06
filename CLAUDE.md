@@ -20,7 +20,7 @@ Follow them; this file adds only what is specific to this repo.
 
 | Project | Ships as | Purpose |
 |---|---|---|
-| `src/Wayfinder.Exchange` | NuGet | Onboarding packages (files, overrides, controls, runs), mapping blueprint model, YAML serializer and validator, CSV reader, record sets and aggregates, the deterministic simulator, corrections overlay, commit plans, the target and target schema interfaces, a blueprint store, and the source profiler with value masking. Depends only on `Wayfinder` and YamlDotNet. |
+| `src/Wayfinder.Exchange` | NuGet | Onboarding (source profiles, mappings onto target tables, onboardings with overrides and checks, runs), mapping blueprint model, YAML serializer and validator, CSV reader, record sets and aggregates, the deterministic simulator, corrections overlay, commit plans, the target and target schema interfaces, a blueprint store, and the source profiler with value masking. Depends only on `Wayfinder` and YamlDotNet. |
 | `src/Wayfinder.Exchange.Excel` | NuGet | `.xlsx` reader on `DocumentFormat.OpenXml`, with archive limits checked before opening. |
 | `src/Wayfinder.Exchange.SupportSystem` | NuGet | The bridge: Exchange as an in-process Wayfinder support system. Simulates, answers in the bulk data review shape, replays with people's corrections and commits. The only project that references `Wayfinder.Engine`. |
 | `src/Wayfinder.Exchange.Mcp` | NuGet | MCP authoring tools: profile, target schema, validate, simulate, save. Values masked by default. |
@@ -45,8 +45,8 @@ node scripts/check-doc-links.mjs
 dotnet run --project samples/Wayfinder.Exchange.ReferenceApp
 cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test
 
-# Run the worked onboarding package
-dotnet run --project src/Wayfinder.Exchange.Cli -- run docs/examples/juggling-club/onboarding.yaml
+# Run the worked onboarding
+dotnet run --project src/Wayfinder.Exchange.Cli -- run docs/examples/juggling-club/onboardings/juggling-club/onboarding.yaml
 
 # The CLI against the worked example
 dotnet run --project src/Wayfinder.Exchange.Cli -- simulate docs/examples/contributions/contributions.csv docs/examples/contributions/contributions.yaml
@@ -54,7 +54,7 @@ dotnet run --project src/Wayfinder.Exchange.Cli -- simulate docs/examples/contri
 
 The worked examples in `docs/examples/` are golden fixtures: `DeterminismTests` checks the
 simulator gives exactly each one's `expected-result.json`, and `OnboardingTests` checks the
-juggling club package's `run` gives exactly its `expected-result.json` and `expected-run.json`
+juggling club onboarding's `run` gives exactly its `expected-result.json` and `expected-run.json`
 (with `ranAt` from a fixed clock). When a deliberate change alters a
 result, regenerate it with the CLI's `--out` and review the diff in the PR. The membership example
 is a workbook built from one CSV per sheet; a test run writes it to
