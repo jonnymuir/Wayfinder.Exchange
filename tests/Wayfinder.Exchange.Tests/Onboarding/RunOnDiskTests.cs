@@ -42,6 +42,8 @@ public class RunOnDiskTests
         inMemory.Record.IssuesByCode.Keys.Should().Contain(["DUPLICATE_KEY", "ORPHAN_ROW", "AMBIGUOUS_PARENT", "AGGREGATE_HELD", "REQUIRED_MISSING"]);
         Encoding.UTF8.GetString(written.ToArray()).Should().Be(inMemory.Result.ToJson());
         onDisk.Record.ToJson().Should().Be(inMemory.Record.ToJson());
-        onDisk.Plan().Should().BeEquivalentTo(inMemory.Plan, options => options.WithStrictOrdering());
+        var plan = onDisk.Plan();
+        plan.All().Should().BeEquivalentTo(inMemory.Plan.Records, options => options.WithStrictOrdering());
+        (plan.Count, plan.HeldAggregates).Should().Be((inMemory.Plan.Records.Count, inMemory.Plan.HeldAggregates));
     }
 }

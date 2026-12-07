@@ -5,43 +5,89 @@ using static Wayfinder.Exchange.SqlServer.SqlNames;
 
 namespace Wayfinder.Exchange.SqlServer;
 
-/// <summary>What writing one record set did: its diff, and each record inserted or updated (row index and I or U).</summary>
-internal sealed record RecordSetOutcome(RecordSetDiff Diff, IReadOnlyList<(int Row, char Change)> Changes);
+/// <summary>What writing one record set did: its diff, and the staging table that holds each row and what became of it, for the audit.</summary>
+internal sealed record RecordSetOutcome(RecordSetDiff Diff, string Stage);
 
 /// <summary>
-/// Writes one record set inside the caller's transaction. Rows are bulk copied into a temporary staging
-/// table with the target's own column types, each staged row is classified against the table (new,
-/// changed, unchanged, or a refused backdated change), and then the table is changed with set-based
-/// statements: children no longer in the file removed, changed rows updated or versioned, new rows inserted.
+/// Writes one record set inside the caller's transaction, set by set in the database rather than row by row
+/// in memory. Rows are bulk copied, a batch at a time, into a temporary staging table with the target's own
+/// column types. Foreign keys are looked up by joining their tables, and a row whose key matches nothing is
+/// reported and left out, so nothing is ever written as a null instead. Each staged row is classified against
+/// the table (new, changed, unchanged, or a refused backdated change), and then the table is changed:
+/// children no longer in the file removed, changed rows updated or versioned, new rows inserted.
 /// </summary>
 internal sealed class StagedRecordSet(SqlConnection connection, SqlTransaction transaction, SqlTableBinding binding, int index)
 {
-    private const byte New = 0, Changed = 1, Unchanged = 2, Refused = 3;
+    public const byte New = 0, Changed = 1, Unchanged = 2, Refused = 3;
     private readonly string _stage = $"[#stage{index}]";
     private readonly string _parents = $"[#parents{index}]";
     private readonly string _table = Table(binding.Table);
+    private readonly IReadOnlyList<StagedRows.StagedColumn> _columns = StagedRows.Columns(binding);
 
-    public RecordSetOutcome Write(IReadOnlyList<(int Row, PlannedRecord Record)> records, IReadOnlyList<PlannedRecord> parents, List<TargetProblem> problems)
+    public RecordSetOutcome Write(IEnumerable<PlannedRecord> records, IReadOnlyList<PlannedRecord> parents, List<TargetProblem> problems)
     {
-        var rows = StagedRows.Build(connection, transaction, binding, records, problems);
-        Execute($"SELECT TOP 0 CAST(0 AS int) AS [{StagedRows.RowColumn}], CAST(NULL AS tinyint) AS [__state], {Columns(binding.WrittenColumns, "t")} INTO {_stage} FROM {_table} t");
-        Copy(rows, _stage);
+        Execute(CreateStageSql());
+        StagedRows.Copy(connection, transaction, binding, records, _stage);
+        ResolveForeignKeys(problems);
         Execute(ClassifySql());
-        var states = States();
-        var refused = states.Where(pair => pair.Value == Refused).Select(pair => pair.Key).ToHashSet();
-        foreach (var (_, record) in records.Where(r => refused.Contains(r.Row)))
+        Refusals(problems);
+        var deletes = binding.IsChild ? RemoveOldChildren(parents) : 0;
+        var counts = Counts();
+        Apply();
+        var count = (byte state) => counts.GetValueOrDefault(state);
+        return new RecordSetOutcome(new RecordSetDiff(binding.RecordSet, count(New), count(Changed), count(Unchanged), deletes), _stage);
+    }
+
+    /// <summary>
+    /// The staging table: each row's position, state, key, source row and corrections, then the target's own
+    /// columns. A foreign key column is staged empty, its value's text beside it, and taken from a second,
+    /// never-matching copy of the table so that it may be empty until it is looked up.
+    /// </summary>
+    private string CreateStageSql()
+    {
+        var columns = _columns.Select(c => c.ForeignKeyText is { } text
+            ? $"n.{Column(c.Database)}, CAST(NULL AS nvarchar(4000)) AS {Column(text)}"
+            : $"t.{Column(c.Database)}");
+        return $"SELECT TOP 0 CAST(0 AS int) AS [{StagedRows.RowColumn}], CAST(NULL AS tinyint) AS [__state], " +
+            $"CAST(NULL AS nvarchar(450)) AS [{StagedRows.KeyColumn}], CAST(NULL AS nvarchar(50)) AS [{StagedRows.SourceColumn}], " +
+            $"CAST(NULL AS nvarchar(max)) AS [{StagedRows.CorrectionsColumn}], {string.Join(", ", columns)} " +
+            $"INTO {_stage} FROM {_table} t LEFT JOIN {_table} n ON 1 = 0";
+    }
+
+    /// <summary>Looks up every foreign key by exact text in its table; a row whose key matches nothing is reported and left out.</summary>
+    private void ResolveForeignKeys(List<TargetProblem> problems)
+    {
+        var foreignKeys = _columns.Where(c => c.ForeignKeyText is not null).ToList();
+        if (foreignKeys.Count == 0)
         {
-            problems.Add(new TargetProblem(record.RecordSet, record.Key, record.SourceRow, "TARGET_BACKDATED_CHANGE",
-                $"The change applies from a date on or before the current version's {binding.EffectiveFromColumn}; versions are only added going forward."));
+            return;
         }
 
-        var deletes = binding.IsChild ? RemoveOldChildren(parents) : 0;
-        Apply();
-        Execute($"DROP TABLE {_stage}");
-        var count = (byte state) => states.Count(pair => pair.Value == state);
-        return new RecordSetOutcome(
-            new RecordSetDiff(binding.RecordSet, count(New), count(Changed), count(Unchanged), deletes),
-            [.. states.Where(pair => pair.Value is New or Changed).Select(pair => (pair.Key, pair.Value == New ? 'I' : 'U'))]);
+        foreach (var column in foreignKeys)
+        {
+            var key = binding.ForeignKeys[column.Database];
+            var match = $"CONVERT(nvarchar(4000), f.{Column(key.MatchColumn)})";
+            var text = $"s.{Column(column.ForeignKeyText!)}";
+            Execute($"UPDATE s SET s.{Column(column.Database)} = f.{Column(key.IdColumn)} FROM {_stage} s JOIN {Table(key.Table)} f " +
+                $"ON {match} COLLATE Latin1_General_BIN2 = {text} COLLATE Latin1_General_BIN2 AND DATALENGTH({match}) = DATALENGTH({text})");
+        }
+
+        var unmatched = foreignKeys.Select(c => $"({Column(c.ForeignKeyText!)} IS NOT NULL AND {Column(c.Database)} IS NULL)").ToList();
+        using (var command = Command(
+            $"SELECT [{StagedRows.KeyColumn}], [{StagedRows.SourceColumn}], {string.Join(", ", foreignKeys.Select((c, i) => $"CASE WHEN {unmatched[i]} THEN {Column(c.ForeignKeyText!)} END"))} " +
+            $"FROM {_stage} WHERE {string.Join(" OR ", unmatched)} ORDER BY [{StagedRows.RowColumn}]"))
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                var first = Enumerable.Range(0, foreignKeys.Count).First(i => !reader.IsDBNull(i + 2));
+                var key = binding.ForeignKeys[foreignKeys[first].Database];
+                problems.Add(new TargetProblem(binding.RecordSet, reader.GetString(0), reader.GetString(1), "TARGET_FOREIGN_KEY_NOT_FOUND",
+                    $"'{reader.GetString(first + 2)}' in {foreignKeys[first].Database} matches no {key.MatchColumn} in {key.Table}."));
+            }
+        }
+
+        Execute($"DELETE FROM {_stage} WHERE {string.Join(" OR ", unmatched)}");
     }
 
     private string ClassifySql()
@@ -56,17 +102,29 @@ internal sealed class StagedRecordSet(SqlConnection connection, SqlTransaction t
 
     private string CurrentVersion(string alias) => binding.IsEffectiveDated ? $" AND {alias}.{Column(binding.EffectiveToColumn!)} IS NULL" : "";
 
-    private Dictionary<int, byte> States()
+    /// <summary>A problem for each staged row whose change is dated on or before the current version's.</summary>
+    private void Refusals(List<TargetProblem> problems)
     {
-        var states = new Dictionary<int, byte>();
-        using var command = Command($"SELECT [{StagedRows.RowColumn}], [__state] FROM {_stage}");
+        using var command = Command($"SELECT [{StagedRows.KeyColumn}], [{StagedRows.SourceColumn}] FROM {_stage} WHERE [__state] = {Refused} ORDER BY [{StagedRows.RowColumn}]");
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
-            states[reader.GetInt32(0)] = reader.GetByte(1);
+            problems.Add(new TargetProblem(binding.RecordSet, reader.GetString(0), reader.GetString(1), "TARGET_BACKDATED_CHANGE",
+                $"The change applies from a date on or before the current version's {binding.EffectiveFromColumn}; versions are only added going forward."));
+        }
+    }
+
+    private Dictionary<byte, int> Counts()
+    {
+        var counts = new Dictionary<byte, int>();
+        using var command = Command($"SELECT [__state], COUNT(*) FROM {_stage} GROUP BY [__state]");
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            counts[reader.GetByte(0)] = reader.GetInt32(1);
         }
 
-        return states;
+        return counts;
     }
 
     /// <summary>Removes the children of every parent in the commit that the file no longer has.</summary>
@@ -80,11 +138,11 @@ internal sealed class StagedRecordSet(SqlConnection connection, SqlTransaction t
             keys = [.. ids.Values];
         }
 
-        var table = new DataTable { Locale = System.Globalization.CultureInfo.InvariantCulture };
+        using var table = new DataTable { Locale = System.Globalization.CultureInfo.InvariantCulture };
         table.Columns.Add(parent, typeof(object));
         keys.ForEach(key => table.Rows.Add(key));
         Execute($"SELECT TOP 0 t.{Column(parent)} INTO {_parents} FROM {_table} t");
-        Copy(table, _parents);
+        StagedRows.Write(connection, transaction, table, _parents);
         var removed = Execute(
             $"DELETE t FROM {_table} t WHERE t.{Column(parent)} IN (SELECT {Column(parent)} FROM {_parents}) " +
             $"AND NOT EXISTS (SELECT 1 FROM {_stage} s WHERE {Match(binding.MatchColumns, "s", "t")} AND s.[__state] <> {Refused})");
@@ -106,17 +164,6 @@ internal sealed class StagedRecordSet(SqlConnection connection, SqlTransaction t
 
         var inserted = binding.IsEffectiveDated ? $"({New}, {Changed})" : $"({New})";
         Execute($"INSERT INTO {_table} ({Columns(binding.WrittenColumns)}) SELECT {Columns(binding.WrittenColumns)} FROM {_stage} WHERE [__state] IN {inserted}");
-    }
-
-    private void Copy(DataTable rows, string destination)
-    {
-        using var copy = new SqlBulkCopy(connection, SqlBulkCopyOptions.KeepNulls, transaction) { DestinationTableName = destination, BulkCopyTimeout = 0 };
-        foreach (DataColumn column in rows.Columns)
-        {
-            copy.ColumnMappings.Add(column.ColumnName, column.ColumnName);
-        }
-
-        copy.WriteToServer(rows);
     }
 
     private int Execute(string sql)

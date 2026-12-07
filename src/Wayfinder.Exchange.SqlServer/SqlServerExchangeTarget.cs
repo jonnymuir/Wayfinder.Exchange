@@ -31,12 +31,17 @@ public sealed class SqlServerExchangeTarget : IExchangeTarget
         _audit = new AuditLog(options.AuditSchema);
     }
 
-    public TargetDiff Diff(CommitPlan plan) => Apply(plan, null, Nothing, (_, _) => false).Diff;
+    public TargetDiff Diff(CommitPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return Apply(new PlanToWrite(plan.Stream(), () => AuditLog.PlanHash(plan.Records)), null, Nothing, (_, _) => false).Diff;
+    }
 
     public CommitReceipt Commit(CommitPlan plan, BatchLineage lineage)
     {
+        ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(lineage);
-        var (diff, receipt, _) = Apply(plan, lineage, Nothing, (written, _) => written.Problems.Count == 0);
+        var (diff, receipt, _) = Apply(new PlanToWrite(plan.Stream(), () => AuditLog.PlanHash(plan.Records)), lineage, Nothing, (written, _) => written.Problems.Count == 0);
         return receipt ?? throw new TargetRejectedException(diff.Problems);
     }
 
@@ -50,14 +55,15 @@ public sealed class SqlServerExchangeTarget : IExchangeTarget
     /// the same records is written and inspected again, rolled back, and its first receipt returned.
     /// </summary>
     internal (TargetDiff Diff, CommitReceipt? Receipt, T Inspected) Apply<T>(
-        CommitPlan plan, BatchLineage? lineage, Func<SqlConnection, SqlTransaction, T> inspect, Func<TargetDiff, T, bool> commitIf)
+        PlanToWrite toWrite, BatchLineage? lineage, Func<SqlConnection, SqlTransaction, T> inspect, Func<TargetDiff, T, bool> commitIf)
     {
-        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(toWrite);
+        var plan = toWrite.Records;
         using var connection = Open();
         using var transaction = connection.BeginTransaction(IsolationLevel.Serializable);
-        var planHash = AuditLog.PlanHash(plan);
-        var replayed = lineage is null ? null : _audit.Replayed(connection, transaction, lineage.BatchId, planHash);
-        var (diff, changes) = Write(connection, transaction, plan);
+        var hash = lineage is null ? "" : toWrite.Hash();
+        var replayed = lineage is null ? null : _audit.Replayed(connection, transaction, lineage.BatchId, hash);
+        var (diff, stages) = Write(connection, transaction, plan);
         var inspected = inspect(connection, transaction);
         var commit = lineage is not null && replayed is null && commitIf(diff, inspected);
         if (!commit)
@@ -66,33 +72,32 @@ public sealed class SqlServerExchangeTarget : IExchangeTarget
             return (diff, replayed, inspected);
         }
 
-        var receipt = new CommitReceipt(lineage!.BatchId, plan.Records.Count, plan.HeldAggregates, diff);
-        _audit.Write(connection, transaction, lineage, planHash, receipt, changes.Select(change => (plan.Records[change.Row], change.Change)));
+        var receipt = new CommitReceipt(lineage!.BatchId, plan.Count, plan.HeldAggregates, diff);
+        _audit.Write(connection, transaction, lineage, hash, receipt, stages);
         transaction.Commit();
         return (diff, receipt, inspected);
     }
 
-    private (TargetDiff Diff, List<(int Row, char Change)> Changes) Write(SqlConnection connection, SqlTransaction transaction, CommitPlan plan)
+    private (TargetDiff Diff, List<(string RecordSet, string Stage)> Stages) Write(SqlConnection connection, SqlTransaction transaction, PlanRecords plan)
     {
         var problems = new List<TargetProblem>();
         var diffs = new List<RecordSetDiff>();
-        var changes = new List<(int Row, char Change)>();
-        var sets = plan.Records.Select((record, row) => (Row: row, Record: record)).GroupBy(r => r.Record.RecordSet, StringComparer.Ordinal).ToList();
-        foreach (var (set, index) in sets.Select((set, index) => (set, index)))
+        var stages = new List<(string RecordSet, string Stage)>();
+        foreach (var (set, index) in plan.RecordSets.Select((set, index) => (set, index)))
         {
-            if (!_bindings.TryGetValue(set.Key, out var binding))
+            if (!_bindings.TryGetValue(set, out var binding))
             {
-                problems.Add(new TargetProblem(set.Key, "", "", "TARGET_RECORD_SET_UNBOUND", $"The target has no table bound for record set '{set.Key}'."));
+                problems.Add(new TargetProblem(set, "", "", "TARGET_RECORD_SET_UNBOUND", $"The target has no table bound for record set '{set}'."));
                 continue;
             }
 
-            var parents = binding.ParentRecordSet is { } parent ? plan.Records.Where(r => r.RecordSet == parent).ToList() : [];
-            var outcome = new StagedRecordSet(connection, transaction, binding, index).Write([.. set], parents, problems);
+            var parents = binding.ParentRecordSet is { } parent ? plan.Of(parent).ToList() : [];
+            var outcome = new StagedRecordSet(connection, transaction, binding, index).Write(plan.Of(set), parents, problems);
             diffs.Add(outcome.Diff);
-            changes.AddRange(outcome.Changes);
+            stages.Add((set, outcome.Stage));
         }
 
-        return (new TargetDiff(diffs) { Problems = problems }, changes);
+        return (new TargetDiff(diffs) { Problems = problems }, stages);
     }
 
     private SqlConnection Open()
@@ -108,3 +113,6 @@ public sealed class SqlServerExchangeTarget : IExchangeTarget
         return connection;
     }
 }
+
+/// <summary>A plan to write, and how to take its hash, which is only needed when it is committed under a lineage.</summary>
+internal sealed record PlanToWrite(PlanRecords Records, Func<string> Hash);
