@@ -17,25 +17,23 @@ public static class SourceView
     {
         ArgumentNullException.ThrowIfNull(blueprint);
         ArgumentNullException.ThrowIfNull(snapshot);
-        var ignored = new List<SimulationIssue>();
-        var built = blueprint.RecordSets.Select(set => RecordSetLayout.Build(set, snapshot, ignored)).ToList();
+        var built = blueprint.RecordSets.Select(set => RecordSetLayout.Build(set, new SnapshotSheets(snapshot), [])).ToList();
         if (built.Any(layout => layout is null))
         {
             return blueprint.RecordSets.ToDictionary(set => set.Key, _ => Empty, StringComparer.Ordinal);
         }
 
-        var layouts = built.OfType<RecordSetLayout>().ToList();
-        CorrectionOverlay.Apply(blueprint.RecordSets, layouts, corrections ?? [], ignored);
+        var overlay = new CorrectionOverlay(blueprint.RecordSets, corrections ?? []);
         return blueprint.RecordSets
-            .Select((set, i) => (set.Key, Rows: (IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>)RowsOf(set, layouts[i])))
+            .Select((set, i) => (set.Key, Rows: (IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>)RowsOf(set, i, built[i]!, overlay)))
             .ToDictionary(entry => entry.Key, entry => entry.Rows, StringComparer.Ordinal);
     }
 
     private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Empty =
         new Dictionary<string, IReadOnlyDictionary<string, string>>();
 
-    private static Dictionary<string, IReadOnlyDictionary<string, string>> RowsOf(RecordSetDefinition set, RecordSetLayout layout) =>
-        layout.DataRows.ToDictionary(
+    private static Dictionary<string, IReadOnlyDictionary<string, string>> RowsOf(RecordSetDefinition set, int index, RecordSetLayout layout, CorrectionOverlay overlay) =>
+        layout.DataRows().Select(row => overlay.Apply(index, layout, row, CellReference.OfRow(layout.SheetName, row.RowNumber))).ToDictionary(
             row => CellReference.OfRow(layout.SheetName, row.RowNumber),
             row => (IReadOnlyDictionary<string, string>)set.Columns
                 .Select(column => (column.Key, Cell: layout.CellFor(row, column.Key)))

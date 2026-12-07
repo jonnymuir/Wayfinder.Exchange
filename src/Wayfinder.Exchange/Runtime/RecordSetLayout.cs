@@ -7,22 +7,28 @@ namespace Wayfinder.Exchange.Runtime;
 /// <summary>
 /// Where a record set's columns are in its sheet, found by matching the blueprint's headers
 /// against the declared header row. This is the source fingerprint: a sheet that is missing, or
-/// lacks a declared header, rejects the batch before any row is read.
+/// lacks a declared header, rejects the batch before any row is read. Only the rows up to the header
+/// are read to find it; the data rows are read when they are enumerated.
 /// </summary>
 internal sealed class RecordSetLayout
 {
     private readonly Dictionary<string, int> _columns;
+    private readonly Func<IEnumerable<RawRow>> _rows;
+    private readonly int _headerRow;
 
-    private RecordSetLayout(string? sheetName, Dictionary<string, int> columns, IReadOnlyList<RawRow> dataRows)
+    private RecordSetLayout(string? sheetName, Dictionary<string, int> columns, Func<IEnumerable<RawRow>> rows, int headerRow)
     {
         SheetName = sheetName;
         _columns = columns;
-        DataRows = dataRows;
+        _rows = rows;
+        _headerRow = headerRow;
     }
 
     public string? SheetName { get; }
 
-    public IReadOnlyList<RawRow> DataRows { get; }
+    /// <summary>The rows after the header with any value in them, in source order, read as they are enumerated.</summary>
+    public IEnumerable<RawRow> DataRows() =>
+        _rows().Where(row => row.RowNumber > _headerRow && row.Cells.Any(c => !string.IsNullOrWhiteSpace(c.Value)));
 
     public int ColumnIndex(string columnKey) => _columns[columnKey];
 
@@ -47,24 +53,18 @@ internal sealed class RecordSetLayout
         return null;
     }
 
-    /// <summary>
-    /// This layout with some rows' cells replaced, keyed by row number: each given column gets the value, or
-    /// loses its cell when the value is blank.
-    /// </summary>
-    public RecordSetLayout WithCells(IReadOnlyDictionary<int, IReadOnlyDictionary<int, string?>> cellsByRow) =>
-        new(SheetName, _columns, [.. DataRows.Select(row => cellsByRow.TryGetValue(row.RowNumber, out var cells) ? Corrected(row, cells) : row)]);
-
-    private static RawRow Corrected(RawRow row, IReadOnlyDictionary<int, string?> cells)
+    /// <summary>A row with some cells replaced by column index: each given column gets the value, or loses its cell when the value is blank.</summary>
+    public static RawRow Corrected(RawRow row, IReadOnlyDictionary<int, string?> cells)
     {
         var kept = row.Cells.Where(cell => !cells.ContainsKey(cell.Column));
         var added = cells.Where(pair => !string.IsNullOrEmpty(pair.Value)).Select(pair => new RawCell(pair.Key, pair.Value!));
         return row with { Cells = [.. kept.Concat(added).OrderBy(cell => cell.Column)] };
     }
 
-    public static RecordSetLayout? Build(RecordSetDefinition recordSet, RawBatchSnapshot snapshot, List<SimulationIssue> batchIssues)
+    public static RecordSetLayout? Build(RecordSetDefinition recordSet, ISourceSheets sheets, List<SimulationIssue> batchIssues)
     {
         var sheetName = recordSet.Source.Sheet;
-        var sheet = snapshot.FindSheet(sheetName);
+        var sheet = sheets.Sheet(sheetName);
         if (sheet is null)
         {
             batchIssues.Add(Error("SHEET_MISSING", $"{recordSet.Key}: the source has no sheet called '{sheetName}'."));
@@ -72,7 +72,7 @@ internal sealed class RecordSetLayout
         }
 
         var headerRowNumber = recordSet.Source.HeaderRow;
-        var headerRow = sheet.Rows.FirstOrDefault(row => row.RowNumber == headerRowNumber);
+        var headerRow = sheet().TakeWhile(row => row.RowNumber <= headerRowNumber).FirstOrDefault(row => row.RowNumber == headerRowNumber);
         var headers = (headerRow?.Cells ?? [])
             .GroupBy(cell => cell.Value.Trim(), StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Select(cell => cell.Column).ToList(), StringComparer.Ordinal);
@@ -100,8 +100,7 @@ internal sealed class RecordSetLayout
             return null;
         }
 
-        var dataRows = sheet.Rows.Where(row => row.RowNumber > headerRowNumber && row.Cells.Any(c => !string.IsNullOrWhiteSpace(c.Value))).ToList();
-        return new RecordSetLayout(sheetName, columns, dataRows);
+        return new RecordSetLayout(sheetName, columns, sheet, headerRowNumber);
     }
 
     private static string Row(int row) => row.ToString(CultureInfo.InvariantCulture);

@@ -23,6 +23,21 @@ public static class OnboardingLoad
     public static TargetOutcome Apply(OnboardingRun run, string connectionString, bool load, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(run);
+        return Apply(new LoadInputs(run.Mapping, run.Onboarding, run.Record, run.Plan), connectionString, load, at);
+    }
+
+    /// <summary>Loads a run kept on disk, as <see cref="Apply(OnboardingRun, string, bool, DateTimeOffset)"/> loads one held in memory.</summary>
+    public static TargetOutcome Apply(OnboardingRunOnDisk run, string connectionString, bool load, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return Apply(new LoadInputs(run.Mapping, run.Onboarding, run.Record, run.Plan()), connectionString, load, at);
+    }
+
+    /// <summary>What a load needs from a run.</summary>
+    private sealed record LoadInputs(OnboardingMapping Mapping, OnboardingDefinition Onboarding, RunRecord Record, CommitPlan Plan);
+
+    private static TargetOutcome Apply(LoadInputs run, string connectionString, bool load, DateTimeOffset at)
+    {
         var target = new SqlServerExchangeTarget(new SqlServerTargetOptions { ConnectionString = connectionString, Bindings = Bindings(run.Mapping) });
         var record = run.Record;
         var lineage = new BatchLineage(BatchId(record), record.Mapping.Key, record.Mapping.Version, record.Mapping.Hash, record.ExtractHash, at);

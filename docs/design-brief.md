@@ -290,6 +290,8 @@ named up front:
   Raw values need an explicit, per-call opt-in that the host's policy can refuse. Tenancy is
   enforced at every store and tool, with a regression test per boundary.
 - **Fixtures** are synthetic. No real member data in the repo, ever.
+- **Rows on disk:** a large run keeps the extract's rows in a temporary folder readable only by the
+  user running it, on the same machine, removed when the run ends.
 - MCP tools and any REST routes ship with an explicit authorisation requirement at the call site.
 
 ## 8. Open questions
@@ -303,8 +305,10 @@ named up front:
    file per kind, by a script kept beside the onboarding. Exchange does not read such files itself.
 3. **SQL exports.** Which shape do incumbents send: CSV from `bcp` or a query tool (already read),
    a `.bak`, or `INSERT` scripts? Build the reader for the first real one.
-4. **Scale.** The simulator holds a run in memory, comfortable for a scheme of tens of thousands
-   of members. A much larger extract needs streaming by aggregate.
+4. **Scale.** The CLI's `run` reads an extract a row at a time and keeps its rows on disk, holding in
+   memory only the keys and rows that other rows look up ([performance](performance.md)). The
+   workbench and MCP tools still run in memory, a load into SQL Server builds its rows in memory,
+   and `compare` reads both results whole.
 5. **Wayfinder's support-system catalog** is process-wide and fixed at startup, with a capability
    per mapping blueprint. That suits a reference app and a recurring feed; it is revisited only if
    onboarding through Wayfinder needs blueprints published at run time.

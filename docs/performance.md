@@ -25,10 +25,12 @@ checks.
 
 | Extract | Rows | Time | Peak memory |
 |---|---|---|---|
-| 40,000 members, 8 files | 960,000 | 6.7s | 2.5GB |
-| 20,000 members, every tenth held | 480,000 | 3.7s | 1.3GB |
+| 20,000 members, every tenth held | 480,000 | 3.5s | 230MB |
+| 40,000 members, 8 files | 960,000 | 5.6s | 420MB |
+| 100,000 members, 13 files, 60 payments each | 10,200,000 | 47s | 1.0GB |
+| 300,000 members, 13 files, 24 payments each | 13,800,000 | 68s | 1.0GB |
 
-The time a run takes grows in step with its rows, whether they pass or fail. That is about 7
+The time a run takes grows in step with its rows, whether they pass or fail. That is about 5
 microseconds a row on one core. The work that depends on other rows is done through indexes
 rather than by scanning every row:
 - A child row finds its parent.
@@ -37,8 +39,37 @@ rather than by scanning every row:
 - A correction finds its cell.
 - A target column is resolved as a reference or as an expression.
 
-Memory also grows in step with the rows, at about 2.6KB a row, because a run holds every source and
-target row until it finishes.
+## How a large run is held
+
+The CLI's `run` keeps its rows on disk, not in memory. Each file is read a row at a time, and each
+row is decided and written to a file, then let go. A run holds in memory only what other rows look
+up:
+- **Parent rows:** for each file that others belong to, each key with what a child row reads from its
+  parent row. In practice that is the member rows.
+- **Referenced target rows:** for each table that others reference, each target row it made, such as
+  `people` for `people(memberNo)`.
+- **Business keys:** the keys of each keyed file, to find rows that share one. Past 2,000,000 keys
+  in a file, they move to bucket files on disk, so even a keyed file of any length is checked in
+  bounded memory.
+- **Held aggregates:** the aggregates held, and for each, how many rows hold it.
+
+Some things are only known once every file has been read: a key that a later row shares, and an
+aggregate held by an error in a later file. They are applied as the rows are read back. The result
+and run record are exactly those of a run held in memory, byte for byte, and a test checks this on
+an extract with duplicate keys, orphans, ambiguous parents and held aggregates. `result.json` is
+written a row at a time too: 480,000 rows make a 440MB file.
+
+So memory grows with the members and the rows other rows look up, not with the history rows: the
+last two runs above both peak at 1.0GB.
+
+The rows are kept in a new folder in the system's temporary folder, readable only by the user
+running the CLI. They are the extract's own data, so they stay on that machine, and the folder is
+removed when the run ends.
+
+Three things still hold a whole run in memory:
+- The [workbench](workbench.md) and the MCP tools run in memory, as their extracts are samples.
+- A load into SQL Server builds its list of rows to write in memory.
+- `compare` reads both runs' `result.json` whole.
 
 ## Limits
 

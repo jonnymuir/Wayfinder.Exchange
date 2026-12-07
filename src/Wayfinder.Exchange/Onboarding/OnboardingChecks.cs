@@ -22,9 +22,9 @@ public sealed record ExampleOutcome(string Name, bool Passed, IReadOnlyList<Exam
 /// The onboarding's checks, over the target rows a load would write: control totals, reconciliations
 /// group by group, and worked examples value by value.
 /// </summary>
-internal sealed class OnboardingChecks(OnboardingDefinition onboarding, SourceProfile profile, SimulationResult source, IReadOnlyList<TargetTableResult> targets, ExpressionRunner runner)
+internal sealed class OnboardingChecks(OnboardingDefinition onboarding, SourceProfile profile, SourceRows source, TargetRows targets, ExpressionRunner runner)
 {
-    private IEnumerable<TargetRow> Loaded(string table) => targets.Single(t => t.Table == table).Rows.Where(r => r.WouldLoad);
+    private IEnumerable<TargetRow> Loaded(string table) => targets.Rows(table).Where(r => r.WouldLoad);
 
     public IReadOnlyList<ControlOutcome> Controls() => [.. onboarding.Controls.Select(control =>
     {
@@ -51,7 +51,7 @@ internal sealed class OnboardingChecks(OnboardingDefinition onboarding, SourcePr
     {
         var (file, key) = example.Source.First();
         var keyColumn = profile.Files[file].Key!;
-        var sourceRow = source.RecordSets.Single(s => s.Key == file).Rows.FirstOrDefault(r => BusinessKey.Text(r.Values.GetValueOrDefault(keyColumn)) == key);
+        var sourceRow = source.Rows(file).FirstOrDefault(r => BusinessKey.Text(r.Values.GetValueOrDefault(keyColumn)) == key);
         if (sourceRow is null)
         {
             return new ExampleOutcome(example.Name, false, [], $"The extract has no {file} row with key '{key}'.");
@@ -60,7 +60,7 @@ internal sealed class OnboardingChecks(OnboardingDefinition onboarding, SourcePr
         var mismatches = new List<ExampleMismatch>();
         foreach (var (table, expected) in example.Expect)
         {
-            var row = targets.Single(t => t.Table == table).Rows.FirstOrDefault(r => r.SourceRow == sourceRow.RowKey);
+            var row = targets.Rows(table).FirstOrDefault(r => r.SourceRow == sourceRow.RowKey);
             if (row is not { WouldLoad: true })
             {
                 mismatches.Add(new ExampleMismatch(table, "*", "a row that loads", $"none: the row is {(row?.Status ?? sourceRow.Status).ToString().ToLowerInvariant()}"));
