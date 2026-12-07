@@ -4,3 +4,7 @@ useDefault = true
 [[allowlists]]
 description = "Golden results of the worked examples: synthetic data, and ids derived deterministically from it (hashes and GUIDs), not secrets"
 paths = ['''(^|/)examples/.*/expected-(result|run)\.json$''']
+
+[[allowlists]]
+description = "The walkthrough recording's scratch output: a git-ignored copy of the worked example"
+paths = ['''(^|/)tests/e2e/demo-output/''']

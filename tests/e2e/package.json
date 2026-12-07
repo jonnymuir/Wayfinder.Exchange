@@ -3,9 +3,11 @@
   "private": true,
   "description": "Playwright journeys against the Wayfinder Exchange reference app.",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "demo:record": "playwright test -c playwright.demo.config.ts --reporter=line"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2"
+    "@playwright/test": "1.65.2",
+    "wayfinder-demo-recording-kit": "github:jonnymuir/wayfinder-demo-recording-kit#v1.0.0"
   }
 }
