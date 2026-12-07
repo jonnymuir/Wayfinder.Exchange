@@ -11,7 +11,9 @@ internal static class CompareCommand
     public static int Run(string before, string after, string? output, TextWriter stdout)
     {
         string Read(string folder, string file) => File.ReadAllText(Path.Combine(folder, file));
-        var comparison = RunComparison.Compare(Read(before, "run.json"), Read(before, "result.json"), Read(after, "run.json"), Read(after, "result.json"));
+        using var resultBefore = File.OpenRead(Path.Combine(before, "result.json"));
+        using var resultAfter = File.OpenRead(Path.Combine(after, "result.json"));
+        var comparison = RunComparison.Compare(Read(before, "run.json"), resultBefore, Read(after, "run.json"), resultAfter);
         if (output is not null)
         {
             File.WriteAllText(output, comparison.ToJson() + "\n");

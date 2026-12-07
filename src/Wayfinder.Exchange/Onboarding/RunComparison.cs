@@ -38,9 +38,19 @@ public sealed record RunComparison(
 
     public static RunComparison Compare(string runBefore, string resultBefore, string runAfter, string resultAfter)
     {
+        ArgumentNullException.ThrowIfNull(resultBefore);
+        ArgumentNullException.ThrowIfNull(resultAfter);
+        using var before = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(resultBefore));
+        using var after = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(resultAfter));
+        return Compare(runBefore, before, runAfter, after);
+    }
+
+    /// <summary>Compares two runs whose results are read a row at a time, so results of any size can be compared.</summary>
+    public static RunComparison Compare(string runBefore, Stream resultBefore, string runAfter, Stream resultAfter)
+    {
         var (before, after) = (JsonNode.Parse(runBefore)!, JsonNode.Parse(runAfter)!);
-        var rows = RunRows.Compare(JsonNode.Parse(resultBefore)!, JsonNode.Parse(resultAfter)!);
-        return new RunComparison(InputChanges(before, after), CountChanges(before, after), CheckChanges(before, after), [.. rows.Take(MaxRows)], Math.Max(0, rows.Count - MaxRows));
+        var (rows, total) = RunRows.Compare(resultBefore, resultAfter, MaxRows);
+        return new RunComparison(InputChanges(before, after), CountChanges(before, after), CheckChanges(before, after), rows, total - rows.Count);
     }
 
     private static List<InputChange> InputChanges(JsonNode before, JsonNode after)
@@ -102,39 +112,4 @@ public sealed record RunComparison(
     private static decimal Number(JsonNode? node) => node is null ? 0 : decimal.Parse(node.ToJsonString(), NumberStyles.Number, CultureInfo.InvariantCulture);
 
     private static decimal Number(string? text) => text is null ? 0 : decimal.Parse(text, NumberStyles.Number, CultureInfo.InvariantCulture);
-}
-
-/// <summary>Target rows matched by table and key across two results.</summary>
-internal static class RunRows
-{
-    public static List<RowChange> Compare(JsonNode before, JsonNode after)
-    {
-        var changes = new List<RowChange>();
-        foreach (var (table, b, a) in RunComparison.Join(before["targets"], after["targets"], "table"))
-        {
-            foreach (var (key, rowBefore, rowAfter) in RunComparison.Join(b?["rows"], a?["rows"], "key"))
-            {
-                if (Change(table, key, rowBefore, rowAfter) is { } change)
-                {
-                    changes.Add(change);
-                }
-            }
-        }
-
-        return changes;
-    }
-
-    private static RowChange? Change(string table, string key, JsonNode? before, JsonNode? after)
-    {
-        var sourceRow = RunComparison.Text((after ?? before)!["sourceRow"]);
-        if (before is null || after is null)
-        {
-            return new RowChange(table, key, sourceRow, before is null ? $"added ({RunComparison.Text(after!["status"])})" : $"removed (was {RunComparison.Text(before["status"])})", []);
-        }
-
-        var values = RunComparison.Pairs(before["values"], after["values"]).Where(p => p.Before != p.After).Select(p => new ValueChange(p.Key, p.Before, p.After)).ToList();
-        var (statusBefore, statusAfter) = (RunComparison.Text(before["status"]), RunComparison.Text(after["status"]));
-        return statusBefore == statusAfter && values.Count == 0 ? null
-            : new RowChange(table, key, sourceRow, statusBefore == statusAfter ? "changed" : $"{statusBefore} to {statusAfter}", values);
-    }
 }

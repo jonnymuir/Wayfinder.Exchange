@@ -70,9 +70,11 @@ A load into SQL Server reads the rows a run would write table by table, staging 
 and looking up foreign keys in the database ([SQL Server target](sql-server-target.md#how-a-commit-is-written)).
 Loading the 1,000,000 target rows of the 960,000-row extract peaked at 410MB in the CLI.
 
-Two things still hold a whole run in memory:
-- The [workbench](workbench.md) and the MCP tools run in memory, as their extracts are samples.
-- `compare` reads both runs' `result.json` whole.
+`compare` reads both runs' `result.json` a row at a time. Each target row goes to one of a number of
+bucket files by its table and key, and the buckets are compared one at a time. Comparing two 220MB
+results with 322 changed rows peaked at 155MB, where reading them whole took 6.2GB.
+
+The [workbench](workbench.md) and the MCP tools still run in memory, as their extracts are samples.
 
 ## Limits
 

@@ -64,4 +64,57 @@ public class CompareTests
 
         stdout.ToString().Should().EndWith("  nothing moved\n");
     }
+
+    private static readonly string[] Notes = ["a", "b"];
+    private static readonly System.Text.Json.JsonSerializerOptions Indented = new() { WriteIndented = true };
+
+    /// <summary>
+    /// A result too large to read in one go: a large block of source rows to pass over, then target rows, each
+    /// table's rows given by <paramref name="rows"/> as key and amount.
+    /// </summary>
+    private static string LargeResult(params (string Table, IEnumerable<(string Key, decimal Amount)> Rows)[] tables) =>
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            onboardingKey = "large",
+            sources = new { recordSets = new[] { new { key = "members", rows = Enumerable.Range(1, 20_000).Select(n => new { rowKey = $"members!R{n}", values = new { note = "x" } }) } } },
+            targets = tables.Select(t => new
+            {
+                table = t.Table,
+                rows = t.Rows.Select((r, i) => new { key = r.Key, sourceRow = $"{t.Table}!R{i + 2}", status = "Clean", values = new { amount = r.Amount, notes = Notes } }),
+            }),
+        }, Indented);
+
+    private static IEnumerable<(string, decimal)> Payments(int count) => Enumerable.Range(1, count).Select(n => ($"R{n}", 45.00m));
+
+    [Fact]
+    public void Results_too_large_to_read_at_once_compare_row_by_row_with_each_change_where_it_is()
+    {
+        var before = LargeResult(("payments", Payments(20_000)));
+        var after = LargeResult(("payments", Payments(20_000)
+            .Where(r => r.Item1 != "R7000")
+            .Select(r => r.Item1 == "R5000" ? (r.Item1, 99.00m) : r)
+            .Append(("R20001", 10.00m))));
+
+        var comparison = RunComparison.Compare("{}", before, "{}", after);
+
+        before.Length.Should().BeGreaterThan(1 << 20);
+        comparison.Rows.Select(r => $"{r.Key}: {r.Change}").Should().Equal("R5000: changed", "R7000: removed (was Clean)", "R20001: added (Clean)");
+        comparison.Rows[0].Values.Should().Equal(new ValueChange("amount", "45.00", "99.00"));
+        comparison.RowsNotListed.Should().Be(0);
+    }
+
+    [Fact]
+    public void More_changes_than_are_listed_give_the_first_in_table_and_row_order_and_count_the_rest()
+    {
+        var before = LargeResult(("people", Payments(150)), ("payments", Payments(150)));
+        var after = LargeResult(("people", Payments(150).Select(r => (r.Item1, 1m))), ("payments", Payments(150).Select(r => (r.Item1, 2m))));
+
+        var comparison = RunComparison.Compare("{}", before, "{}", after);
+
+        comparison.Rows.Should().HaveCount(RunComparison.MaxRows);
+        comparison.RowsNotListed.Should().Be(100);
+        comparison.Rows.Take(150).Should().OnlyContain(r => r.Table == "people");
+        comparison.Rows.Select(r => $"{r.Table} {r.Key}").Take(3).Should().Equal("people R1", "people R2", "people R3");
+        comparison.Rows[^1].Should().Match<RowChange>(r => r.Table == "payments" && r.Key == "R50");
+    }
 }
