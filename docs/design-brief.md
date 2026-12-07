@@ -307,8 +307,8 @@ named up front:
    a `.bak`, or `INSERT` scripts? Build the reader for the first real one.
 4. **Scale.** The CLI's `run` reads an extract a row at a time and keeps its rows on disk, holding in
    memory only the keys and rows that other rows look up. It loads SQL Server a batch at a time, and
-   `compare` reads results a row at a time ([performance](performance.md)). The workbench and MCP
-   tools still run in memory.
+   `compare` reads results a row at a time. The workbench and MCP tools run a large extract as a
+   sample of its members ([performance](performance.md)).
 5. **Wayfinder's support-system catalog** is process-wide and fixed at startup, with a capability
    per mapping blueprint. That suits a reference app and a recurring feed; it is revisited only if
    onboarding through Wayfinder needs blueprints published at run time.

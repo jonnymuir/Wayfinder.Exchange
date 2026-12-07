@@ -26,6 +26,9 @@ internal sealed class RecordSetLayout
 
     public string? SheetName { get; }
 
+    /// <summary>The rows up to and including the header, as the sheet has them.</summary>
+    public IEnumerable<RawRow> Header() => _rows().TakeWhile(row => row.RowNumber <= _headerRow);
+
     /// <summary>The rows after the header with any value in them, in source order, read as they are enumerated.</summary>
     public IEnumerable<RawRow> DataRows() =>
         _rows().Where(row => row.RowNumber > _headerRow && row.Cells.Any(c => !string.IsNullOrWhiteSpace(c.Value)));

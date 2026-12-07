@@ -27,23 +27,12 @@ public static class OnboardingTools
     private const int MaxNotLoading = 50;
 
     [McpServerTool(Name = "profile_extract")]
-    [Description("Profile every file of an onboarding's extract (each column's kinds of value, fill, distinct count and masked samples) and suggest how the files join: a column whose values are found in another file's unique, complete column is very likely a reference to it. Works before a mapping exists. Read exchange-docs://onboarding first.")]
+    [Description("Profile every file of an onboarding's extract (each column's kinds of value, fill, distinct count and masked samples) and suggest how the files join: a column whose values are found in another file's unique, complete column is very likely a reference to it. A file over 20MB is profiled from its first 100,000 rows, given as firstRowsOnly. Works before a mapping exists. Read exchange-docs://onboarding first.")]
     public static object ProfileExtract(
         IOptions<ExchangeMcpOptions> options,
         [Description("The onboarding file, relative to the workspace, such as onboardings/juggling-club/onboarding.yaml.")] string onboarding,
         [Description("Ask for raw values instead of masked ones; the host may refuse.")] bool includeRawValues = false) =>
-        InWorkspace(options.Value, onboarding, path => Profile(path, mask: !SampleFiles.ShowRaw(includeRawValues, options.Value)));
-
-    private static object Profile(string path, bool mask)
-    {
-        var files = Workspace.LoadExtract(path);
-        return new
-        {
-            Files = files.Select(f => new { f.Name, Profile = SourceProfiler.Profile(f.Snapshot, mask).Sheets[0] }),
-            Joins = JoinSuggestions.Find(files),
-            ValuesMasked = mask,
-        };
-    }
+        InWorkspace(options.Value, onboarding, path => ExtractProfiles.Of(path, mask: !SampleFiles.ShowRaw(includeRawValues, options.Value)));
 
     [McpServerTool(Name = "read_workspace_file")]
     [Description("Read a YAML file of the workspace: a source profile, a mapping or an onboarding.")]
@@ -72,12 +61,22 @@ public static class OnboardingTools
     }
 
     [McpServerTool(Name = "run_onboarding")]
-    [Description("Run an onboarding over its extract, writing nothing to the new system: the run record (each table's counts, issues by code, overrides, every control, reconciliation and example) and the rows that would not load. Every problem that stops it running comes back with its code and path.")]
+    [Description("Run an onboarding over its extract, writing nothing to the new system: the run record (each table's counts, issues by code, overrides, every control, reconciliation and example) and the rows that would not load. An extract over 20MB runs on a sample of its members, given as sample, without control totals or reconciliations. Every problem that stops it running comes back with its code and path.")]
     public static object RunOnboarding(
         IOptions<ExchangeMcpOptions> options,
         [Description("The onboarding file, relative to the workspace.")] string onboarding,
         [Description("Ask for raw values instead of masked ones; the host may refuse.")] bool includeRawValues = false) =>
-        InWorkspace(options.Value, onboarding, path => Report(OnboardingRunner.Run(Workspace.Load(path), TimeProvider.System), SampleFiles.ShowRaw(includeRawValues, options.Value)));
+        InWorkspace(options.Value, onboarding, path => Run(Workspace.Load(path), SampleFiles.ShowRaw(includeRawValues, options.Value)));
+
+    /// <summary>Samples of large extracts, taken once for every tool call while the extract, source profile and onboarding are unchanged.</summary>
+    private static readonly ExtractSampleCache Samples = new();
+
+    /// <summary>Runs an onboarding, or for a large extract a sample of its members, and reports it.</summary>
+    private static object Run(OnboardingInputs inputs, bool raw)
+    {
+        var (run, sample) = Samples.For(inputs);
+        return Report(OnboardingRunner.Run(run, TimeProvider.System), raw, sample);
+    }
 
     [McpServerTool(Name = "set_target_column")]
     [Description("Change what fills one column of a target table, in the onboarding's mapping, and run it again. The change is written only if the onboarding still fits, and changes that one value of the mapping file and nothing else.")]
@@ -113,21 +112,32 @@ public static class OnboardingTools
     {
         var inputs = Workspace.Load(path);
         var changed = edit(inputs.MappingYaml);
-        var report = Report(OnboardingRunner.Run(inputs with { MappingYaml = changed }, TimeProvider.System), raw: false);
+        var report = Run(inputs with { MappingYaml = changed }, raw: false);
         File.WriteAllText(inputs.MappingPath!, changed);
         return report;
     }
 
-    private static object Report(OnboardingRun run, bool raw)
+    private static object Report(OnboardingRun run, bool raw, SampledExtract? sample)
     {
-        var record = raw ? run.Record : run.Record with { Checks = MaskExamples(run.Record.Checks) };
+        var record = sample is null ? run.Record : SampledExtract.Record(run.Record);
+        record = raw ? record : record with { Checks = MaskExamples(record.Checks) };
         var notLoading = run.Result.Targets.SelectMany(t => t.Rows.Where(r => r.Status == RowStatus.Error)
             .Select(r => new NotLoading(t.Table, r.SourceRow, [.. r.Issues.Select(i => i.Code)], raw ? [.. r.Issues.Select(i => i.Message)] : null)))
             .Concat(run.Result.Sources.RecordSets.SelectMany(s => s.Rows.Where(r => r.Status == RowStatus.Error)
                 .Select(r => new NotLoading($"{s.Key} (extract)", r.RowKey, [.. r.Issues.Select(i => i.Code)], raw ? [.. r.Issues.Select(i => i.Message)] : null))))
             .ToList();
-        return new { Record = record, NotLoading = notLoading.Take(MaxNotLoading), MoreNotLoading = Math.Max(0, notLoading.Count - MaxNotLoading), ValuesMasked = !raw };
+        return new
+        {
+            Record = record,
+            Sample = sample is null ? null : new { sample.Members, sample.Of, Note = SampleNote },
+            NotLoading = notLoading.Take(MaxNotLoading),
+            MoreNotLoading = Math.Max(0, notLoading.Count - MaxNotLoading),
+            ValuesMasked = !raw,
+        };
     }
+
+    private const string SampleNote =
+        "The extract is large, so this ran on a sample of its members and every row that belongs to them. Control totals and reconciliations count the whole extract, so they are left out: a full run with the CLI checks them.";
 
     private static CheckOutcomes MaskExamples(CheckOutcomes checks) => checks with
     {

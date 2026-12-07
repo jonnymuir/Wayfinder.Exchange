@@ -1,0 +1,33 @@
+using FluentAssertions;
+using Wayfinder.Exchange.Tests.Support;
+using Wayfinder.Exchange.Workbench;
+
+namespace Wayfinder.Exchange.Tests.Workbench;
+
+/// <summary>The workbench runs a large extract as a sample of its members, so every view and preview takes a moment.</summary>
+public class WorkbenchSampleTests
+{
+    [Fact]
+    public void A_large_extract_shows_as_a_sample_without_the_checks_that_count_the_whole_extract()
+    {
+        var session = new WorkbenchSession(Path.Combine(LargeWorkspace.Write(), LargeWorkspace.Onboarding), null, TimeProvider.System);
+
+        var view = session.View();
+
+        // The first 1,000 members, the one the worked example names, and the one whose payment is overridden.
+        view.Sample.Should().Be(new SampleView(1002, LargeWorkspace.Members));
+        view.Tables.Single(t => t.Table == "people").Rows.Should().Be(1002);
+        view.Tables.Single(t => t.Table == "payments").Rows.Should().Be(1002 * LargeWorkspace.PaymentsEach);
+        view.Checks!.Controls.Should().BeEmpty();
+        view.Checks.Examples.Should().ContainSingle().Which.Passed.Should().BeTrue();
+        view.Onboarding.Passed.Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_small_extract_shows_whole()
+    {
+        var session = new WorkbenchSession(Path.Combine("examples", "juggling-club", "onboardings", "juggling-club", "onboarding.yaml"), null, TimeProvider.System);
+
+        session.View().Sample.Should().BeNull();
+    }
+}

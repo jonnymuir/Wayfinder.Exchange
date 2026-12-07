@@ -11,7 +11,14 @@ public sealed record WorkbenchView(
     CheckOutcomes? Checks,
     IReadOnlyDictionary<string, int> IssuesByCode,
     IReadOnlyList<IssueRow> Issues,
-    IReadOnlyList<BlueprintDiagnostic> Problems);
+    IReadOnlyList<BlueprintDiagnostic> Problems)
+{
+    /// <summary>When the extract is large: the run shown is of a sample of its members, and this says how many of how many.</summary>
+    public SampleView? Sample { get; init; }
+}
+
+/// <summary>A run of a sample: how many members it holds, of how many the extract has.</summary>
+public sealed record SampleView(int Members, int Of);
 
 /// <summary>Which onboarding, mapping and source profile, and whether the last run passed.</summary>
 public sealed record Summary(string Key, int Version, string? Title, string Mapping, string Source, string MappingFile, bool Passed);

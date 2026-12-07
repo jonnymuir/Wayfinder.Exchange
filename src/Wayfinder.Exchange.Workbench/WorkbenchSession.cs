@@ -9,11 +9,13 @@ namespace Wayfinder.Exchange.Workbench;
 /// One onboarding open in the workbench. Every view re-reads the workspace from disk, so a change made in an
 /// editor, by an agent or by git shows up. A column edit is applied to the mapping's text in memory and run;
 /// it is written to the mapping file only if the onboarding still fits, changing that one value and nothing
-/// else in the file.
+/// else in the file. A large extract runs as a sample of its members, taken once and kept until the extract,
+/// source profile or onboarding changes, so every view and preview takes a moment.
 /// </summary>
 public sealed class WorkbenchSession(string onboardingPath, string? connection, TimeProvider clock)
 {
     private readonly Lock _gate = new();
+    private readonly ExtractSampleCache _samples = new();
 
     public WorkbenchView View()
     {
@@ -81,16 +83,19 @@ public sealed class WorkbenchSession(string onboardingPath, string? connection, 
     private WorkbenchView Build(OnboardingInputs inputs)
     {
         DatabaseSchema? schema = null;
+        var (run, sample) = _samples.For(inputs);
         try
         {
             schema = connection is null ? null : OnboardingLoad.ReadSchema(connection, WorkspaceYaml.Deserialize<OnboardingMapping>(inputs.MappingYaml, "mapping"));
-            return WorkbenchViews.Of(inputs, OnboardingRunner.Run(inputs, clock, schema: schema), schema);
+            var result = OnboardingRunner.Run(run, clock, schema: schema);
+            return WorkbenchSample.Of(WorkbenchViews.Of(inputs, result, schema), result.Record, sample);
         }
         catch (InvalidOnboardingException ex) when (schema is not null && ex.Diagnostics.All(d => SchemaCodes.Contains(d.Code)))
         {
             // Only the schema disagrees, such as a required column nothing fills: run without it, so the
             // tables show and the problem can be fixed here, and list the problems above them.
-            var view = WorkbenchViews.Of(inputs, OnboardingRunner.Run(inputs, clock), schema);
+            var result = OnboardingRunner.Run(run, clock);
+            var view = WorkbenchSample.Of(WorkbenchViews.Of(inputs, result, schema), result.Record, sample);
             return view with { Onboarding = view.Onboarding with { Passed = false }, Problems = [.. ex.Diagnostics, .. view.Problems] };
         }
         catch (InvalidOnboardingException ex)

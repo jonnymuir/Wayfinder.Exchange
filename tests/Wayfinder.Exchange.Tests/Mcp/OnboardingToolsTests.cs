@@ -150,4 +150,18 @@ public sealed class OnboardingToolsTests
 
         (await CallAsync(mcp, "run_onboarding", new() { ["onboarding"] = Onboarding })).Should().Contain("NO_WORKSPACE");
     }
+
+    [Fact]
+    public async Task A_large_extract_runs_as_a_sample_and_says_so()
+    {
+        var workspace = Support.LargeWorkspace.Write();
+        await using var mcp = await McpHost.ConnectAsync(McpHost.Start(options => options.WorkspaceRoot = workspace));
+
+        using var json = JsonDocument.Parse(await CallAsync(mcp, "run_onboarding", new() { ["onboarding"] = Support.LargeWorkspace.Onboarding }));
+
+        var sample = json.RootElement.GetProperty("sample");
+        (sample.GetProperty("members").GetInt32(), sample.GetProperty("of").GetInt32()).Should().Be((1002, Support.LargeWorkspace.Members));
+        json.RootElement.GetProperty("record").GetProperty("checks").GetProperty("controls").GetArrayLength().Should().Be(0);
+        json.RootElement.GetProperty("record").GetProperty("passed").GetBoolean().Should().BeTrue();
+    }
 }

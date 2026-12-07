@@ -74,7 +74,9 @@ Loading the 1,000,000 target rows of the 960,000-row extract peaked at 410MB in 
 bucket files by its table and key, and the buckets are compared one at a time. Comparing two 220MB
 results with 322 changed rows peaked at 155MB, where reading them whole took 6.2GB.
 
-The [workbench](workbench.md) and the MCP tools still run in memory, as their extracts are samples.
+The [workbench](workbench.md#a-large-extract) and the [MCP tools](mcp-authoring.md) run in memory,
+so an extract over 20MB runs there as a sample of its members, taken once and kept until the files
+change.
 
 ## Limits
 
