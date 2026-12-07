@@ -32,9 +32,20 @@ fixed in the files.
 
 ## Changing a mapping
 
-Edit what fills a column and press Enter, **Remove** a column, or **Add a column** under a table (its name
-field suggests the columns the new system needs that nothing fills yet). The workbench applies the change
-to the mapping's text and runs the onboarding again:
+Every "filled by" box is Wayfinder's own calculation expression editor, the one its service blueprint
+editor uses:
+
+- **Completions** as you type, or with Ctrl+Space: the table's source fields (with the file's header and
+  type), fields of the file its rows belong to (`members.firstName`), the onboarding's constants,
+  references to other tables' rows (`people(memberNo)`), and every function in the language, each with what
+  it does. Choosing a function fills in its arguments to tab through.
+- **An error mark** at the exact character where an expression stops making sense.
+- **A live preview:** while you type, the expression runs over the sample rows without saving, and the
+  column's cells show what it would give. If it cannot run yet, the box says why.
+
+Leave the box to save the change. You can also **Remove** a column, or **Add a column** under a table (its
+name field suggests the columns the new system needs that nothing fills yet). The workbench applies the
+change to the mapping's text and runs the onboarding again:
 
 - if the onboarding still fits, it writes the change to the mapping file and nothing else: a changed
   value in place, a new column on its own line after the table's last column, a removed column with its

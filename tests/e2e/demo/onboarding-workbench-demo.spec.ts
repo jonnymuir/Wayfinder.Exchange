@@ -23,7 +23,8 @@ async function open(page: Page, section: RegExp): Promise<void> {
 async function setExpression(page: Page, label: string, expression: string): Promise<void> {
   const input = page.getByLabel(label);
   await humanType(page, input, expression);
-  await input.press('Enter');
+  // Leaving Wayfinder's expression editor saves the change.
+  await input.press('Tab');
 }
 
 test.describe('Onboarding with Wayfinder Exchange, narrated walkthrough', () => {

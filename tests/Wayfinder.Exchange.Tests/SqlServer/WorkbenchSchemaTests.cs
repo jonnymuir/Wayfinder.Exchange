@@ -25,7 +25,7 @@ public class WorkbenchSchemaTests(SqlServerContainer sql)
         before.Problems.Should().ContainSingle().Which.Code.Should().Be("TARGET_REQUIRED_COLUMN_UNFILLED");
         before.Tables.Single(t => t.Table == "people").UnfilledRequired.Should().Equal("phone");
 
-        var (after, problems) = session.AddColumn("people", "phone", "'unknown'");
+        var (after, problems) = session.AddColumn(new TargetColumn("people", "phone"), "'unknown'");
 
         problems.Should().BeEmpty();
         after!.Problems.Should().BeEmpty();

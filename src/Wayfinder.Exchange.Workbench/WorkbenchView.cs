@@ -21,7 +21,10 @@ public sealed record SourceView(string File, int Rows, IReadOnlyList<SourceColum
 
 public sealed record SourceColumnView(string Name, string Header, string Type, string? Lookup, bool Used);
 
-/// <summary>One target table: where it is filled from, its key and id, its counts, each column, the required columns nothing fills, and a few sample rows.</summary>
+/// <summary>
+/// One target table: where it is filled from, its key and id, its counts, each column, the required columns nothing
+/// fills, a few sample rows, and every name its columns can use, which the expression editor offers as completions.
+/// </summary>
 public sealed record TableView(
     string Table,
     string From,
@@ -31,7 +34,8 @@ public sealed record TableView(
     int WouldLoad,
     IReadOnlyList<ColumnView> Columns,
     IReadOnlyList<string> UnfilledRequired,
-    IReadOnlyList<SampleRow> Samples);
+    IReadOnlyList<SampleRow> Samples,
+    IReadOnlyList<ColumnChoice> Choices);
 
 /// <summary>One target column: its expression, what it reads, and the database column it goes in when the schema is known.</summary>
 public sealed record ColumnView(string Name, string Expression, bool Reference, IReadOnlyList<string> Reads, string? DatabaseType, bool? Required);
