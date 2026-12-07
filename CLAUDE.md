@@ -6,9 +6,9 @@ Wayfinder Exchange onboards data from an incumbent system into a host system. It
 incumbent's flat files (CSV, `.xlsx`) onto the host's schema through versioned YAML **mapping
 blueprints**, validates every row, and loads the result. AI agents author blueprints at design
 time; the engine that runs them is deterministic. The work converges on an **onboarding package**,
-a reproducible script for the whole load. It is part of the
-[Wayfinder](https://github.com/jonnymuir/Wayfinder) family: it uses Wayfinder's calculation
-language and can run as a Wayfinder support system, with failing rows reviewed in Wayfinder's bulk
+a reproducible script for the whole load. It is a sibling of
+[Wayfinder](https://github.com/jonnymuir/Wayfinder) in the same family: it uses the calculation
+language from the `Wayfinder.Calculations` package and can optionally run as a Wayfinder support system, with failing rows reviewed in Wayfinder's bulk
 data review. It deliberately has no workflow, queue, review UI, tenancy or auth of its own. The
 design is in [docs/design-brief.md](docs/design-brief.md).
 
@@ -20,7 +20,7 @@ Follow them; this file adds only what is specific to this repo.
 
 | Project | Ships as | Purpose |
 |---|---|---|
-| `src/Wayfinder.Exchange` | NuGet | Onboarding (source profiles, mappings onto target tables, onboardings with overrides and checks, runs), mapping blueprint model, YAML serializer and validator, CSV reader, record sets and aggregates, the deterministic simulator, corrections overlay, commit plans, the target and target schema interfaces, a blueprint store, and the source profiler with value masking. Depends only on `Wayfinder` and YamlDotNet. |
+| `src/Wayfinder.Exchange` | NuGet | Onboarding (source profiles, mappings onto target tables, onboardings with overrides and checks, runs), mapping blueprint model, YAML serializer and validator, CSV reader, record sets and aggregates, the deterministic simulator, corrections overlay, commit plans, the target and target schema interfaces, a blueprint store, and the source profiler with value masking. Depends only on `Wayfinder.Calculations` and YamlDotNet. |
 | `src/Wayfinder.Exchange.Excel` | NuGet | `.xlsx` reader on `DocumentFormat.OpenXml`, with archive limits checked before opening. |
 | `src/Wayfinder.Exchange.SupportSystem` | NuGet | The bridge: Exchange as an in-process Wayfinder support system. Simulates, answers in the bulk data review shape, replays with people's corrections and commits. The only project that references `Wayfinder.Engine`. |
 | `src/Wayfinder.Exchange.Mcp` | NuGet | MCP tools: onboarding in a workspace (profile the extract and its joins, read and write the files, run, change a column) and single-file blueprints. Values masked by default. |
@@ -83,8 +83,8 @@ release follows any `Wayfinder` package bump it depends on.
   fixtures; a domain function ships as a function pack
   ([function packs](https://github.com/jonnymuir/Wayfinder/blob/main/docs/guides/calculation-language.md#function-packs)).
   Never fork or wrap the language here.
-- **The core is host-agnostic.** `Wayfinder.Exchange` depends on the `Wayfinder` package only, not
-  `Wayfinder.Engine`, ASP.NET Core or Umbraco. `Wayfinder.Exchange.SupportSystem` is the only
+- **The core is host-agnostic.** `Wayfinder.Exchange` depends on the `Wayfinder.Calculations` package
+  only, not `Wayfinder`, `Wayfinder.Engine`, ASP.NET Core or Umbraco. `Wayfinder.Exchange.SupportSystem` is the only
   project that references `Wayfinder.Engine`.
 - **Don't rebuild Wayfinder.** Lifecycle, queues, review UI and corrections come from Wayfinder.
   If Exchange seems to need its own, raise it as a Wayfinder change instead.
