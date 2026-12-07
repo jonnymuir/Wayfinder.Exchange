@@ -28,9 +28,9 @@ internal sealed class StagedRecordSet(SqlConnection connection, SqlTransaction t
         Copy(rows, _stage);
         Execute(ClassifySql());
         var states = States();
-        foreach (var (row, state) in states.Where(pair => pair.Value == Refused))
+        var refused = states.Where(pair => pair.Value == Refused).Select(pair => pair.Key).ToHashSet();
+        foreach (var (_, record) in records.Where(r => refused.Contains(r.Row)))
         {
-            var record = records.First(r => r.Row == row).Record;
             problems.Add(new TargetProblem(record.RecordSet, record.Key, record.SourceRow, "TARGET_BACKDATED_CHANGE",
                 $"The change applies from a date on or before the current version's {binding.EffectiveFromColumn}; versions are only added going forward."));
         }
@@ -110,7 +110,7 @@ internal sealed class StagedRecordSet(SqlConnection connection, SqlTransaction t
 
     private void Copy(DataTable rows, string destination)
     {
-        using var copy = new SqlBulkCopy(connection, SqlBulkCopyOptions.KeepNulls, transaction) { DestinationTableName = destination };
+        using var copy = new SqlBulkCopy(connection, SqlBulkCopyOptions.KeepNulls, transaction) { DestinationTableName = destination, BulkCopyTimeout = 0 };
         foreach (DataColumn column in rows.Columns)
         {
             copy.ColumnMappings.Add(column.ColumnName, column.ColumnName);
@@ -130,6 +130,7 @@ internal sealed class StagedRecordSet(SqlConnection connection, SqlTransaction t
         var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = sql;
+        command.CommandTimeout = 0;
         return command;
     }
 }

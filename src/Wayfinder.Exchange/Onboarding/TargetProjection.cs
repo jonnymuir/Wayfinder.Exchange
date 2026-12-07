@@ -18,6 +18,16 @@ internal sealed class TargetProjection(OnboardingModel model, SimulationResult s
 
     private readonly Dictionary<string, Dictionary<string, SimulatedRow>> _sourceByKey = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Dictionary<string, TargetRow>> _made = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IReadOnlyList<ColumnPlan>> _plans = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IReadOnlySet<string>> _resolvedAtLoad = new(StringComparer.Ordinal);
+    private readonly KeyValuePair<string, object?>[] _constants = [.. model.Onboarding.Constants.Select(pair => KeyValuePair.Create(pair.Key, Constant(pair.Value)))];
+
+    /// <summary>How a column is filled: a reference to the row another table made from the value in <see cref="By"/>, or an expression.</summary>
+    private sealed record ColumnPlan(string Column, string Expression, string? Other, string? By)
+    {
+        /// <summary>A reference to a table whose ids the database generates: resolved, and checked, at load.</summary>
+        public bool ResolvedAtLoad { get; init; }
+    }
 
     public IReadOnlyList<TargetTableResult> Project()
     {
@@ -55,11 +65,12 @@ internal sealed class TargetProjection(OnboardingModel model, SimulationResult s
         var filling = new Filling(name, row);
         var values = new Dictionary<string, object?>(StringComparer.Ordinal);
         var scope = SourceScope(table.From, row);
-        foreach (var (column, expression) in table.Columns)
+        var plan = PlanOf(name, table);
+        foreach (var column in plan)
         {
-            values[column] = TargetReferences.IsReference(expression, mapping.Targets, out var other, out var by)
-                ? Reference(filling, column, other, row.Values.GetValueOrDefault(by))
-                : Evaluate(filling, column, expression, scope);
+            values[column.Column] = column.Other is { } other
+                ? Reference(filling, column.Column, other, row.Values.GetValueOrDefault(column.By!))
+                : Evaluate(filling, column.Column, column.Expression, scope);
         }
 
         var id = Id(filling, table, values, scope);
@@ -70,7 +81,7 @@ internal sealed class TargetProjection(OnboardingModel model, SimulationResult s
         }
 
         CheckRules(filling, values);
-        CheckValues(filling, table, values);
+        CheckValues(filling, values);
         var target = new TargetRow(name, key ?? row.RowKey, id, values, row.RowKey, row.AggregateKey, StatusOf(filling.Issues), filling.Issues, row.Corrections ?? []);
         if (profile.Files[table.From].Key is { } fromKey && BusinessKey.Text(row.Values.GetValueOrDefault(fromKey)) is { } sourceKey)
         {
@@ -80,12 +91,29 @@ internal sealed class TargetProjection(OnboardingModel model, SimulationResult s
         return target;
     }
 
+    private IReadOnlyList<ColumnPlan> PlanOf(string name, TargetTable table)
+    {
+        if (!_plans.TryGetValue(name, out var plan))
+        {
+            plan = _plans[name] = [.. table.Columns.Select(pair => TargetReferences.IsReference(pair.Value, mapping.Targets, out var other, out var by)
+                ? new ColumnPlan(pair.Key, pair.Value, other, by) { ResolvedAtLoad = mapping.Targets[other].Id is { Generated: true } }
+                : new ColumnPlan(pair.Key, pair.Value, null, null))];
+            _resolvedAtLoad[name] = plan.Where(column => column.ResolvedAtLoad).Select(column => column.Column).ToHashSet(StringComparer.Ordinal);
+        }
+
+        return plan;
+    }
+
+    /// <summary>A constant as an expression reads it: a number when it is one, otherwise text.</summary>
+    private static object? Constant(string value) =>
+        decimal.TryParse(value, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : value;
+
     private Dictionary<string, object?> SourceScope(string file, SimulatedRow row)
     {
         var scope = new Dictionary<string, object?>(row.Values, StringComparer.Ordinal);
-        foreach (var (name, value) in model.Onboarding.Constants)
+        foreach (var (name, value) in _constants)
         {
-            scope[name] = decimal.TryParse(value, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : value;
+            scope[name] = value;
         }
 
         foreach (var (parent, column) in profile.Files[file].BelongsTo)
@@ -146,17 +174,14 @@ internal sealed class TargetProjection(OnboardingModel model, SimulationResult s
     }
 
     /// <summary>With the new system's schema, each value is checked against its column; a reference to a generated id is resolved, and checked, at load.</summary>
-    private void CheckValues(Filling filling, TargetTable table, Dictionary<string, object?> values)
+    private void CheckValues(Filling filling, Dictionary<string, object?> values)
     {
         if (model.Schema?.Table(filling.Table) is not { } schema)
         {
             return;
         }
 
-        var resolvedAtLoad = table.Columns
-            .Where(c => TargetReferences.IsReference(c.Value, mapping.Targets, out var other, out _) && mapping.Targets[other].Id is { Generated: true })
-            .Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
-        filling.Issues.AddRange(TargetValues.Problems(filling.Table, values, schema, resolvedAtLoad).Select(p => TargetValues.Issue(p, filling.Row.RowKey)));
+        filling.Issues.AddRange(TargetValues.Problems(filling.Table, values, schema, _resolvedAtLoad[filling.Table]).Select(p => TargetValues.Issue(p, filling.Row.RowKey)));
     }
 
     private void CheckRules(Filling filling, Dictionary<string, object?> values)

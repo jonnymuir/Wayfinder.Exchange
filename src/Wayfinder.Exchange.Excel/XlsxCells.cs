@@ -7,7 +7,11 @@ namespace Wayfinder.Exchange.Excel;
 /// <summary>What reading any row of one sheet needs: the sheet's name, the workbook's shared strings and the limits.</summary>
 internal sealed record SheetContext(string Name, IReadOnlyList<string> SharedStrings, SourceLimits Limits);
 
-/// <summary>Reads one worksheet row's cells as stored, resolving shared strings and booleans.</summary>
+/// <summary>
+/// Reads one worksheet row's cells as stored, resolving shared strings and booleans. The cells come back
+/// in column order, as a row's cells always are; a writer that stored them out of order, or a column twice,
+/// gives the first cell stored for each column.
+/// </summary>
 internal static class XlsxCells
 {
     public static List<RawCell> Read(Row row, int rowNumber, SheetContext context)
@@ -39,8 +43,10 @@ internal static class XlsxCells
             cells.Add(new RawCell(column, value, IsFormula: cell.CellFormula is not null, IsError: isError));
         }
 
-        return cells;
+        return InColumnOrder(cells) ? cells : [.. cells.DistinctBy(cell => cell.Column).OrderBy(cell => cell.Column)];
     }
+
+    private static bool InColumnOrder(List<RawCell> cells) => cells.Zip(cells.Skip(1)).All(pair => pair.Second.Column > pair.First.Column);
 
     private static string? ValueOf(Cell cell, IReadOnlyList<string> sharedStrings)
     {

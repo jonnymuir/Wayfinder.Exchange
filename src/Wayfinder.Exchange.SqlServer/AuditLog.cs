@@ -86,7 +86,7 @@ internal sealed class AuditLog(string schema)
             rows.Rows.Add(lineage.BatchId, record.RecordSet, record.Key, change.ToString(), record.SourceRow, JsonSerializer.Serialize(record.Corrections));
         }
 
-        using var copy = new SqlBulkCopy(connection, SqlBulkCopyOptions.Default, transaction) { DestinationTableName = Lineage };
+        using var copy = new SqlBulkCopy(connection, SqlBulkCopyOptions.Default, transaction) { DestinationTableName = Lineage, BulkCopyTimeout = 0 };
         copy.WriteToServer(rows);
     }
 

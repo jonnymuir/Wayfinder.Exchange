@@ -17,17 +17,20 @@ internal static class Overrides
         OnboardingDefinition onboarding, MappingBlueprint blueprint, RawBatchSnapshot extract, List<BlueprintDiagnostic> problems)
     {
         var corrections = new List<SourceCorrection>();
-        var layouts = new Dictionary<string, RecordSetLayout?>(StringComparer.Ordinal);
+        var files = new Dictionary<string, (RecordSetLayout? Layout, ILookup<string, RawRow> Rows)>(StringComparer.Ordinal);
         for (var i = 0; i < onboarding.Overrides.Count; i++)
         {
             var item = onboarding.Overrides[i];
             var set = blueprint.RecordSets.Single(r => r.Key == item.File);
-            if (!layouts.TryGetValue(set.Key, out var layout))
+            if (!files.TryGetValue(set.Key, out var file))
             {
-                layout = layouts[set.Key] = RecordSetLayout.Build(set, extract, []);
+                var built = RecordSetLayout.Build(set, extract, []);
+                var keyed = (built?.DataRows ?? []).Select(row => (Key: built!.CellFor(row, set.RowKey!)?.Value.Trim(), Row: row)).Where(pair => pair.Key is not null);
+                file = files[set.Key] = (built, keyed.ToLookup(pair => pair.Key!, pair => pair.Row, StringComparer.Ordinal));
             }
 
-            var rows = layout?.DataRows.Where(row => layout.CellFor(row, set.RowKey!)?.Value.Trim() == item.Key.Trim()).ToList() ?? [];
+            var layout = file.Layout;
+            var rows = file.Rows[item.Key.Trim()].ToList();
             if (rows.Count != 1)
             {
                 problems.Add(new BlueprintDiagnostic(

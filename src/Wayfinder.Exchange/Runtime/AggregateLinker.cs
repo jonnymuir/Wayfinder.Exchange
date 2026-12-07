@@ -71,11 +71,13 @@ internal sealed class AggregateLinker
     /// <summary>Holds every aggregate with an error, and names on its root what is holding it.</summary>
     public static IReadOnlySet<string> HoldAggregates(IReadOnlyList<WorkingRow> rows)
     {
-        var held = rows.Where(r => r.HasError && r.AggregateKey is not null).Select(r => r.AggregateKey!).ToHashSet(StringComparer.Ordinal);
+        var failingByAggregate = rows.Where(r => r.HasError && r.AggregateKey is not null)
+            .ToLookup(r => r.AggregateKey!, StringComparer.Ordinal);
+        var held = failingByAggregate.Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
         foreach (var root in rows.Where(r => r.RowKey == r.AggregateKey && held.Contains(r.RowKey)))
         {
-            var failing = rows
-                .Where(r => r.AggregateKey == root.RowKey && r.HasError && r != root)
+            var failing = failingByAggregate[root.RowKey]
+                .Where(r => r != root)
                 .GroupBy(r => r.RecordSet, StringComparer.Ordinal)
                 .Select(g => $"{g.Count().ToString(CultureInfo.InvariantCulture)} {g.Key}")
                 .ToList();

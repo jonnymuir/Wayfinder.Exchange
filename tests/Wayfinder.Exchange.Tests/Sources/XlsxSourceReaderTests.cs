@@ -27,6 +27,24 @@ public class XlsxSourceReaderTests
     }
 
     [Fact]
+    public void A_row_stored_out_of_column_order_is_read_in_column_order_keeping_the_first_cell_of_each_column()
+    {
+        var workbook = Workbooks.Build(("Sheet1", [["a", "b", "c"]]));
+        var reordered = Workbooks.Edit(workbook, sheetData =>
+        {
+            var row = sheetData.Elements<DocumentFormat.OpenXml.Spreadsheet.Row>().Single();
+            var cells = row.Elements<DocumentFormat.OpenXml.Spreadsheet.Cell>().ToList();
+            var duplicate = (DocumentFormat.OpenXml.Spreadsheet.Cell)cells[0].CloneNode(true);
+            duplicate.CellValue = new DocumentFormat.OpenXml.Spreadsheet.CellValue("1");
+            duplicate.DataType = null;
+            row.RemoveAllChildren();
+            row.Append(cells[2], cells[0], duplicate, cells[1]);
+        });
+
+        Read(reordered).Sheets.Single().Rows.Single().Cells.Should().Equal(new RawCell(1, "a"), new RawCell(2, "b"), new RawCell(3, "c"));
+    }
+
+    [Fact]
     public void A_formula_cell_gives_its_cached_value_and_is_flagged()
     {
         var workbook = Workbooks.Build(("Sheet1", [[new TestCell { Number = "42", Formula = "6*7" }]]));
