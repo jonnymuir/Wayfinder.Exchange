@@ -52,6 +52,13 @@ formats, patterns, lookups, no silent coercion, and every problem tied to its ce
 value is required unless the column says `required: false`. A file belongs to at most one other file,
 and a member and everything belonging to it is an **aggregate**: it loads whole or not at all.
 
+Every row of a file is the same kind of record, with the same columns. One file can still fill
+several target tables (the worked example fills `people` and `memberships` from `members`). An
+extract that mixes kinds of record in one file, with a code on each row saying what it is (`M` for a
+member, `P` for a payment), is not read as it is: pre-process it first into one file per kind of
+record, then profile those. Keep that step as a script beside the onboarding, so the extract as
+received still gives the same load every time.
+
 ## Mapping
 
 ```yaml
