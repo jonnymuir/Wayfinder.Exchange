@@ -34,8 +34,14 @@ public sealed class ExtractFile
     /// <summary>The SHA-256 of the file's exact bytes.</summary>
     public string Hash { get; }
 
+    /// <summary>The file's size in bytes, when it was read from disk.</summary>
+    public long? Length { get; private init; }
+
     /// <summary>The file's rows in source order, read as they are enumerated.</summary>
     public IEnumerable<RawRow> Rows() => _rows();
+
+    /// <summary>The file's first rows only, in memory, read without reading the rest.</summary>
+    public ExtractFile Head(int rows) => new(Name, new RawBatchSnapshot(Hash, [new RawSheet(null, [.. Rows().Take(rows)])]));
 
     /// <summary>The whole file in memory, as a snapshot with one unnamed sheet.</summary>
     public RawBatchSnapshot Snapshot => new(Hash, [new RawSheet(null, [.. Rows()])]);
@@ -51,7 +57,7 @@ public sealed class ExtractFile
             hash = Convert.ToHexStringLower(SHA256.HashData(stream));
         }
 
-        return new ExtractFile(name, hash, () => RowsOf(file, hash, delimiter, limits));
+        return new ExtractFile(name, hash, () => RowsOf(file, hash, delimiter, limits)) { Length = file.Length };
     }
 
     private static IEnumerable<RawRow> RowsOf(FileInfo file, string hash, char delimiter, SourceLimits limits)

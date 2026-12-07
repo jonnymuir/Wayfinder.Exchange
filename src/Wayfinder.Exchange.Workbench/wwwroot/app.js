@@ -47,7 +47,15 @@ function render() {
   renderHeader();
   renderNav();
   const main = document.getElementById('main');
-  main.replaceChildren(...[content()].flat(Infinity).filter(node => !absent(node)));
+  main.replaceChildren(...[sampleNote(), content()].flat(Infinity).filter(node => !absent(node)));
+}
+
+function sampleNote() {
+  const s = view.sample;
+  if (!s) return null;
+  return el('p', { class: 'note sample' },
+    `The extract is large, so this is a sample: ${s.members} of its ${s.of} members, with every row that belongs to them. `
+    + 'Control totals and reconciliations count the whole extract, so a full run checks them: wayfinder-exchange run.');
 }
 
 function renderHeader() {
@@ -225,6 +233,13 @@ function sample(row, column) {
 function checks() {
   const c = view.checks;
   const mark = ok => el('span', { class: `pill ${ok ? 'good' : 'bad'}` }, ok ? 'holds' : 'off');
+  if (view.sample) {
+    return [
+      el('h2', {}, 'Checks'),
+      el('p', {}, 'Control totals and reconciliations count the whole extract, so they are checked by a full run, not this sample.'),
+      examples(c),
+    ];
+  }
   return [
     el('h2', {}, 'Checks'),
     el('h3', {}, 'Control totals'),
@@ -232,6 +247,13 @@ function checks() {
     el('h3', {}, 'Reconciliations'),
     c.reconciliations.map(r => el('div', { class: 'box' }, el('strong', {}, r.name), mark(r.reconciled),
       el('table', {}, el('tbody', {}, r.groups.map(g => el('tr', {}, el('th', {}, g.group), el('td', {}, `${g.actual} of ${g.expected}`), el('td', {}, g.difference === 0 ? '' : `off by ${g.difference}`))))))),
+    examples(c),
+  ];
+}
+
+function examples(c) {
+  const mark = ok => el('span', { class: `pill ${ok ? 'good' : 'bad'}` }, ok ? 'holds' : 'off');
+  return [
     el('h3', {}, 'Worked examples'),
     c.examples.map(e => el('div', { class: 'box' }, el('strong', {}, e.name), mark(e.passed),
       e.problem ? el('p', {}, e.problem) : null,

@@ -31,6 +31,12 @@ These work in the host's [onboarding workspace](onboarding.md), the same files a
 | `describe_target_table` | One target table: what fills each column now, and everything a column's expression can use: the source row's fields (with the file's header and type), fields of the file it belongs to (`members.firstName`), the onboarding's constants, references to other tables' rows (`people(memberNo)`), and every calculation function with its arguments and what it does. The same names the workbench offers a person as completions |
 | `set_target_column`, `add_target_column`, `remove_target_column` | Changes, adds or removes one column and runs again; written only if the onboarding still fits, changing only that line of the mapping file |
 
+An extract over 20MB is large. `profile_extract` profiles a large file from its first 100,000 rows,
+and says so with `firstRowsOnly`. `run_onboarding` and the column tools run a large extract as a sample
+of its members, the same sample the [workbench](workbench.md#a-large-extract) shows, and say so with
+`sample` (how many members of how many). The record they return then leaves out control totals and
+reconciliations, which count the whole extract.
+
 The guide is served as `exchange-docs://onboarding`, and the calculation language every column is written in
 as `exchange-docs://calculation-language`, from the copy that ships inside `Wayfinder.Calculations`.
 
