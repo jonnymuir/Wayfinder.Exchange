@@ -47,6 +47,11 @@ A change that makes a check fail is still written: seeing that is the point. Com
 are happy with it. A table whose columns are written in flow style (`columns: { a: x, b: y }`) is changed
 in the file instead (`COLUMN_EDIT_REFUSED`), as is a column that is not there (`COLUMN_NOT_FOUND`).
 
+## A walkthrough
+
+[tests/e2e/demo](../tests/e2e/demo/README.md) records a narrated walkthrough of the workbench fixing an
+agent's first-draft mapping against a real SQL Server.
+
 ## Who can use it
 
 It listens only on 127.0.0.1, answers only requests addressed to this machine (so a web page elsewhere
