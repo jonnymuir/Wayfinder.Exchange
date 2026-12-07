@@ -258,3 +258,4 @@ after-load checks and whether it loaded.
 | `TARGET_EXPRESSION_FAILED`, `TARGET_KEY_BLANK` | In a run: an expression failed on this row, or the row's key is blank. |
 | `WORKSPACE_NOT_FOUND`, `WORKSPACE_PATH_OUTSIDE` | Reading: no `workspace.yaml` above the onboarding, or a path leads outside the workspace. |
 | `EXTRACT_FILE_NOT_FLAT`, `UNSUPPORTED_FILE_TYPE` | Reading: an extract file is one flat CSV or TSV table. |
+| `EXTRACT_CHANGED` | Reading: an extract file changed while the onboarding was running, so it no longer has the hash the run records. |

@@ -42,9 +42,16 @@ target row until it finishes.
 
 ## Limits
 
-An extract file is read whole. Each file may have up to 1,000,000 rows and be up to 100MB, and a
-file over either limit is refused with `TOO_MANY_ROWS` or `FILE_TOO_LARGE`. A cell may be up to
-32,767 characters, and a row may have up to 1,000 columns.
+An onboarding's extract files are the operator's own, not uploads, so a file may have any number of
+rows and be any size. Each file is read a row at a time, and read again whenever a run needs its rows,
+so the file's text is never held. Its SHA-256 is taken when the workspace is loaded. A file that
+changes before a run finishes reading it is refused with `EXTRACT_CHANGED`, so a run record's hashes
+always name the bytes it ran on. A cell may be up to 32,767 characters, and a row may have up to 1,000
+columns.
+
+A single file read whole, such as a file uploaded to the Wayfinder support system or given to the
+single-file MCP tools, may have up to 1,000,000 rows and be up to 100MB. A file over either limit is refused with
+`TOO_MANY_ROWS` or `FILE_TOO_LARGE`.
 
 When it loads into SQL Server, a load has no command timeout, so a large staged merge is never
 abandoned partway. It is still one transaction, all or nothing.

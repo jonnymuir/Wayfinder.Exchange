@@ -93,4 +93,31 @@ public class CsvSourceReaderTests
         Read("a\n").SourceFileHash.Should().Be("87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7");
         Read("a\r\n").SourceFileHash.Should().NotBe(Read("a\n").SourceFileHash);
     }
+
+    [Fact]
+    public void Reading_a_row_at_a_time_gives_each_row_before_the_rest_of_the_file_is_read()
+    {
+        // An invalid byte a megabyte in is only found when the reading reaches it.
+        var rows = string.Concat(Enumerable.Repeat("a\n", 500_000));
+        var bytes = Encoding.UTF8.GetBytes("h\n" + rows).Concat(new byte[] { 0x62, 0xFF, 0x0A }).ToArray();
+        using var read = CsvSourceReader.ReadRows(new MemoryStream(bytes)).GetEnumerator();
+
+        read.MoveNext().Should().BeTrue();
+        read.Current.Should().BeEquivalentTo(new RawRow(1, [new RawCell(1, "h")]));
+        FluentActions.Invoking(() =>
+        {
+            while (read.MoveNext())
+            {
+            }
+        }).Should().Throw<SourceReadException>().Which.Code.Should().Be("INVALID_ENCODING");
+    }
+
+    [Fact]
+    public void Reading_a_row_at_a_time_gives_the_same_rows_as_reading_the_whole_file()
+    {
+        var text = "\uFEFFh1,h2\r\n\n\"a, \"\"b\"\"\",x\r\n,y\n\"line\nbreak\",z";
+        var whole = Read(text).Sheets.Single().Rows;
+
+        CsvSourceReader.ReadRows(new MemoryStream(Encoding.UTF8.GetBytes(text))).Should().BeEquivalentTo(whole, options => options.WithStrictOrdering());
+    }
 }

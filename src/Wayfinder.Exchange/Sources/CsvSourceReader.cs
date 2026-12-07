@@ -3,10 +3,11 @@ using System.Text;
 namespace Wayfinder.Exchange.Sources;
 
 /// <summary>
-/// Reads RFC 4180 delimited text (CSV, or TSV with a tab delimiter) into a snapshot with one
-/// unnamed sheet. Quoted fields may hold delimiters, line breaks and doubled quotes. The text must
-/// be valid UTF-8 (a byte order mark is allowed): invalid bytes reject the file rather than being
-/// replaced, because a replaced character is a silently changed value.
+/// Reads RFC 4180 delimited text (CSV, or TSV with a tab delimiter). Quoted fields may hold delimiters,
+/// line breaks and doubled quotes. The text must be valid UTF-8 (a byte order mark is allowed): invalid
+/// bytes reject the file rather than being replaced, because a replaced character is a silently changed
+/// value. <see cref="Read"/> reads a whole file into a snapshot with one unnamed sheet; <see cref="ReadRows"/>
+/// reads a row at a time, so a file of any length can be read without holding it.
 /// </summary>
 public static class CsvSourceReader
 {
@@ -17,79 +18,130 @@ public static class CsvSourceReader
         ArgumentNullException.ThrowIfNull(stream);
         limits ??= SourceLimits.Default;
         var bytes = SourceBytes.ReadAll(stream, limits);
-        string text;
-        try
-        {
-            text = StrictUtf8.GetString(bytes);
-        }
-        catch (DecoderFallbackException)
-        {
-            throw new SourceReadException("INVALID_ENCODING", "The file is not valid UTF-8 text.");
-        }
-
-        if (text.Length > 0 && text[0] == '﻿')
-        {
-            text = text[1..];
-        }
-
-        var rows = new CsvParser(text, delimiter, limits).Parse();
+        var rows = ReadRows(new MemoryStream(bytes), delimiter, limits).ToList();
         return new RawBatchSnapshot(RawBatchSnapshot.HashOf(bytes), [new RawSheet(null, rows)]);
     }
 
-    private sealed class CsvParser(string text, char delimiter, SourceLimits limits)
+    /// <summary>
+    /// The file's rows, read as they are enumerated. Every limit but <see cref="SourceLimits.MaxFileBytes"/>
+    /// applies; a problem found partway through is thrown when that row is reached.
+    /// </summary>
+    public static IEnumerable<RawRow> ReadRows(Stream stream, char delimiter = ',', SourceLimits? limits = null)
     {
-        private readonly List<RawRow> _rows = [];
+        ArgumentNullException.ThrowIfNull(stream);
+        return new CsvParser(new CharReader(new StreamReader(stream, StrictUtf8, detectEncodingFromByteOrderMarks: false)), delimiter, limits ?? SourceLimits.Default).Parse();
+    }
+
+    /// <summary>Characters read one at a time, with one of lookahead, counting how many have been read.</summary>
+    private sealed class CharReader(TextReader reader)
+    {
+        private readonly char[] _buffer = new char[65_536];
+        private int _length;
+        private int _next;
+
+        /// <summary>How many characters have been read.</summary>
+        public int Position { get; private set; }
+
+        public bool AtEnd => !Fill();
+
+        /// <summary>The next character, without reading it; only valid when not <see cref="AtEnd"/>.</summary>
+        public char Peek => _buffer[_next];
+
+        public char Read()
+        {
+            Position++;
+            return _buffer[_next++];
+        }
+
+        /// <summary>Moves past a byte order mark at the start, without counting it as a character.</summary>
+        public void SkipByteOrderMark()
+        {
+            if (!AtEnd && Peek == '\uFEFF')
+            {
+                _next++;
+            }
+        }
+
+        private bool Fill()
+        {
+            if (_next < _length)
+            {
+                return true;
+            }
+
+            try
+            {
+                _length = reader.Read(_buffer, 0, _buffer.Length);
+            }
+            catch (DecoderFallbackException)
+            {
+                throw new SourceReadException("INVALID_ENCODING", "The file is not valid UTF-8 text.");
+            }
+
+            _next = 0;
+            return _length > 0;
+        }
+    }
+
+    private sealed class CsvParser(CharReader text, char delimiter, SourceLimits limits)
+    {
         private readonly List<RawCell> _cells = [];
         private readonly StringBuilder _field = new();
-        private int _position;
+        private int _rowsRead;
         private int _rowNumber = 1;
         private int _column = 1;
 
-        public List<RawRow> Parse()
+        public IEnumerable<RawRow> Parse()
         {
-            while (_position < text.Length)
+            text.SkipByteOrderMark();
+            while (NextRow() is { } row)
             {
-                if (text[_position] == '"' && _field.Length == 0)
-                {
-                    ReadQuoted();
-                }
-                else
-                {
-                    ReadUnquotedChar();
-                }
+                yield return row;
             }
-
-            if (RowInProgress)
-            {
-                EndRow();
-            }
-
-            return _rows;
         }
 
-        private void ReadUnquotedChar()
+        /// <summary>The next row with any cells, or null at the end of the text.</summary>
+        private RawRow? NextRow()
         {
-            var c = text[_position++];
+            while (!text.AtEnd)
+            {
+                var row = text.Peek == '"' && _field.Length == 0 ? ReadQuoted() : ReadUnquotedChar();
+                if (row is not null)
+                {
+                    return row;
+                }
+            }
+
+            return RowInProgress ? EndRow() : null;
+        }
+
+        /// <summary>Reads one character outside quotes, returning the row it ends, if it ends one.</summary>
+        private RawRow? ReadUnquotedChar()
+        {
+            var c = text.Read();
             if (c == delimiter)
             {
                 EndField();
             }
             else if (IsLineBreak(c))
             {
-                EndLine(c);
+                return EndLine(c);
             }
             else
             {
                 Append(c);
             }
+
+            return null;
         }
 
-        private void ReadQuoted()
+        private RawRow? ReadQuoted()
         {
-            var start = _position++;
-            while (_position < text.Length)
+            var start = text.Position;
+            text.Read();
+            while (!text.AtEnd)
             {
-                var c = text[_position++];
+                var c = text.Read();
                 if (c != '"')
                 {
                     Append(c);
@@ -101,7 +153,7 @@ public static class CsvSourceReader
                 else
                 {
                     RequireFieldEnd();
-                    return;
+                    return null;
                 }
             }
 
@@ -122,31 +174,31 @@ public static class CsvSourceReader
         private bool RowInProgress => _field.Length > 0 || _cells.Count > 0 || _column > 1;
 
         /// <summary>At the end of the text, a line break or a delimiter: where a closing quote must be.</summary>
-        private bool AtFieldEnd => _position == text.Length || IsLineBreak(text[_position]) || text[_position] == delimiter;
+        private bool AtFieldEnd => text.AtEnd || IsLineBreak(text.Peek) || text.Peek == delimiter;
 
         private static bool IsLineBreak(char c) => c is '\r' or '\n';
 
         /// <summary>Moves past the next character if it is <paramref name="expected"/>.</summary>
         private bool Consume(char expected)
         {
-            if (_position == text.Length || text[_position] != expected)
+            if (text.AtEnd || text.Peek != expected)
             {
                 return false;
             }
 
-            _position++;
+            text.Read();
             return true;
         }
 
         /// <summary>Ends the row at a line break, treating CR LF as one break.</summary>
-        private void EndLine(char lineBreak)
+        private RawRow? EndLine(char lineBreak)
         {
             if (lineBreak == '\r')
             {
                 _ = Consume('\n');
             }
 
-            EndRow();
+            return EndRow();
         }
 
         private void Append(char c)
@@ -173,22 +225,25 @@ public static class CsvSourceReader
             }
         }
 
-        private void EndRow()
+        /// <summary>Ends the row, returning it unless it has no cells.</summary>
+        private RawRow? EndRow()
         {
             EndField();
+            RawRow? row = null;
             if (_cells.Count > 0)
             {
-                if (_rows.Count >= limits.MaxRows)
+                if (_rowsRead++ >= limits.MaxRows)
                 {
                     throw new SourceReadException("TOO_MANY_ROWS", $"The file has more than {limits.MaxRows} rows.");
                 }
 
-                _rows.Add(new RawRow(_rowNumber, [.. _cells]));
+                row = new RawRow(_rowNumber, [.. _cells]);
                 _cells.Clear();
             }
 
             _rowNumber++;
             _column = 1;
+            return row;
         }
     }
 }
