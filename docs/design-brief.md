@@ -297,9 +297,10 @@ named up front:
 1. **Host rules.** Writing straight to the host's tables is fast and fully audited, but bypasses
    any rules the host enforces in code. For Prism, should a load go through Prism's own domain or
    API instead, as a different target adapter?
-2. **One record set per file.** A source feeds one record set today. Some extracts put two kinds
-   of record in one file (a members file that also holds the membership); that needs a record set
-   per record type, or several record sets reading one file.
+2. **Mixed record files: decided, not supported.** One file can fill several target tables, but
+   every row of a source file is one kind of record. An extract that mixes kinds of record in one
+   file (a code on each row saying member, address or payment) is pre-processed first into one
+   file per kind, by a script kept beside the onboarding. Exchange does not read such files itself.
 3. **SQL exports.** Which shape do incumbents send: CSV from `bcp` or a query tool (already read),
    a `.bak`, or `INSERT` scripts? Build the reader for the first real one.
 4. **Scale.** The simulator holds a run in memory, comfortable for a scheme of tens of thousands
