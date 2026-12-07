@@ -135,7 +135,7 @@ public static class OnboardingTools
     };
 
     /// <summary>Runs a tool against a path inside the host's workspace, turning every expected failure into a problem the agent can act on.</summary>
-    private static object InWorkspace(ExchangeMcpOptions options, string relative, Func<string, object> tool)
+    internal static object InWorkspace(ExchangeMcpOptions options, string relative, Func<string, object> tool)
     {
         if (options.WorkspaceRoot is not { } root)
         {

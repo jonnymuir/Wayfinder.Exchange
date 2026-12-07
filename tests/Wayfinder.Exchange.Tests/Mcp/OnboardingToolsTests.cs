@@ -106,6 +106,44 @@ public sealed class OnboardingToolsTests
     }
 
     [Fact]
+    public async Task Describing_a_table_gives_every_name_and_function_a_column_can_use()
+    {
+        await using var mcp = await ConnectAsync();
+
+        var described = await CallAsync(mcp, "describe_target_table", new() { ["onboarding"] = Onboarding, ["table"] = "addresses" });
+
+        using var json = JsonDocument.Parse(described);
+        var root = json.RootElement;
+        root.GetProperty("from").GetString().Should().Be("addresses");
+        root.GetProperty("columns").GetProperty("postcode").GetString().Should().Be("upper(trim(postcode))");
+        var names = root.GetProperty("names").EnumerateArray().Select(n => $"{n.GetProperty("kind")} {n.GetProperty("name")}").ToList();
+        names.Should().Contain(["Field postcode", "ParentField members.firstName", "Constant clubId", "Reference people(memberNo)"]);
+        var functions = root.GetProperty("functions").EnumerateArray().ToDictionary(f => f.GetProperty("signature").GetString()!, f => f.GetProperty("description").GetString());
+        functions.Should().ContainKeys("trim(text)", "round(x, [places])", "coalesce(a, b, ...)", "parseDate(text, format)");
+        functions["trim(text)"].Should().Be("Text without its surrounding spaces.");
+        root.GetProperty("language").GetString().Should().Contain("exchange-docs://calculation-language");
+    }
+
+    [Fact]
+    public async Task Describing_a_table_the_mapping_does_not_have_lists_the_ones_it_does()
+    {
+        await using var mcp = await ConnectAsync();
+
+        (await CallAsync(mcp, "describe_target_table", new() { ["onboarding"] = Onboarding, ["table"] = "members" }))
+            .Should().Contain("UNKNOWN_TABLE").And.Contain("people, memberships, addresses, payments");
+    }
+
+    [Fact]
+    public async Task The_calculation_language_guide_is_served_to_agents()
+    {
+        await using var mcp = await ConnectAsync();
+
+        var guide = await mcp.ReadResourceAsync("exchange-docs://calculation-language");
+
+        guide.Contents.OfType<TextResourceContents>().Single().Text.Should().Contain("# The Wayfinder Calculation Language").And.Contain("`parseDate`");
+    }
+
+    [Fact]
     public async Task A_host_without_a_workspace_says_so()
     {
         await using var mcp = await McpHost.ConnectAsync(McpHost.Start());
