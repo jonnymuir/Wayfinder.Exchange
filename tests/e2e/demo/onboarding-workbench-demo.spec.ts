@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import {
-  beat, showSlate, clearSlate, startNarrationTimeline, getNarrationTimeline, humanClick, humanType,
+  beat, showSlate, clearSlate, startNarrationTimeline, getNarrationTimeline, humanClick, humanMoveTo, humanType,
 } from 'wayfinder-demo-recording-kit';
 import { mappingDiff, outputDir, startDemoStack, stopDemoStack } from './support/demo-stack';
 
@@ -18,6 +18,14 @@ const videoFile = path.join(outputDir, 'exchange-onboarding-walkthrough.webm');
 
 async function open(page: Page, section: RegExp): Promise<void> {
   await humanClick(page, page.locator('nav').getByRole('button', { name: section }));
+}
+
+/** Types on where the cursor is, at a person's pace, without clearing what is there. */
+async function keepTyping(page: Page, text: string): Promise<void> {
+  for (const char of text) {
+    await page.keyboard.type(char);
+    await page.waitForTimeout(110);
+  }
 }
 
 async function setExpression(page: Page, label: string, expression: string): Promise<void> {
@@ -115,13 +123,36 @@ test.describe('Onboarding with Wayfinder Exchange, narrated walkthrough', () => 
     await beat(page, 'recap', 'Fixed, and the onboarding now passes: every override applied, every check holds.');
   });
 
-  test('Act 4: tidying what the old system holds', async () => {
+  test('Act 4: writing a transform in Wayfinder’s expression editor', async () => {
     await open(page, /addresses/);
     await expect(page.getByText('ls6 2ab').first()).toBeVisible();
     await beat(page, 'note', 'Nothing fails here, but the samples show OldClub holds some postcodes in lower case.');
-    await setExpression(page, 'What fills addresses.postcode', 'upper(trim(postcode))');
+
+    const postcode = page.getByRole('textbox', { name: 'What fills addresses.postcode' });
+    const suggestions = page.locator('.cm-tooltip-autocomplete');
+    await humanType(page, postcode, 'upp');
+    // Move the pointer off the box, so it does not sit over what is being typed.
+    const label = (await page.locator('table.mapping th', { hasText: 'postcode' }).boundingBox())!;
+    await humanMoveTo(page, label.x + 20, label.y + label.height + 60);
+    await expect(suggestions.getByText('Text in upper case, the same on every machine.')).toBeVisible();
+    await beat(page, 'note', 'Every box is Wayfinder’s own expression editor. As you type, it suggests the language’s functions, with what each one does.', { position: 'top' });
+
+    await keepTyping(page, 'er(trim(post');
+    await expect(suggestions.getByText('addresses.csv: Postcode (Text)')).toBeVisible();
+    await beat(page, 'note', 'And the fields this table can use, with the file’s own header and type.', { position: 'top' });
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.cm-lintRange-error')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Not valid yet' })).toBeVisible();
+    await beat(page, 'note', 'Until the expression makes sense, the editor marks where it goes wrong, and nothing is saved.', { position: 'top' });
+
+    await keepTyping(page, 'code))');
     await expect(page.getByText('LS6 2AB').first()).toBeVisible();
-    await beat(page, 'recap', 'A transform in Wayfinder’s calculation language, seen working on real rows straight away.');
+    await beat(page, 'recap', 'The sample rows show what it gives as it is typed, before anything is saved.', { position: 'top' });
+
+    await postcode.press('Tab');
+    await expect(page.getByText(/Changed addresses\.postcode/)).toBeVisible();
+    await beat(page, 'recap', 'Leaving the box saves it to the mapping, and the whole onboarding runs again.', { position: 'top' });
 
     await open(page, /Checks/);
     await expect(page.getByText('memberships.status: expected')).toHaveCount(0);
