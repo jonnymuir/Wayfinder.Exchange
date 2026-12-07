@@ -14,37 +14,47 @@ namespace Wayfinder.Exchange.Onboarding;
 internal static class Overrides
 {
     public static IReadOnlyList<SourceCorrection> Resolve(
-        OnboardingDefinition onboarding, MappingBlueprint blueprint, RawBatchSnapshot extract, List<BlueprintDiagnostic> problems)
+        OnboardingDefinition onboarding, MappingBlueprint blueprint, ISourceSheets extract, List<BlueprintDiagnostic> problems)
     {
         var corrections = new List<SourceCorrection>();
-        var files = new Dictionary<string, (RecordSetLayout? Layout, ILookup<string, RawRow> Rows)>(StringComparer.Ordinal);
+        var found = onboarding.Overrides.GroupBy(item => item.File, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => RowsWithKeys(blueprint.RecordSets.Single(r => r.Key == g.Key), extract, g.Select(item => item.Key.Trim())), StringComparer.Ordinal);
         for (var i = 0; i < onboarding.Overrides.Count; i++)
         {
             var item = onboarding.Overrides[i];
             var set = blueprint.RecordSets.Single(r => r.Key == item.File);
-            if (!files.TryGetValue(set.Key, out var file))
-            {
-                var built = RecordSetLayout.Build(set, extract, []);
-                var keyed = (built?.DataRows ?? []).Select(row => (Key: built!.CellFor(row, set.RowKey!)?.Value.Trim(), Row: row)).Where(pair => pair.Key is not null);
-                file = files[set.Key] = (built, keyed.ToLookup(pair => pair.Key!, pair => pair.Row, StringComparer.Ordinal));
-            }
-
-            var layout = file.Layout;
-            var rows = file.Rows[item.Key.Trim()].ToList();
-            if (rows.Count != 1)
+            var (sheet, rows) = found[item.File];
+            var matches = rows.GetValueOrDefault(item.Key.Trim()) ?? [];
+            if (matches.Count != 1)
             {
                 problems.Add(new BlueprintDiagnostic(
-                    rows.Count == 0 ? "OVERRIDE_KEY_NOT_FOUND" : "OVERRIDE_KEY_AMBIGUOUS",
+                    matches.Count == 0 ? "OVERRIDE_KEY_NOT_FOUND" : "OVERRIDE_KEY_AMBIGUOUS",
                     $"overrides[{i}]",
-                    $"{set.Key} has {rows.Count} rows with {set.RowKey} '{item.Key}'; an override applies to exactly one."));
+                    $"{set.Key} has {matches.Count} rows with {set.RowKey} '{item.Key}'; an override applies to exactly one."));
                 continue;
             }
 
             var on = DateOnly.ParseExact(item.On, "yyyy-MM-dd", CultureInfo.InvariantCulture);
             corrections.Add(new SourceCorrection(
-                CellReference.OfRow(layout!.SheetName, rows[0].RowNumber), item.Column, item.Value, item.By, new DateTimeOffset(on, TimeOnly.MinValue, TimeSpan.Zero)));
+                CellReference.OfRow(sheet, matches[0]), item.Column, item.Value, item.By, new DateTimeOffset(on, TimeOnly.MinValue, TimeSpan.Zero)));
         }
 
         return corrections;
+    }
+
+    /// <summary>One pass over a file: the numbers of the rows whose key cell, trimmed, is one of the keys overridden.</summary>
+    private static (string? Sheet, Dictionary<string, List<int>> Rows) RowsWithKeys(RecordSetDefinition set, ISourceSheets extract, IEnumerable<string> keys)
+    {
+        var rows = keys.Distinct(StringComparer.Ordinal).ToDictionary(key => key, _ => new List<int>(), StringComparer.Ordinal);
+        var layout = RecordSetLayout.Build(set, extract, []);
+        foreach (var row in layout?.DataRows() ?? [])
+        {
+            if (layout!.CellFor(row, set.RowKey!)?.Value.Trim() is { } key && rows.TryGetValue(key, out var numbers))
+            {
+                numbers.Add(row.RowNumber);
+            }
+        }
+
+        return (layout?.SheetName, rows);
     }
 }

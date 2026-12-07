@@ -4,66 +4,59 @@ using Wayfinder.Exchange.Sources;
 namespace Wayfinder.Exchange.Runtime;
 
 /// <summary>
-/// Overlays people's corrections on the source rows before they are evaluated, never touching the
-/// file itself. Each correction replaces one cell's raw value; the corrections applied to a row are
-/// returned by row key, so the result can carry them as lineage. A correction that names a row or
-/// column the batch does not have is a batch error, because silently dropping it would commit a
-/// value the person did not see.
+/// Overlays people's corrections on the source rows as they are read, never touching the file itself.
+/// Each correction replaces one cell's raw value, in the first record set that reads its row. The corrections
+/// applied to a row are given by row key, so the result can carry them as lineage. A correction that names a
+/// row or column the batch does not have is a batch error, because silently dropping it would commit a value
+/// the person did not see.
 /// </summary>
-internal static class CorrectionOverlay
+internal sealed class CorrectionOverlay
 {
-    public static Dictionary<string, List<SourceCorrection>> Apply(
-        IReadOnlyList<RecordSetDefinition> recordSets,
-        List<RecordSetLayout> layouts,
-        IReadOnlyList<SourceCorrection> corrections,
-        List<SimulationIssue> batchIssues)
+    private readonly IReadOnlyList<RecordSetDefinition> _recordSets;
+    private readonly List<RowCorrections> _rows;
+    private readonly Dictionary<string, RowCorrections> _byKey;
+
+    /// <summary>The corrections to one row, and what became of them.</summary>
+    private sealed class RowCorrections(string rowKey, List<SourceCorrection> corrections)
     {
-        var applied = new Dictionary<string, List<SourceCorrection>>(StringComparer.Ordinal);
-        if (corrections.Count == 0)
-        {
-            return applied;
-        }
+        public string RowKey { get; } = rowKey;
 
-        var rows = RowsByKey(layouts);
-        var cellsByLayout = new Dictionary<int, Dictionary<int, IReadOnlyDictionary<int, string?>>>();
-        foreach (var byRow in corrections.GroupBy(correction => correction.RowKey, StringComparer.Ordinal))
-        {
-            if (!rows.TryGetValue(byRow.Key, out var found) || !byRow.All(correction => recordSets[found.Index].Columns.Exists(c => c.Key == correction.Column)))
-            {
-                batchIssues.Add(new SimulationIssue(
-                    "CORRECTION_NOT_APPLIED",
-                    Blueprints.IssueSeverity.Error,
-                    $"A correction names {byRow.Key}, or a column on it, that this batch does not have.",
-                    Cell: byRow.Key));
-                continue;
-            }
+        public List<SourceCorrection> Corrections { get; } = corrections;
 
-            var layout = layouts[found.Index];
-            var cells = cellsByLayout.TryGetValue(found.Index, out var existing) ? existing : cellsByLayout[found.Index] = [];
-            cells[found.RowNumber] = byRow.ToDictionary(c => layout.ColumnIndex(c.Column), c => c.Value);
-            applied[byRow.Key] = [.. byRow];
-        }
-
-        foreach (var (index, cells) in cellsByLayout)
-        {
-            layouts[index] = layouts[index].WithCells(cells);
-        }
-
-        return applied;
+        /// <summary>Whether a record set has read the row: true once applied, false when its columns did not fit.</summary>
+        public bool? Applied { get; set; }
     }
 
-    /// <summary>Every data row's key, with the record set it is in: a row key names one row in the first record set that has it.</summary>
-    private static Dictionary<string, (int Index, int RowNumber)> RowsByKey(List<RecordSetLayout> layouts)
+    public CorrectionOverlay(IReadOnlyList<RecordSetDefinition> recordSets, IReadOnlyList<SourceCorrection> corrections)
     {
-        var rows = new Dictionary<string, (int Index, int RowNumber)>(StringComparer.Ordinal);
-        for (var i = 0; i < layouts.Count; i++)
+        _recordSets = recordSets;
+        _rows = [.. corrections.GroupBy(c => c.RowKey, StringComparer.Ordinal).Select(g => new RowCorrections(g.Key, [.. g]))];
+        _byKey = _rows.ToDictionary(row => row.RowKey, StringComparer.Ordinal);
+    }
+
+    /// <summary>The row with any corrections to it overlaid, when this is the first record set to read it.</summary>
+    public RawRow Apply(int recordSet, RecordSetLayout layout, RawRow row, string rowKey)
+    {
+        if (!_byKey.TryGetValue(rowKey, out var pending) || pending.Applied is not null)
         {
-            foreach (var row in layouts[i].DataRows)
-            {
-                rows.TryAdd(CellReference.OfRow(layouts[i].SheetName, row.RowNumber), (i, row.RowNumber));
-            }
+            return row;
         }
 
-        return rows;
+        var columns = _recordSets[recordSet].Columns;
+        pending.Applied = pending.Corrections.All(correction => columns.Exists(c => c.Key == correction.Column));
+        return pending.Applied == true
+            ? RecordSetLayout.Corrected(row, pending.Corrections.ToDictionary(c => layout.ColumnIndex(c.Column), c => c.Value))
+            : row;
     }
+
+    /// <summary>The corrections applied to the row with this key, or null when there are none.</summary>
+    public IReadOnlyList<SourceCorrection>? AppliedTo(string rowKey) =>
+        _byKey.TryGetValue(rowKey, out var row) && row.Applied == true ? row.Corrections : null;
+
+    /// <summary>Once every row is read: a batch error for each row whose corrections could not be applied, in the order they were given.</summary>
+    public IEnumerable<SimulationIssue> Problems() => _rows.Where(row => row.Applied != true).Select(row => new SimulationIssue(
+        "CORRECTION_NOT_APPLIED",
+        IssueSeverity.Error,
+        $"A correction names {row.RowKey}, or a column on it, that this batch does not have.",
+        Cell: row.RowKey));
 }

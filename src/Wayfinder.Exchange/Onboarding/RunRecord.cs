@@ -48,15 +48,17 @@ public sealed record RunRecord(
     public RunRecord WithTarget(TargetOutcome target) => this with { Target = target, Passed = Passed && target.Passed };
 
     internal static RunRecord Of(
-        RunInputs inputs, SimulationResult sources, IReadOnlyList<TargetTableResult> targets, int overridesApplied,
+        RunInputs inputs, SourceRows sources, IReadOnlyList<TargetTally> targets, int overridesApplied,
         IReadOnlyList<BlueprintDiagnostic> problems, CheckOutcomes checks)
     {
-        var issues = sources.BatchIssues
-            .Concat(sources.RecordSets.SelectMany(set => set.Rows.SelectMany(row => row.Issues)))
-            .Concat(targets.SelectMany(t => t.Rows.SelectMany(row => row.Issues)))
-            .GroupBy(issue => issue.Code, StringComparer.Ordinal)
-            .OrderBy(group => group.Key, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+        var issues = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        var counts = sources.BatchIssues.GroupBy(issue => issue.Code).Select(g => KeyValuePair.Create(g.Key, g.Count()))
+            .Concat(sources.RowIssueCounts).Concat(targets.SelectMany(t => t.IssueCounts));
+        foreach (var (code, count) in counts)
+        {
+            issues[code] = issues.GetValueOrDefault(code) + count;
+        }
+
         return new RunRecord(
             new UsedFile(inputs.Onboarding.Key, inputs.Onboarding.Version, MappingBlueprintYaml.Hash(inputs.Text.OnboardingYaml)),
             new UsedFile(inputs.Mapping.Key, inputs.Mapping.Version, MappingBlueprintYaml.Hash(inputs.Text.MappingYaml)),
@@ -66,8 +68,8 @@ public sealed record RunRecord(
             inputs.RanAt,
             sources.Status,
             sources.Summary,
-            [.. targets.Select(t => new TargetCount(t.Table, t.Rows.Count, t.Rows.Count(r => r.WouldLoad)))],
-            issues,
+            [.. targets.Select(t => new TargetCount(t.Table, t.Rows, t.WouldLoad))],
+            issues.ToDictionary(StringComparer.Ordinal),
             overridesApplied,
             problems,
             checks,

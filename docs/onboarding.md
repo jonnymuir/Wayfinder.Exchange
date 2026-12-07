@@ -162,7 +162,8 @@ A run writes nothing to the new system. `run --out <folder>` writes:
 
 A run passes when the extract was read, every override applied and every check held. The same three
 files and extract always give the same `result.json`, and the same `run.json` apart from `ranAt`. The CLI
-exits 0 only when the run passed.
+exits 0 only when the run passed. It keeps a run's rows on disk while it works, so an extract of any
+size runs in bounded memory ([performance](performance.md)).
 
 ## Comparing runs
 

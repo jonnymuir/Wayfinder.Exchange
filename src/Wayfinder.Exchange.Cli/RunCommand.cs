@@ -51,12 +51,17 @@ internal static class RunCommand
         var (connection, stdout, clock) = (options.Connection, output.Out, output.Clock);
         var inputs = Workspace.Load(onboardingPath);
         var schema = connection is null ? null : OnboardingLoad.ReadSchema(connection, WorkspaceYaml.Deserialize<OnboardingMapping>(inputs.MappingYaml, "mapping"));
-        var run = OnboardingRunner.Run(inputs, clock, schema: schema);
+        using var run = OnboardingRunner.RunOnDisk(inputs, clock, schema: schema);
         var record = connection is null ? run.Record : run.Record.WithTarget(OnboardingLoad.Apply(run, connection, options.Load, clock.GetUtcNow()));
         if (options.Output is { } folder)
         {
             Directory.CreateDirectory(folder);
-            File.WriteAllText(Path.Combine(folder, "result.json"), run.Result.ToJson() + "\n");
+            using (var result = File.Create(Path.Combine(folder, "result.json")))
+            {
+                run.WriteResult(result);
+                result.WriteByte((byte)'\n');
+            }
+
             File.WriteAllText(Path.Combine(folder, "run.json"), record.ToJson() + "\n");
         }
 

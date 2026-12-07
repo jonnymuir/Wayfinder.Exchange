@@ -1,36 +1,35 @@
-using System.Globalization;
 using Wayfinder.Exchange.Blueprints;
+using Wayfinder.Exchange.Sources;
 
 namespace Wayfinder.Exchange.Runtime;
 
 /// <summary>
-/// Links rows across record sets. Each record set with a <c>rowKey</c> is indexed by its business
-/// key once evaluated, so that its children (always declared after it) can find their parent. A
-/// root row is its own aggregate; a child joins its parent's. A row in an aggregate with any error
-/// is held, so an aggregate commits whole or not at all.
+/// Links rows across record sets as they are read. A root row is its own aggregate; a child joins its
+/// parent's. Only a record set that others belong to is indexed by its business key, holding for each key
+/// what a child needs from its parent, so its children (always declared after it) can find it; a key shared
+/// by more than one row is ambiguous. Every keyed record set's keys go to a <see cref="DuplicateKeys"/>, so
+/// the rows sharing a key are found however many rows there are.
 /// </summary>
-internal sealed class AggregateLinker
+internal sealed class AggregateLinker(IReadOnlyList<RecordSetDefinition> recordSets, SpillFolder? folder)
 {
-    private readonly Dictionary<string, Dictionary<string, List<WorkingRow>>> _indexes = new(StringComparer.Ordinal);
-
-    /// <summary>Indexes a finished record set by its business key, flagging blank and duplicate keys.</summary>
-    public void Index(RecordSetDefinition recordSet, IReadOnlyList<WorkingRow> rows)
+    /// <summary>What a child needs from its parent: the aggregate, and the parent's scope for its expressions. A key held by more than one row is ambiguous.</summary>
+    private sealed record Parent(string? AggregateKey, IReadOnlyDictionary<string, object?> Scope)
     {
-        if (recordSet.RowKey is null)
-        {
-            return;
-        }
+        public bool Ambiguous { get; set; }
+    }
 
-        var rowKey = recordSet.RowKey;
-        var index = KeyedRows(rows, rowKey)
-            .GroupBy(keyed => keyed.Key, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Select(keyed => keyed.Row).ToList(), StringComparer.Ordinal);
-        foreach (var duplicates in index.Values.Where(matches => matches.Count > 1))
-        {
-            FlagDuplicates(duplicates, rowKey);
-        }
+    private readonly HashSet<string> _parents = recordSets.Select(set => set.Parent?.RecordSet).OfType<string>().ToHashSet(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, Parent>> _indexes = new(StringComparer.Ordinal);
+    private DuplicateKeys? _keys;
 
-        _indexes[recordSet.Key] = index;
+    /// <summary>Starts a record set: its keys are collected, and indexed if other record sets belong to it.</summary>
+    public void Begin(RecordSetDefinition recordSet)
+    {
+        _keys = recordSet.RowKey is null ? null : new DuplicateKeys(folder);
+        if (_parents.Contains(recordSet.Key))
+        {
+            _indexes[recordSet.Key] = new Dictionary<string, Parent>(StringComparer.Ordinal);
+        }
     }
 
     /// <summary>
@@ -51,73 +50,63 @@ internal sealed class AggregateLinker
 
         var link = recordSet.Parent;
         var key = BusinessKey.Text(childValues[link.On]);
-        var matches = key is null ? null : _indexes[link.RecordSet].GetValueOrDefault(key);
-        if (matches is null)
+        var parent = key is null ? null : _indexes[link.RecordSet].GetValueOrDefault(key);
+        if (parent is null)
         {
             issues.Add(child.ErrorAt(link.On, "ORPHAN_ROW", $"No {link.RecordSet} row has {link.On} '{key}'."));
             return null;
         }
 
-        if (matches.Count > 1)
+        if (parent.Ambiguous)
         {
             issues.Add(child.ErrorAt(link.On, "AMBIGUOUS_PARENT", $"More than one {link.RecordSet} row has {link.On} '{key}'."));
             return null;
         }
 
-        child.AggregateKey = matches[0].AggregateKey;
-        return matches[0].Row.Scope;
+        child.AggregateKey = parent.AggregateKey;
+        return parent.Scope;
     }
 
-    /// <summary>Holds every aggregate with an error, and names on its root what is holding it.</summary>
-    public static IReadOnlySet<string> HoldAggregates(IReadOnlyList<WorkingRow> rows)
+    /// <summary>
+    /// Keys an evaluated row: a blank key is an error on it; otherwise the key is collected, and indexed when
+    /// other record sets belong to this one.
+    /// </summary>
+    public void Key(RecordSetDefinition recordSet, WorkingRow row)
     {
-        var failingByAggregate = rows.Where(r => r.HasError && r.AggregateKey is not null)
-            .ToLookup(r => r.AggregateKey!, StringComparer.Ordinal);
-        var held = failingByAggregate.Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
-        foreach (var root in rows.Where(r => r.RowKey == r.AggregateKey && held.Contains(r.RowKey)))
+        if (recordSet.RowKey is not { } rowKey)
         {
-            var failing = failingByAggregate[root.RowKey]
-                .Where(r => r != root)
-                .GroupBy(r => r.RecordSet, StringComparer.Ordinal)
-                .Select(g => $"{g.Count().ToString(CultureInfo.InvariantCulture)} {g.Key}")
-                .ToList();
-            if (failing.Count > 0)
+            return;
+        }
+
+        var key = BusinessKey.Text(row.Row.Values[rowKey]);
+        if (key is null)
+        {
+            row.Row.Issues.Add(row.ErrorAt(rowKey, "ROW_KEY_MISSING", $"The row has no {rowKey}, which identifies it."));
+            return;
+        }
+
+        _keys!.Add(key, new KeyedRow(row.RowKey, row.RowNumber, row.RawAt(rowKey)));
+        if (_indexes.TryGetValue(recordSet.Key, out var index) && !index.TryAdd(key, new Parent(row.AggregateKey, row.Row.Scope)))
+        {
+            index[key].Ambiguous = true;
+        }
+    }
+
+    /// <summary>Once a record set is read: the issue on each row whose key another row shares, at its key cell, by row key.</summary>
+    public Dictionary<string, SimulationIssue> Duplicates(RecordSetDefinition recordSet, RecordSetLayout layout)
+    {
+        var issues = new Dictionary<string, SimulationIssue>(StringComparer.Ordinal);
+        foreach (var group in _keys?.Groups() ?? [])
+        {
+            var shared = string.Join(", ", group.Select(row => row.RowKey));
+            foreach (var row in group)
             {
-                root.Row.Issues.Add(new SimulationIssue(
-                    "AGGREGATE_HELD",
-                    IssueSeverity.Warning,
-                    $"Held until these rows are fixed: {string.Join(", ", failing)}."));
+                issues[row.RowKey] = new SimulationIssue(
+                    "DUPLICATE_KEY", IssueSeverity.Error, $"{recordSet.RowKey} is shared by rows {shared}.",
+                    recordSet.RowKey, CellReference.Of(layout.SheetName, row.RowNumber, layout.ColumnIndex(recordSet.RowKey!)), row.Raw);
             }
         }
 
-        return held;
-    }
-
-    /// <summary>Each row with its business key as text. A row with a blank key gets an error and is left out.</summary>
-    private static List<(string Key, WorkingRow Row)> KeyedRows(IReadOnlyList<WorkingRow> rows, string rowKey)
-    {
-        var keyed = new List<(string Key, WorkingRow Row)>();
-        foreach (var row in rows)
-        {
-            var key = BusinessKey.Text(row.Row.Values[rowKey]);
-            if (key is null)
-            {
-                row.Row.Issues.Add(row.ErrorAt(rowKey, "ROW_KEY_MISSING", $"The row has no {rowKey}, which identifies it."));
-                continue;
-            }
-
-            keyed.Add((key, row));
-        }
-
-        return keyed;
-    }
-
-    private static void FlagDuplicates(List<WorkingRow> duplicates, string rowKey)
-    {
-        var others = string.Join(", ", duplicates.Select(d => d.RowKey));
-        foreach (var row in duplicates)
-        {
-            row.Row.Issues.Add(row.ErrorAt(rowKey, "DUPLICATE_KEY", $"{rowKey} is shared by rows {others}."));
-        }
+        return issues;
     }
 }

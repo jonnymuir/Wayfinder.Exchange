@@ -10,6 +10,8 @@ internal sealed class WorkingRow(string recordSet, RecordSetLayout layout, RawRo
 
     public string RowKey { get; } = CellReference.OfRow(layout.SheetName, source.RowNumber);
 
+    public int RowNumber => source.RowNumber;
+
     public string? AggregateKey { get; set; }
 
     public EvaluatedRow Row { get; set; } = null!;
@@ -23,5 +25,8 @@ internal sealed class WorkingRow(string recordSet, RecordSetLayout layout, RawRo
         message,
         column,
         CellReference.Of(layout.SheetName, source.RowNumber, layout.ColumnIndex(column)),
-        layout.CellFor(source, column)?.Value);
+        RawAt(column));
+
+    /// <summary>The raw text of one of this row's cells, or null when it is blank.</summary>
+    public string? RawAt(string column) => layout.CellFor(source, column)?.Value;
 }

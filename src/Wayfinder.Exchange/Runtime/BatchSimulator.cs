@@ -35,99 +35,84 @@ public static class BatchSimulator
     /// <summary>Simulates a blueprint already in memory, such as one compiled from a source profile; <paramref name="hash"/> names its text.</summary>
     internal static SimulationResult Simulate(MappingBlueprint blueprint, string hash, RawBatchSnapshot snapshot, RunOptions options)
     {
+        using var rows = Run(blueprint, hash, new SnapshotSheets(snapshot), options, folder: null);
+        return rows.Materialise();
+    }
+
+    /// <summary>The function packs a run may call, and the corrections it overlays on the source cells.</summary>
+    internal readonly record struct RunOptions(CalculationFunctionRegistry? Functions, IReadOnlyList<SourceCorrection> Corrections);
+
+    /// <summary>
+    /// Reads every record set's rows, a row at a time, and decides each one. With a <paramref name="folder"/>,
+    /// the rows are kept on disk rather than in memory, so a run holds only the row it is working on and the
+    /// keys other rows look up.
+    /// </summary>
+    /// <exception cref="InvalidMappingBlueprintException">The blueprint has validation errors.</exception>
+    internal static SourceRows Run(MappingBlueprint blueprint, string hash, ISourceSheets sheets, RunOptions options, SpillFolder? folder)
+    {
         var diagnostics = MappingBlueprintValidator.Validate(blueprint, options.Functions);
         if (diagnostics.Count > 0)
         {
             throw new InvalidMappingBlueprintException(diagnostics);
         }
 
+        var rows = new SourceRows(blueprint, hash, sheets.Hash, folder);
         var batchIssues = new List<SimulationIssue>();
-        var layouts = blueprint.RecordSets.Select(r => RecordSetLayout.Build(r, snapshot, batchIssues)).ToList();
-        var recordSets = layouts.All(layout => layout is not null)
-            ? Run(blueprint, [.. layouts.OfType<RecordSetLayout>()], batchIssues, options)
-            : [];
-
-        return new SimulationResult
+        var layouts = blueprint.RecordSets.Select(r => RecordSetLayout.Build(r, sheets, batchIssues)).ToList();
+        if (layouts.Any(layout => layout is null))
         {
-            BlueprintKey = blueprint.Key,
-            BlueprintVersion = blueprint.Version,
-            BlueprintHash = hash,
-            SourceFileHash = snapshot.SourceFileHash,
-            Status = batchIssues.Any(i => i.Severity == IssueSeverity.Error) ? BatchStatus.Rejected : BatchStatus.Completed,
-            BatchIssues = batchIssues,
-            Summary = Summarise(recordSets),
-            RecordSets = recordSets,
-        };
-    }
+            return rows.Finish(batchIssues);
+        }
 
-    /// <summary>The function packs a run may call, and the corrections it overlays on the source cells.</summary>
-    internal readonly record struct RunOptions(CalculationFunctionRegistry? Functions, IReadOnlyList<SourceCorrection> Corrections);
-
-    private static List<RecordSetResult> Run(MappingBlueprint blueprint, List<RecordSetLayout> layouts, List<SimulationIssue> batchIssues, RunOptions options)
-    {
-        var corrections = CorrectionOverlay.Apply(blueprint.RecordSets, layouts, options.Corrections, batchIssues);
-        var evaluator = new RowEvaluator(blueprint, new ExpressionRunner(blueprint, options.Functions));
-        var linker = new AggregateLinker();
-        var bySet = new List<(RecordSetDefinition Set, List<WorkingRow> Rows)>();
+        var overlay = new CorrectionOverlay(blueprint.RecordSets, options.Corrections);
+        var pass = new RecordSetPass(new RowEvaluator(blueprint, new ExpressionRunner(blueprint, options.Functions)), new AggregateLinker(blueprint.RecordSets, folder), overlay);
+        var setIssues = new List<SimulationIssue>();
         for (var i = 0; i < blueprint.RecordSets.Count; i++)
         {
-            var recordSet = blueprint.RecordSets[i];
-            var layout = layouts[i];
-            var rows = new List<WorkingRow>();
-            foreach (var raw in layout.DataRows)
+            setIssues.AddRange(pass.Read(i, blueprint.RecordSets[i], layouts[i]!, rows));
+        }
+
+        return rows.Finish([.. batchIssues, .. overlay.Problems(), .. setIssues]);
+    }
+
+    /// <summary>Reads one record set at a time: each row overlaid with its corrections, evaluated, linked to its parent and kept.</summary>
+    private sealed class RecordSetPass(RowEvaluator evaluator, AggregateLinker linker, CorrectionOverlay overlay)
+    {
+        /// <returns>The record set's batch issues: a row count out of range, and codes that reject the batch.</returns>
+        public List<SimulationIssue> Read(int index, RecordSetDefinition recordSet, RecordSetLayout layout, SourceRows rows)
+        {
+            linker.Begin(recordSet);
+            var kept = rows.Add(recordSet.Key);
+            var unmapped = new List<SimulationIssue>();
+            foreach (var raw in layout.DataRows())
             {
-                var working = new WorkingRow(recordSet.Key, layout, raw);
-                working.Row = evaluator.Evaluate(recordSet, layout, raw, (values, issues) => linker.ResolveParent(recordSet, working, values, issues));
-                rows.Add(working);
+                var rowKey = CellReference.OfRow(layout.SheetName, raw.RowNumber);
+                var source = overlay.Apply(index, layout, raw, rowKey);
+                var working = new WorkingRow(recordSet.Key, layout, source);
+                working.Row = evaluator.Evaluate(recordSet, layout, source, (values, issues) => linker.ResolveParent(recordSet, working, values, issues));
+                linker.Key(recordSet, working);
+                if (working.Row.FailsBatch)
+                {
+                    unmapped.Add(new SimulationIssue("UNMAPPED_CODE", IssueSeverity.Error, $"{rowKey} has a code its lookup does not allow to pass.", Cell: rowKey));
+                }
+
+                kept.Add(new SimulatedRow(rowKey, raw.RowNumber, RowStatus.Clean, working.AggregateKey, working.Row.Values, working.Row.Issues, overlay.AppliedTo(rowKey)));
             }
 
-            linker.Index(recordSet, rows);
-            CheckBatchRules(recordSet, rows, batchIssues);
-            bySet.Add((recordSet, rows));
+            rows.Duplicates(linker.Duplicates(recordSet, layout));
+            return [.. RowCount(recordSet, kept.Count), .. unmapped];
         }
 
-        var held = AggregateLinker.HoldAggregates([.. bySet.SelectMany(s => s.Rows)]);
-        return [.. bySet.Select(s => new RecordSetResult(s.Set.Key, [.. s.Rows.Select(r => ToResult(r, held, corrections.GetValueOrDefault(r.RowKey)))]))];
-    }
-
-    private static void CheckBatchRules(RecordSetDefinition recordSet, List<WorkingRow> rows, List<SimulationIssue> batchIssues)
-    {
-        if (rows.Count < recordSet.MinRows || rows.Count > recordSet.MaxRows)
+        private static IEnumerable<SimulationIssue> RowCount(RecordSetDefinition recordSet, int rows)
         {
-            var count = rows.Count.ToString(CultureInfo.InvariantCulture);
-            batchIssues.Add(new SimulationIssue(
-                "ROW_COUNT_OUT_OF_RANGE",
-                IssueSeverity.Error,
-                $"{recordSet.Key} has {count} rows; expected {recordSet.MinRows?.ToString(CultureInfo.InvariantCulture) ?? "0"} to {recordSet.MaxRows?.ToString(CultureInfo.InvariantCulture) ?? "any number"}."));
+            if (rows < recordSet.MinRows || rows > recordSet.MaxRows)
+            {
+                var count = rows.ToString(CultureInfo.InvariantCulture);
+                yield return new SimulationIssue(
+                    "ROW_COUNT_OUT_OF_RANGE",
+                    IssueSeverity.Error,
+                    $"{recordSet.Key} has {count} rows; expected {recordSet.MinRows?.ToString(CultureInfo.InvariantCulture) ?? "0"} to {recordSet.MaxRows?.ToString(CultureInfo.InvariantCulture) ?? "any number"}.");
+            }
         }
-
-        foreach (var row in rows.Where(r => r.Row.FailsBatch))
-        {
-            batchIssues.Add(new SimulationIssue("UNMAPPED_CODE", IssueSeverity.Error, $"{row.RowKey} has a code its lookup does not allow to pass.", Cell: row.RowKey));
-        }
-    }
-
-    private static SimulatedRow ToResult(WorkingRow row, IReadOnlySet<string> held, IReadOnlyList<SourceCorrection>? corrections)
-    {
-        var status = row.HasError ? RowStatus.Error
-            : row.AggregateKey is not null && held.Contains(row.AggregateKey) ? RowStatus.Held
-            : row.Row.Issues.Count > 0 ? RowStatus.Warning
-            : RowStatus.Clean;
-        return new SimulatedRow(row.RowKey, row.Row.Source.RowNumber, status, row.AggregateKey, row.Row.Values, row.Row.Issues, corrections);
-    }
-
-    private static SimulationSummary Summarise(List<RecordSetResult> recordSets)
-    {
-        var rows = recordSets.SelectMany(r => r.Rows).ToList();
-        var aggregates = rows.Where(r => r.AggregateKey is not null).GroupBy(r => r.AggregateKey, StringComparer.Ordinal).ToList();
-        var heldAggregates = aggregates.Count(g => g.Any(r => r.Status is RowStatus.Error or RowStatus.Held));
-        return new SimulationSummary(
-            TotalRows: rows.Count,
-            CleanRows: rows.Count(r => r.Status == RowStatus.Clean),
-            WarningRows: rows.Count(r => r.Status == RowStatus.Warning),
-            ErrorRows: rows.Count(r => r.Status == RowStatus.Error),
-            HeldRows: rows.Count(r => r.Status == RowStatus.Held),
-            CommittableAggregates: aggregates.Count - heldAggregates,
-            HeldAggregates: heldAggregates);
     }
 }
