@@ -26,19 +26,39 @@ internal sealed class RecordSetLayout
 
     public int ColumnIndex(string columnKey) => _columns[columnKey];
 
+    /// <summary>The row's cell in a column, found by binary search: a row's cells are in column order.</summary>
     public RawCell? CellFor(RawRow row, string columnKey)
     {
         var index = _columns[columnKey];
-        return row.Cells.FirstOrDefault(cell => cell.Column == index);
+        var cells = row.Cells;
+        var (low, high) = (0, cells.Count - 1);
+        while (low <= high)
+        {
+            var middle = low + ((high - low) / 2);
+            var column = cells[middle].Column;
+            if (column == index)
+            {
+                return cells[middle];
+            }
+
+            (low, high) = column < index ? (middle + 1, high) : (low, middle - 1);
+        }
+
+        return null;
     }
 
-    /// <summary>This layout with one row's cells replaced: each given column gets the value, or loses its cell when the value is blank.</summary>
-    public RecordSetLayout WithCells(RawRow row, IReadOnlyDictionary<int, string?> cells)
+    /// <summary>
+    /// This layout with some rows' cells replaced, keyed by row number: each given column gets the value, or
+    /// loses its cell when the value is blank.
+    /// </summary>
+    public RecordSetLayout WithCells(IReadOnlyDictionary<int, IReadOnlyDictionary<int, string?>> cellsByRow) =>
+        new(SheetName, _columns, [.. DataRows.Select(row => cellsByRow.TryGetValue(row.RowNumber, out var cells) ? Corrected(row, cells) : row)]);
+
+    private static RawRow Corrected(RawRow row, IReadOnlyDictionary<int, string?> cells)
     {
         var kept = row.Cells.Where(cell => !cells.ContainsKey(cell.Column));
         var added = cells.Where(pair => !string.IsNullOrEmpty(pair.Value)).Select(pair => new RawCell(pair.Key, pair.Value!));
-        var corrected = row with { Cells = [.. kept.Concat(added).OrderBy(cell => cell.Column)] };
-        return new RecordSetLayout(SheetName, _columns, [.. DataRows.Select(r => ReferenceEquals(r, row) ? corrected : r)]);
+        return row with { Cells = [.. kept.Concat(added).OrderBy(cell => cell.Column)] };
     }
 
     public static RecordSetLayout? Build(RecordSetDefinition recordSet, RawBatchSnapshot snapshot, List<SimulationIssue> batchIssues)

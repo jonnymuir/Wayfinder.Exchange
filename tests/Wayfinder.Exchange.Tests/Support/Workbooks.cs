@@ -50,6 +50,22 @@ public static class Workbooks
         return WithFixedEntryTimes(stream.ToArray());
     }
 
+    /// <summary>A copy of a workbook with its first sheet's data changed, to store what the SDK would not write itself.</summary>
+    public static byte[] Edit(byte[] workbook, Action<SheetData> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        using var stream = new MemoryStream();
+        stream.Write(workbook);
+        using (var document = SpreadsheetDocument.Open(stream, isEditable: true))
+        {
+            var part = document.WorkbookPart!.WorksheetParts.First();
+            change(part.Worksheet!.GetFirstChild<SheetData>()!);
+            part.Worksheet!.Save();
+        }
+
+        return WithFixedEntryTimes(stream.ToArray());
+    }
+
     private static byte[] WithFixedEntryTimes(byte[] workbook)
     {
         using var output = new MemoryStream();

@@ -51,6 +51,20 @@ public class CorrectionTests
     }
 
     [Fact]
+    public void Corrections_on_several_rows_of_a_sheet_each_apply_to_their_own_row()
+    {
+        var result = Replay(
+            new SourceCorrection("Members!R2", "salary", "30000", "data.officer", At),
+            new SourceCorrection("Members!R3", "salary", "45000", "data.officer", At),
+            new SourceCorrection("Salary history!R3", "amount", "250", "data.officer", At));
+
+        result.Row("Members!R2").Values["salary"].Should().Be(30000m);
+        result.Row("Members!R3").Values["salary"].Should().Be(45000m);
+        result.Row("Salary history!R2").Values["amount"].Should().Be(100m);
+        result.Row("Salary history!R3").Values["amount"].Should().Be(250m);
+    }
+
+    [Fact]
     public void Correcting_a_child_row_releases_its_held_aggregate()
     {
         var before = Replay();

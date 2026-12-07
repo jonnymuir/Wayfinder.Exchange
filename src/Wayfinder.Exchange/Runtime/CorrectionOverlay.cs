@@ -19,10 +19,16 @@ internal static class CorrectionOverlay
         List<SimulationIssue> batchIssues)
     {
         var applied = new Dictionary<string, List<SourceCorrection>>(StringComparer.Ordinal);
+        if (corrections.Count == 0)
+        {
+            return applied;
+        }
+
+        var rows = RowsByKey(layouts);
+        var cellsByLayout = new Dictionary<int, Dictionary<int, IReadOnlyDictionary<int, string?>>>();
         foreach (var byRow in corrections.GroupBy(correction => correction.RowKey, StringComparer.Ordinal))
         {
-            var target = Locate(recordSets, layouts, byRow.Key);
-            if (target is not { } found || !byRow.All(correction => found.Set.Columns.Exists(c => c.Key == correction.Column)))
+            if (!rows.TryGetValue(byRow.Key, out var found) || !byRow.All(correction => recordSets[found.Index].Columns.Exists(c => c.Key == correction.Column)))
             {
                 batchIssues.Add(new SimulationIssue(
                     "CORRECTION_NOT_APPLIED",
@@ -32,26 +38,32 @@ internal static class CorrectionOverlay
                 continue;
             }
 
-            layouts[found.Index] = found.Layout.WithCells(found.Row, byRow.ToDictionary(c => found.Layout.ColumnIndex(c.Column), c => c.Value));
+            var layout = layouts[found.Index];
+            var cells = cellsByLayout.TryGetValue(found.Index, out var existing) ? existing : cellsByLayout[found.Index] = [];
+            cells[found.RowNumber] = byRow.ToDictionary(c => layout.ColumnIndex(c.Column), c => c.Value);
             applied[byRow.Key] = [.. byRow];
+        }
+
+        foreach (var (index, cells) in cellsByLayout)
+        {
+            layouts[index] = layouts[index].WithCells(cells);
         }
 
         return applied;
     }
 
-    private readonly record struct Target(int Index, RecordSetDefinition Set, RecordSetLayout Layout, RawRow Row);
-
-    private static Target? Locate(IReadOnlyList<RecordSetDefinition> recordSets, List<RecordSetLayout> layouts, string rowKey)
+    /// <summary>Every data row's key, with the record set it is in: a row key names one row in the first record set that has it.</summary>
+    private static Dictionary<string, (int Index, int RowNumber)> RowsByKey(List<RecordSetLayout> layouts)
     {
+        var rows = new Dictionary<string, (int Index, int RowNumber)>(StringComparer.Ordinal);
         for (var i = 0; i < layouts.Count; i++)
         {
-            var row = layouts[i].DataRows.FirstOrDefault(r => CellReference.OfRow(layouts[i].SheetName, r.RowNumber) == rowKey);
-            if (row is not null)
+            foreach (var row in layouts[i].DataRows)
             {
-                return new Target(i, recordSets[i], layouts[i], row);
+                rows.TryAdd(CellReference.OfRow(layouts[i].SheetName, row.RowNumber), (i, row.RowNumber));
             }
         }
 
-        return null;
+        return rows;
     }
 }

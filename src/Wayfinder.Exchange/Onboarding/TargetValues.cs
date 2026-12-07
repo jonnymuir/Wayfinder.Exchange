@@ -15,7 +15,7 @@ internal static class TargetValues
     private static readonly HashSet<string> Dates = new(["date", "datetime", "datetime2", "smalldatetime", "datetimeoffset"], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The problems with one row's values; a reference to a generated id is checked at load, not here.</summary>
-    public static IEnumerable<(string Code, string Message)> Problems(string table, IReadOnlyDictionary<string, object?> values, SchemaTable schema, ISet<string> resolvedAtLoad)
+    public static IEnumerable<(string Code, string Message)> Problems(string table, IReadOnlyDictionary<string, object?> values, SchemaTable schema, IReadOnlySet<string> resolvedAtLoad)
     {
         foreach (var (name, value) in values.Where(pair => !resolvedAtLoad.Contains(pair.Key)))
         {

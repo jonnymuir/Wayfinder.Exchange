@@ -21,16 +21,17 @@ internal static class StagedRows
     {
         var table = new DataTable { Locale = CultureInfo.InvariantCulture };
         table.Columns.Add(RowColumn, typeof(int));
-        foreach (var column in binding.WrittenColumns)
+        var columns = Columns(binding);
+        foreach (var column in columns)
         {
-            table.Columns.Add(column, typeof(object));
+            table.Columns.Add(column.Database, typeof(object));
         }
 
         var lookups = binding.ForeignKeys.ToDictionary(
-            pair => pair.Key, pair => Lookup(connection, transaction, pair.Value, records.Select(r => RawText(Value(binding, r.Record, pair.Key)))), StringComparer.Ordinal);
+            pair => pair.Key, pair => Lookup(connection, transaction, pair.Value, records.Select(r => RawText(Value(binding, r.Record, columns.First(c => c.Database == pair.Key))))), StringComparer.Ordinal);
         foreach (var (row, record) in records)
         {
-            if (Row(table, binding, row, record, lookups, problems) is { } staged)
+            if (Row(table, binding, (row, record), columns, lookups, problems) is { } staged)
             {
                 table.Rows.Add(staged);
             }
@@ -47,6 +48,7 @@ internal static class StagedRows
         {
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
+            command.CommandTimeout = 0;
             var names = chunk.Select((value, i) => command.Parameters.AddWithValue($"@p{i}", value).ParameterName);
             command.CommandText =
                 $"SELECT CONVERT(nvarchar(4000), {SqlNames.Column(key.MatchColumn)}), {SqlNames.Column(key.IdColumn)} FROM {SqlNames.Table(key.Table)} " +
@@ -61,15 +63,27 @@ internal static class StagedRows
         return found;
     }
 
+    /// <summary>A database column a staged row carries, and the column key its value comes from, if it is a mapped value.</summary>
+    internal readonly record struct StagedColumn(string Database, string? Key);
+
+    /// <summary>Every column a staged row carries, worked out once for a record set rather than for each row.</summary>
+    internal static IReadOnlyList<StagedColumn> Columns(SqlTableBinding binding)
+    {
+        var keys = binding.Columns.GroupBy(pair => pair.Value, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Key, StringComparer.Ordinal);
+        return [.. binding.WrittenColumns.Select(column => new StagedColumn(column, keys.GetValueOrDefault(column)))];
+    }
+
     private static DataRow? Row(
-        DataTable table, SqlTableBinding binding, int row, PlannedRecord record,
+        DataTable table, SqlTableBinding binding, (int Row, PlannedRecord Record) planned, IReadOnlyList<StagedColumn> columns,
         Dictionary<string, Dictionary<string, object>> lookups, List<TargetProblem> problems)
     {
+        var (row, record) = planned;
         var staged = table.NewRow();
         staged[RowColumn] = row;
-        foreach (var column in binding.WrittenColumns)
+        foreach (var stagedColumn in columns)
         {
-            var value = Value(binding, record, column);
+            var column = stagedColumn.Database;
+            var value = Value(binding, record, stagedColumn);
             if (lookups.TryGetValue(column, out var ids) && RawText(value) is { } text)
             {
                 if (!ids.TryGetValue(text, out var id))
@@ -90,18 +104,17 @@ internal static class StagedRows
     }
 
     /// <summary>A database column's value for a record: a mapped value, or for a child its parent key or position.</summary>
-    public static object? Value(SqlTableBinding binding, PlannedRecord record, string column)
+    public static object? Value(SqlTableBinding binding, PlannedRecord record, StagedColumn column)
     {
-        if (binding.IsChild && (column == binding.ParentColumn || column == binding.SequenceColumn))
+        if (binding.IsChild && (column.Database == binding.ParentColumn || column.Database == binding.SequenceColumn))
         {
             var slash = record.Key.LastIndexOf('/');
-            return column == binding.ParentColumn
+            return column.Database == binding.ParentColumn
                 ? record.Key[..slash]
                 : int.Parse(record.Key[(slash + 1)..], NumberStyles.None, CultureInfo.InvariantCulture);
         }
 
-        var columnKey = binding.Columns.First(pair => pair.Value == column).Key;
-        return record.Values.GetValueOrDefault(columnKey);
+        return record.Values.GetValueOrDefault(column.Key!);
     }
 
     private static string? RawText(object? value) => value is null ? null : Convert.ToString(value, CultureInfo.InvariantCulture);
