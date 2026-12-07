@@ -230,9 +230,11 @@ Wayfinder's bulk data review, with their corrections overlaid on a replay
 onboarding, where the fixes belong in the package, it is optional: a way to hand the stubborn
 residue of bad data to the business.
 
-Exchange depends on Wayfinder; Wayfinder never depends on Exchange. The core depends only on the
-`Wayfinder` package (no framework); `Wayfinder.Exchange.SupportSystem` is the only project that
-references `Wayfinder.Engine`.
+Exchange is a sibling of Wayfinder, not an extension of it: onboarding is data work, not service
+design. It depends on Wayfinder's packages; Wayfinder never depends on Exchange. The core depends only
+on `Wayfinder.Calculations`, the calculation language as a package of its own (no framework);
+`Wayfinder.Exchange.SupportSystem` is the only project that references `Wayfinder` and
+`Wayfinder.Engine`.
 
 ## 4. Projects
 

@@ -6,7 +6,7 @@
     <PackageId>Wayfinder.Exchange</PackageId>
     <Version>0.1.0</Version>
     <Authors>Jonny Muir</Authors>
-    <Description>Deterministic data exchange and mapping engine for Wayfinder: mapping blueprints, source readers, record sets and aggregates, and a simulator with cell-level lineage. No framework dependency.</Description>
+    <Description>Onboards data from an incumbent system into a new one: source profiles, mappings onto the new system's tables, onboardings with overrides and checks, and a deterministic runner with cell-level lineage. Uses the Wayfinder calculation language. No framework dependency.</Description>
     <PackageTags>Wayfinder;DataExchange;Mapping</PackageTags>
     <PackageProjectUrl>https://github.com/jonnymuir/Wayfinder.Exchange</PackageProjectUrl>
     <RepositoryUrl>https://github.com/jonnymuir/Wayfinder.Exchange</RepositoryUrl>
@@ -16,7 +16,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Wayfinder" />
+    <PackageReference Include="Wayfinder.Calculations" />
     <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 

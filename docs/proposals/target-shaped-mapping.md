@@ -1,6 +1,6 @@
 # Proposal: a target-shaped onboarding package and a mapping workbench
 
-Status: agreed design. Steps 1 to 7 of [the plan](#how-we-get-there-from-today) are built and documented in [onboarding](../onboarding.md); the rest is still to come. Decisions are in [Decisions](#decisions).
+Status: agreed design, built. Every step of [the plan](#how-we-get-there-from-today) is done and documented in [onboarding](../onboarding.md); the calculation language is the `Wayfinder.Calculations` package (Wayfinder 0.30). Decisions are in [Decisions](#decisions).
 
 ## The story
 
