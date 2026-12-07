@@ -26,7 +26,9 @@ async function api(path, method = 'GET', body) {
     headers: { 'X-Workbench-Token': token, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  return { ok: response.ok, body: await response.json() };
+  // An unexpected failure has no JSON body; say so rather than leave the page waiting.
+  const answer = await response.json().catch(() => ({ problems: [{ code: 'WORKBENCH_FAILED', message: `The workbench could not do that (${response.status}).` }] }));
+  return { ok: response.ok, body: answer };
 }
 
 async function refresh(method = 'GET') {
@@ -147,10 +149,41 @@ async function change(method, path, body, done) {
 
 const columnsPath = t => `/api/tables/${encodeURIComponent(t.table)}/columns`;
 
+// Wayfinder's own calculation expression editor (wayfinder-expression-editor.js): highlighting, an error mark
+// at the exact character, and completions for the language's functions plus this table's names.
+function expressionEditor(t, label, value) {
+  const editor = el('wayfinder-calculation-expression-editor', { 'label-text': label });
+  editor.value = value;
+  editor.completions = t.choices.map(choice => ({ name: choice.name, detail: choice.detail }));
+  return editor;
+}
+
+// While a person types, the expression is run over the sample rows without saving; a column's cells show
+// what it would give. The last answer wins, so a slow one never overwrites a newer one.
+function previewing(t, column, cells, note) {
+  let timer = null;
+  let asked = 0;
+  return value => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const mine = ++asked;
+      const result = await api(`${columnsPath(t)}/${encodeURIComponent(column)}/preview`, 'POST', { expression: value });
+      if (mine !== asked) return;
+      const previewed = result.ok ? result.body.tables.find(other => other.table === t.table) : null;
+      note.replaceChildren(previewed ? '' : `Not valid yet: ${result.body.problems.map(p => p.message).join(' ')}`);
+      if (!previewed) return;
+      cells.forEach((cell, i) => {
+        const row = previewed.samples[i];
+        if (row) cell.replaceChildren(...sample(row, { name: column }).filter(node => !absent(node)));
+      });
+    }, 300);
+  };
+}
+
 function addColumn(t) {
   const listId = `unfilled-${t.table}`;
   const name = el('input', { type: 'text', list: listId, 'aria-label': `Name of a new column in ${t.table}`, placeholder: 'column', spellcheck: 'false' });
-  const expression = el('input', { type: 'text', 'aria-label': `What fills a new column in ${t.table}`, placeholder: 'what fills it', spellcheck: 'false' });
+  const expression = expressionEditor(t, `What fills a new column in ${t.table}`, '');
   const add = event => {
     event.preventDefault();
     change('POST', columnsPath(t), { name: name.value.trim(), expression: expression.value }, `Added ${t.table}.${name.value.trim()}.`);
@@ -162,18 +195,22 @@ function addColumn(t) {
 }
 
 function columnRow(t, column) {
-  const input = el('input', { type: 'text', value: column.expression, 'aria-label': `What fills ${t.table}.${column.name}`, spellcheck: 'false' });
+  const editor = expressionEditor(t, `What fills ${t.table}.${column.name}`, column.expression);
   const path = `${columnsPath(t)}/${encodeURIComponent(column.name)}`;
-  input.addEventListener('change', () => {
-    if (input.value !== column.expression) change('PUT', path, { expression: input.value }, `Changed ${t.table}.${column.name}.`);
+  const cells = t.samples.map(s => el('td', {}, sample(s, column)));
+  const note = el('span', { class: 'note preview', role: 'status' });
+  const preview = previewing(t, column.name, cells, note);
+  editor.addEventListener('expression-input', event => preview(event.detail.value));
+  editor.addEventListener('focusout', () => {
+    if (editor.value !== column.expression) change('PUT', path, { expression: editor.value }, `Changed ${t.table}.${column.name}.`);
   });
   const remove = () => change('DELETE', path, undefined, `Removed ${t.table}.${column.name}.`);
   return el('tr', {},
     el('th', { scope: 'row' }, column.name,
       column.databaseType ? el('span', { class: 'type' }, `${column.databaseType}${column.required ? ', required' : ''}`) : null,
       el('button', { type: 'button', class: 'remove', onclick: remove, 'aria-label': `Remove ${t.table}.${column.name}` }, 'Remove')),
-    el('td', {}, input, column.reference ? el('span', { class: 'note' }, 'a reference to another table\'s row') : null),
-    t.samples.map(s => el('td', {}, sample(s, column))));
+    el('td', {}, editor, note, column.reference ? el('span', { class: 'note' }, 'a reference to another table\'s row') : null),
+    cells);
 }
 
 function sample(row, column) {

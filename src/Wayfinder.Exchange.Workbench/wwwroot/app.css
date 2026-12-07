@@ -29,7 +29,12 @@ main { padding: 20px 28px; overflow-x: auto; }
 .saved { border-left: 5px solid var(--good); padding: 6px 12px; background: #eef7f2; }
 table { border-collapse: collapse; width: 100%; margin-bottom: 8px; }
 th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-table.mapping input { width: 100%; min-width: 220px; font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 4px 6px; border: 2px solid var(--ink); }
+table.mapping wayfinder-calculation-expression-editor { min-width: 260px; }
+/* Wayfinder's hint ("Start typing, or press Ctrl+Space…") only on the box being edited, not under every row. */
+wayfinder-calculation-expression-editor::part(hint) { display: none; }
+wayfinder-calculation-expression-editor:focus-within::part(hint) { display: block; }
+.note.preview:empty { display: none; }
+.note.preview { color: var(--bad); }
 .type { display: block; font-weight: normal; font-size: .8rem; color: var(--quiet); }
 .input { display: block; font-size: .8rem; color: var(--quiet); }
 .value { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9rem; }
@@ -42,5 +47,6 @@ code { background: var(--panel); padding: 0 4px; }
 button.remove { display: block; margin-top: 4px; background: none; border: 0; padding: 0; color: var(--bad); text-decoration: underline; font-size: .8rem; }
 form.add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
 form.add h3 { width: 100%; margin: 8px 0 0; }
+form.add wayfinder-calculation-expression-editor { flex: 1; min-width: 260px; }
 form.add input { font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 4px 6px; border: 2px solid var(--ink); min-width: 220px; }
 form.add button { background: var(--good); color: #fff; border: 0; padding: 6px 14px; box-shadow: 0 2px 0 #002d18; }

@@ -24,19 +24,28 @@ public sealed class WorkbenchSession(string onboardingPath, string? connection, 
     }
 
     /// <returns>The new view when the change was written, or the problems that stopped it.</returns>
-    public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) SetColumn(string table, string column, string expression) =>
-        Apply($"targets.{table}.columns.{column}", yaml => YamlText.ReplaceValue(yaml, ["targets", table, "columns", column], expression));
+    public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) SetColumn(TargetColumn column, string expression) =>
+        Apply(column, yaml => YamlText.ReplaceValue(yaml, column.YamlPath, expression));
 
     /// <summary>Adds a column to a target table, after its last column.</summary>
-    public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) AddColumn(string table, string column, string expression) =>
-        Apply($"targets.{table}.columns", yaml => YamlText.AddValue(yaml, ["targets", table, "columns"], column, expression));
+    public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) AddColumn(TargetColumn column, string expression) =>
+        Apply(column, yaml => YamlText.AddValue(yaml, column.ColumnsPath, column.Column, expression));
 
     /// <summary>Removes a column from a target table.</summary>
-    public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) RemoveColumn(string table, string column) =>
-        Apply($"targets.{table}.columns.{column}", yaml => YamlText.RemoveValue(yaml, ["targets", table, "columns", column]));
+    public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) RemoveColumn(TargetColumn column) =>
+        Apply(column, yaml => YamlText.RemoveValue(yaml, column.YamlPath));
 
-    /// <summary>Applies an edit to the mapping's text, runs it, and writes it only if the onboarding still fits.</summary>
-    private (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) Apply(string path, Func<string, string> edit)
+    /// <summary>
+    /// What the onboarding would give with a column filled by <paramref name="expression"/>, written nowhere: the
+    /// workbench shows it while a person types. A column the mapping does not have yet is previewed as added.
+    /// </summary>
+    public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) Preview(TargetColumn column, string expression) =>
+        Apply(column, yaml => column.IsIn(yaml)
+            ? YamlText.ReplaceValue(yaml, column.YamlPath, expression)
+            : YamlText.AddValue(yaml, column.ColumnsPath, column.Column, expression), write: false);
+
+    /// <summary>Applies an edit to the mapping's text, runs it, and writes it only if the onboarding still fits (and only when asked to).</summary>
+    private (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) Apply(TargetColumn column, Func<string, string> edit, bool write = true)
     {
         lock (_gate)
         {
@@ -48,7 +57,7 @@ public sealed class WorkbenchSession(string onboardingPath, string? connection, 
             }
             catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException)
             {
-                return (null, [new BlueprintDiagnostic(ex is KeyNotFoundException ? "COLUMN_NOT_FOUND" : "COLUMN_EDIT_REFUSED", path, ex.Message)]);
+                return (null, [new BlueprintDiagnostic(ex is KeyNotFoundException ? "COLUMN_NOT_FOUND" : "COLUMN_EDIT_REFUSED", column.ToString(), ex.Message)]);
             }
 
             var view = Build(inputs with { MappingYaml = changed });
@@ -57,7 +66,11 @@ public sealed class WorkbenchSession(string onboardingPath, string? connection, 
                 return (null, view.Problems);
             }
 
-            File.WriteAllText(inputs.MappingPath!, changed);
+            if (write)
+            {
+                File.WriteAllText(inputs.MappingPath!, changed);
+            }
+
             return (view, []);
         }
     }

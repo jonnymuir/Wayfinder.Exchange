@@ -131,6 +131,64 @@ public sealed class WorkbenchTests : IAsyncDisposable
         (await File.ReadAllTextAsync(MappingFile)).Should().Be(before);
     }
 
+    private Task<HttpResponseMessage> PreviewAsync(TargetColumn column, string expression) =>
+        _client.PostAsJsonAsync($"/api/tables/{column.Table}/columns/{column.Column}/preview", new { expression });
+
+    private static string? Sample(JsonElement table, string column) => table.GetProperty("samples")[0].GetProperty("values").GetProperty(column).GetString();
+
+    [Fact]
+    public async Task A_preview_shows_what_an_expression_would_give_and_writes_nothing()
+    {
+        var before = await File.ReadAllTextAsync(MappingFile);
+
+        var preview = await PreviewAsync(new("addresses", "postcode"), "lower(postcode)");
+
+        preview.StatusCode.Should().Be(HttpStatusCode.OK);
+        var previewed = Table(await preview.Content.ReadFromJsonAsync<JsonElement>(), "addresses");
+        Sample(previewed, "postcode").Should().Be(Sample(previewed, "postcode")!.ToLowerInvariant()).And.NotBe(Sample(Table(await StateAsync(), "addresses"), "postcode"));
+        (await File.ReadAllTextAsync(MappingFile)).Should().Be(before);
+    }
+
+    [Fact]
+    public async Task A_preview_of_a_column_the_mapping_does_not_have_yet_shows_it_as_added()
+    {
+        var preview = await PreviewAsync(new("people", "nickname"), "upper(firstName)");
+
+        var people = Table(await preview.Content.ReadFromJsonAsync<JsonElement>(), "people");
+        Sample(people, "nickname").Should().Be(Sample(people, "first_name")!.ToUpperInvariant());
+        Table(await StateAsync(), "people").GetProperty("columns").EnumerateArray().Should().NotContain(c => c.GetProperty("name").GetString() == "nickname");
+    }
+
+    [Theory]
+    [InlineData("upper(nosuch)", "nosuch")]
+    [InlineData("town(", "TARGET_EXPRESSION_INVALID")]
+    public async Task A_preview_of_an_expression_that_does_not_fit_says_why(string expression, string why)
+    {
+        var preview = await PreviewAsync(new("addresses", "town"), expression);
+
+        (await preview.Content.ReadAsStringAsync()).Should().Contain(why);
+        preview.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Each_table_offers_the_names_its_columns_can_use_for_the_expression_editor()
+    {
+        var choices = Table(await StateAsync(), "addresses").GetProperty("choices").EnumerateArray()
+            .Select(c => $"{c.GetProperty("kind").GetString()} {c.GetProperty("name").GetString()}").ToList();
+
+        choices.Should().Contain(["Field postcode", "ParentField members.surname", "Constant clubId", "Reference people(memberNo)"]);
+    }
+
+    [Fact]
+    public async Task The_page_loads_wayfinders_expression_editor_which_the_workbench_serves_itself()
+    {
+        (await _client.GetStringAsync($"/?token={Token}")).Should().Contain("<script type=\"module\" src=\"/wayfinder-expression-editor.js\">");
+        var editor = await _client.GetAsync("/wayfinder-expression-editor.js");
+
+        editor.Content.Headers.ContentType!.MediaType.Should().Be("text/javascript");
+        (await editor.Content.ReadAsStringAsync()).Should().Contain("wayfinder-calculation-expression-editor");
+    }
+
     [Fact]
     public async Task Only_this_machine_with_the_token_can_use_it()
     {

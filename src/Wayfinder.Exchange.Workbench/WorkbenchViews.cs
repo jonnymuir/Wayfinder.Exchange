@@ -64,7 +64,8 @@ internal static class WorkbenchViews
         return new TableView(
             result.Table, table.From, table.Key, idText, result.Rows.Count, result.Rows.Count(r => r.WouldLoad), columns,
             [.. schema?.Columns.Where(c => c.Required && !filled.Contains(c.Name)).Select(c => c.Name) ?? []],
-            [.. result.Rows.Take(SampleCount).Select(row => SampleRows.Of(row, table, profile, run))]);
+            [.. result.Rows.Take(SampleCount).Select(row => SampleRows.Of(row, table, profile, run))],
+            ColumnChoices.For(result.Table, profile, run.Mapping, run.Onboarding));
     }
 
     private static List<IssueRow> Issues(OnboardingResult result)

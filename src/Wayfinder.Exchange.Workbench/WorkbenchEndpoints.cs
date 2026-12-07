@@ -29,6 +29,7 @@ public static class WorkbenchEndpoints
     {
         ["/app.js"] = "text/javascript",
         ["/app.css"] = "text/css",
+        ["/wayfinder-expression-editor.js"] = "text/javascript",
     };
 
     public static void MapWorkbench(this WebApplication app, WorkbenchSession session, string token)
@@ -62,9 +63,10 @@ public static class WorkbenchEndpoints
 
         app.MapGet("/api/state", () => Results.Json(session.View(), Json));
         app.MapPost("/api/run", () => Results.Json(session.View(), Json));
-        app.MapPut("/api/tables/{table}/columns/{column}", (string table, string column, ColumnEdit edit) => Answer(session.SetColumn(table, column, edit.Expression)));
-        app.MapPost("/api/tables/{table}/columns", (string table, NewColumn column) => Answer(session.AddColumn(table, column.Name, column.Expression)));
-        app.MapDelete("/api/tables/{table}/columns/{column}", (string table, string column) => Answer(session.RemoveColumn(table, column)));
+        app.MapPut("/api/tables/{table}/columns/{column}", (string table, string column, ColumnEdit edit) => Answer(session.SetColumn(new(table, column), edit.Expression)));
+        app.MapPost("/api/tables/{table}/columns", (string table, NewColumn column) => Answer(session.AddColumn(new(table, column.Name), column.Expression)));
+        app.MapDelete("/api/tables/{table}/columns/{column}", (string table, string column) => Answer(session.RemoveColumn(new(table, column))));
+        app.MapPost("/api/tables/{table}/columns/{column}/preview", (string table, string column, ColumnEdit edit) => Answer(session.Preview(new(table, column), edit.Expression)));
     }
 
     private static IResult Answer((WorkbenchView? View, IReadOnlyList<Wayfinder.Exchange.Blueprints.BlueprintDiagnostic> Problems) outcome) =>
