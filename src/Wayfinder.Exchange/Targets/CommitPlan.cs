@@ -22,6 +22,13 @@ public sealed record PlannedRecord(
 /// </summary>
 public sealed record CommitPlan(IReadOnlyList<PlannedRecord> Records, int HeldAggregates)
 {
+    /// <summary>The same records as a plan read record set by record set, in the order each record set first appears.</summary>
+    public PlanRecords Stream()
+    {
+        var sets = Records.Select(r => r.RecordSet).Distinct(StringComparer.Ordinal).ToList();
+        return new PlanRecords(sets, set => Records.Where(r => r.RecordSet == set), Records.Count, HeldAggregates);
+    }
+
     public static CommitPlan From(MappingBlueprint blueprint, SimulationResult result)
     {
         ArgumentNullException.ThrowIfNull(blueprint);
@@ -61,4 +68,24 @@ public sealed record CommitPlan(IReadOnlyList<PlannedRecord> Records, int HeldAg
         positions[parentKey] = positions.GetValueOrDefault(parentKey) + 1;
         return $"{parentKey}/{positions[parentKey]}";
     }
+}
+
+/// <summary>
+/// What a commit would write, read record set by record set as it is written rather than held, so a load of
+/// any size never holds its records: the record sets in write order, each one's records, how many records in
+/// all, and how many aggregates are held.
+/// </summary>
+public sealed class PlanRecords(IReadOnlyList<string> recordSets, Func<string, IEnumerable<PlannedRecord>> records, int count, int heldAggregates)
+{
+    public IReadOnlyList<string> RecordSets { get; } = recordSets;
+
+    public int Count { get; } = count;
+
+    public int HeldAggregates { get; } = heldAggregates;
+
+    /// <summary>One record set's records, in order, read as they are enumerated.</summary>
+    public IEnumerable<PlannedRecord> Of(string recordSet) => records(recordSet);
+
+    /// <summary>Every record, record set by record set.</summary>
+    public IEnumerable<PlannedRecord> All() => RecordSets.SelectMany(Of);
 }

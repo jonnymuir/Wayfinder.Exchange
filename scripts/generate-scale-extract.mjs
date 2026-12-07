@@ -7,6 +7,7 @@
 //     [--tables 5] [--rows 2] [--error-every 0]
 //
 // --error-every N gives every Nth member an unknown grade code, so its whole aggregate is held.
+// The folder's schema.sql creates the new system's tables, to measure a load against SQL Server.
 import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -134,6 +135,19 @@ ${history.map((name) => `  ${name}:
   - { on: payments, code: AMOUNT_NOT_POSITIVE, assert: "amount > 0", message: A payment must be more than zero. }
   - { on: memberships, code: JOINED_BEFORE_BORN, assert: "joined_on > people.date_of_birth", message: The member joined before they were born. }
 `);
+
+writeFileSync(join(folder, 'schema.sql'), `-- The new system's tables for the synthetic extract, to measure a load against SQL Server.
+CREATE TABLE people (id uniqueidentifier NOT NULL PRIMARY KEY, club_id int NOT NULL, member_number nvarchar(10) NOT NULL UNIQUE,
+  first_name nvarchar(50) NOT NULL, last_name nvarchar(50) NOT NULL, date_of_birth date NOT NULL, email nvarchar(200) NULL);
+CREATE TABLE memberships (id int IDENTITY PRIMARY KEY, person_id uniqueidentifier NOT NULL UNIQUE REFERENCES people(id),
+  grade nvarchar(20) NOT NULL, joined_on date NOT NULL);
+CREATE TABLE addresses (id int IDENTITY PRIMARY KEY, person_id uniqueidentifier NOT NULL UNIQUE REFERENCES people(id),
+  line1 nvarchar(100) NOT NULL, town nvarchar(50) NOT NULL, postcode nvarchar(10) NOT NULL);
+CREATE TABLE payments (id int IDENTITY PRIMARY KEY, person_id uniqueidentifier NOT NULL REFERENCES people(id),
+  receipt_number nvarchar(12) NOT NULL UNIQUE, paid_on date NOT NULL, amount decimal(10,2) NOT NULL, method nvarchar(20) NOT NULL);
+${history.map((name) => `CREATE TABLE ${name} (ref nvarchar(12) NOT NULL PRIMARY KEY, person_id uniqueidentifier NOT NULL REFERENCES people(id),
+  on_date date NOT NULL, value decimal(12,2) NOT NULL, note nvarchar(50) NULL, code nvarchar(10) NULL);
+`).join('')}`);
 
 const files = ['members', 'addresses', 'payments', ...history];
 writeFileSync(join(onboarding, 'onboarding.yaml'), `key: synthetic

@@ -23,18 +23,19 @@ public static class OnboardingLoad
     public static TargetOutcome Apply(OnboardingRun run, string connectionString, bool load, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(run);
-        return Apply(new LoadInputs(run.Mapping, run.Onboarding, run.Record, run.Plan), connectionString, load, at);
+        return Apply(new LoadInputs(run.Mapping, run.Onboarding, run.Record, run.Plan.Stream(), () => AuditLog.PlanHash(run.Plan.Records)), connectionString, load, at);
     }
 
     /// <summary>Loads a run kept on disk, as <see cref="Apply(OnboardingRun, string, bool, DateTimeOffset)"/> loads one held in memory.</summary>
     public static TargetOutcome Apply(OnboardingRunOnDisk run, string connectionString, bool load, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(run);
-        return Apply(new LoadInputs(run.Mapping, run.Onboarding, run.Record, run.Plan()), connectionString, load, at);
+        var plan = run.Plan();
+        return Apply(new LoadInputs(run.Mapping, run.Onboarding, run.Record, plan, () => AuditLog.PlanHash(plan.All())), connectionString, load, at);
     }
 
     /// <summary>What a load needs from a run.</summary>
-    private sealed record LoadInputs(OnboardingMapping Mapping, OnboardingDefinition Onboarding, RunRecord Record, CommitPlan Plan);
+    private sealed record LoadInputs(OnboardingMapping Mapping, OnboardingDefinition Onboarding, RunRecord Record, PlanRecords Plan, Func<string> PlanHash);
 
     private static TargetOutcome Apply(LoadInputs run, string connectionString, bool load, DateTimeOffset at)
     {
@@ -42,7 +43,7 @@ public static class OnboardingLoad
         var record = run.Record;
         var lineage = new BatchLineage(BatchId(record), record.Mapping.Key, record.Mapping.Version, record.Mapping.Hash, record.ExtractHash, at);
         var (diff, receipt, afterLoad) = target.Apply(
-            run.Plan,
+            new PlanToWrite(run.Plan, run.PlanHash),
             load ? lineage : null,
             (connection, transaction) => AfterLoadChecks.Run(connection, transaction, run.Onboarding.AfterLoad),
             (written, checks) => record.Passed && written.Problems.Count == 0 && checks.All(check => check.Passed));

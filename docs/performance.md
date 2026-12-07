@@ -66,9 +66,12 @@ The rows are kept in a new folder in the system's temporary folder, readable onl
 running the CLI. They are the extract's own data, so they stay on that machine, and the folder is
 removed when the run ends.
 
-Three things still hold a whole run in memory:
+A load into SQL Server reads the rows a run would write table by table, staging them 50,000 at a time
+and looking up foreign keys in the database ([SQL Server target](sql-server-target.md#how-a-commit-is-written)).
+Loading the 1,000,000 target rows of the 960,000-row extract peaked at 410MB in the CLI.
+
+Two things still hold a whole run in memory:
 - The [workbench](workbench.md) and the MCP tools run in memory, as their extracts are samples.
-- A load into SQL Server builds its list of rows to write in memory.
 - `compare` reads both runs' `result.json` whole.
 
 ## Limits

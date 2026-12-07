@@ -56,8 +56,8 @@ public sealed class OnboardingRunOnDisk : IDisposable
     /// <summary>Writes the result, exactly as <see cref="OnboardingResult.ToJson"/> gives it, a row at a time.</summary>
     public void WriteResult(Stream stream) => ResultWriter.Write(stream, _parts.Onboarding.Key, _parts.Sources, _parts.Targets);
 
-    /// <summary>The rows a load would write.</summary>
-    public CommitPlan Plan() => _parts.Targets.Plan();
+    /// <summary>The rows a load would write, read table by table as they are written.</summary>
+    public PlanRecords Plan() => _parts.Targets.Planned();
 
     public void Dispose() => _parts.Dispose();
 }

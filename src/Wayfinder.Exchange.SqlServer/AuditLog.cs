@@ -1,7 +1,4 @@
-using System.Data;
-using System.Globalization;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using Wayfinder.Exchange.Targets;
@@ -56,9 +53,13 @@ internal sealed class AuditLog(string schema)
                 $"Batch {batchId} was already committed with different records; a batch id is committed once.")]);
     }
 
+    /// <summary>
+    /// Records a committed batch: its lineage and receipt, and from each record set's staging table a lineage row
+    /// for every record it inserted or updated.
+    /// </summary>
     public void Write(
         SqlConnection connection, SqlTransaction transaction, BatchLineage lineage, string planHash, CommitReceipt receipt,
-        IEnumerable<(PlannedRecord Record, char Change)> changes)
+        IEnumerable<(string RecordSet, string Stage)> stages)
     {
         using (var command = connection.CreateCommand())
         {
@@ -75,32 +76,49 @@ internal sealed class AuditLog(string schema)
             command.ExecuteNonQuery();
         }
 
-        var rows = new DataTable { Locale = CultureInfo.InvariantCulture };
-        foreach (var name in new[] { "batch_id", "record_set", "row_key", "change", "source_row", "corrections" })
+        foreach (var (recordSet, stage) in stages)
         {
-            rows.Columns.Add(name, typeof(string));
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandTimeout = 0;
+            command.CommandText =
+                $"INSERT INTO {Lineage} (batch_id, record_set, row_key, change, source_row, corrections) " +
+                $"SELECT @id, @set, [{StagedRows.KeyColumn}], CASE [__state] WHEN {StagedRecordSet.New} THEN 'I' ELSE 'U' END, " +
+                $"[{StagedRows.SourceColumn}], [{StagedRows.CorrectionsColumn}] FROM {stage} WHERE [__state] IN ({StagedRecordSet.New}, {StagedRecordSet.Changed})";
+            command.Parameters.AddWithValue("@id", lineage.BatchId);
+            command.Parameters.AddWithValue("@set", recordSet);
+            command.ExecuteNonQuery();
         }
-
-        foreach (var (record, change) in changes)
-        {
-            rows.Rows.Add(lineage.BatchId, record.RecordSet, record.Key, change.ToString(), record.SourceRow, JsonSerializer.Serialize(record.Corrections));
-        }
-
-        using var copy = new SqlBulkCopy(connection, SqlBulkCopyOptions.Default, transaction) { DestinationTableName = Lineage, BulkCopyTimeout = 0 };
-        copy.WriteToServer(rows);
     }
 
-    /// <summary>A hash of exactly what a plan writes, so a replayed batch id can be told apart from a reused one.</summary>
-    public static string PlanHash(CommitPlan plan)
+    /// <summary>
+    /// A hash of exactly what a plan writes, so a replayed batch id can be told apart from a reused one. It is
+    /// taken a record at a time, over the same JSON as the whole list of records serialized at once.
+    /// </summary>
+    public static string PlanHash(IEnumerable<PlannedRecord> records)
     {
-        var records = plan.Records.Select(record => new
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData("["u8);
+        var first = true;
+        foreach (var record in records)
         {
-            record.RecordSet,
-            record.Key,
-            Values = new SortedDictionary<string, object?>(record.Values.ToDictionary(), StringComparer.Ordinal),
-            record.SourceRow,
-            record.Corrections,
-        });
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(records))));
+            if (!first)
+            {
+                hash.AppendData(","u8);
+            }
+
+            first = false;
+            hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                record.RecordSet,
+                record.Key,
+                Values = new SortedDictionary<string, object?>(record.Values.ToDictionary(), StringComparer.Ordinal),
+                record.SourceRow,
+                record.Corrections,
+            }));
+        }
+
+        hash.AppendData("]"u8);
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 }

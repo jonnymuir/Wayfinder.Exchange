@@ -133,6 +133,51 @@ public class SqlServerTargetTests(SqlServerContainer sql)
     }
 
     [Fact]
+    public void A_foreign_key_matches_only_the_exact_text_of_its_key()
+    {
+        var (target, _) = NewTarget();
+        var lowered = Plan.Records.First(r => r.RecordSet == "salaries") with { Key = "m000001/9" };
+        var plan = Plan with { Records = [.. Plan.Records, lowered] };
+
+        target.Diff(plan).Problems.Should().ContainSingle().Which.Message.Should().Be("'m000001' in member_id matches no member_ref in dbo.members.");
+    }
+
+    [Fact]
+    public void Records_staged_a_few_at_a_time_commit_exactly_as_records_staged_at_once()
+    {
+        var (target, db) = NewTarget();
+        var batchSize = StagedRows.BatchSize;
+        StagedRows.BatchSize = 2;
+        try
+        {
+            var receipt = target.Commit(Plan, Lineage("batch-1"));
+
+            receipt.Diff.RecordSets.Should().BeEquivalentTo([new RecordSetDiff("members", 3, 0, 0, 0), new RecordSetDiff("salaries", 4, 0, 0, 0)]);
+            (Count(db, "dbo.members"), Count(db, "dbo.salaries"), Count(db, "exchange.row_lineage")).Should().Be((3, 4, 7));
+        }
+        finally
+        {
+            StagedRows.BatchSize = batchSize;
+        }
+    }
+
+    [Fact]
+    public void A_plans_hash_taken_a_record_at_a_time_is_the_hash_of_the_whole_plan_at_once()
+    {
+        var whole = System.Text.Json.JsonSerializer.Serialize(Plan.Records.Select(record => new
+        {
+            record.RecordSet,
+            record.Key,
+            Values = new SortedDictionary<string, object?>(record.Values.ToDictionary(), StringComparer.Ordinal),
+            record.SourceRow,
+            record.Corrections,
+        }));
+
+        AuditLog.PlanHash(Plan.Records).Should().Be(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(whole))));
+        AuditLog.PlanHash([]).Should().Be(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("[]"u8)));
+    }
+
+    [Fact]
     public async Task The_schema_lists_each_bound_tables_columns_and_which_need_a_value()
     {
         var (_, db) = NewTarget();

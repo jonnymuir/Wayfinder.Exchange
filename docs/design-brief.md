@@ -306,9 +306,9 @@ named up front:
 3. **SQL exports.** Which shape do incumbents send: CSV from `bcp` or a query tool (already read),
    a `.bak`, or `INSERT` scripts? Build the reader for the first real one.
 4. **Scale.** The CLI's `run` reads an extract a row at a time and keeps its rows on disk, holding in
-   memory only the keys and rows that other rows look up ([performance](performance.md)). The
-   workbench and MCP tools still run in memory, a load into SQL Server builds its rows in memory,
-   and `compare` reads both results whole.
+   memory only the keys and rows that other rows look up, and loads SQL Server a batch at a time
+   ([performance](performance.md)). The workbench and MCP tools still run in memory, and `compare`
+   reads both results whole.
 5. **Wayfinder's support-system catalog** is process-wide and fixed at startup, with a capability
    per mapping blueprint. That suits a reference app and a recurring feed; it is revisited only if
    onboarding through Wayfinder needs blueprints published at run time.

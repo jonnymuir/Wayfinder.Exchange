@@ -84,24 +84,25 @@ internal sealed class TargetRows(IReadOnlySet<string> sourceHeld) : IDisposable
     /// <summary>The rows a load would write, table by table in write order, and how many aggregates are held.</summary>
     public Targets.CommitPlan Plan()
     {
-        var records = new List<Targets.PlannedRecord>();
-        var held = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var table in Tables)
+        var planned = Planned();
+        return new([.. planned.All()], planned.HeldAggregates);
+    }
+
+    /// <summary>The same rows as <see cref="Plan"/>, read table by table as a load writes them.</summary>
+    public Targets.PlanRecords Planned()
+    {
+        var (count, held) = (0, new HashSet<string>(StringComparer.Ordinal));
+        foreach (var row in Tables.SelectMany(Rows))
         {
-            foreach (var row in Rows(table))
+            count += row.WouldLoad ? 1 : 0;
+            if (row.Status == RowStatus.Held)
             {
-                if (row.WouldLoad)
-                {
-                    records.Add(new Targets.PlannedRecord(table, row.Key, row.Values, row.SourceRow, row.Corrections));
-                }
-                else if (row.Status == RowStatus.Held)
-                {
-                    held.Add(row.AggregateKey!);
-                }
+                held.Add(row.AggregateKey!);
             }
         }
 
-        return new Targets.CommitPlan(records, held.Count);
+        return new Targets.PlanRecords([.. Tables], table => Rows(table).Where(row => row.WouldLoad)
+            .Select(row => new Targets.PlannedRecord(table, row.Key, row.Values, row.SourceRow, row.Corrections)), count, held.Count);
     }
 
     public void Dispose() => _tables.ForEach(t => t.Rows.Dispose());
