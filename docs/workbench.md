@@ -24,6 +24,12 @@ made in an editor, by an agent through MCP, or by git show up when you choose **
 - **Issues:** every row that would not load, with its source row and each reason.
 - **Extract:** each file's columns, how they are read, and whether the mapping reads them.
 
+With `--target-env`, a mapping that disagrees with the new system's schema (a required column nothing
+fills, a column the database does not have) still opens: the problems are listed at the top of the
+overview, the onboarding is shown as not passed, and you can fix them here, by adding the missing column
+say. Any other problem, one that stops the onboarding running at all, is listed on its own until it is
+fixed in the files.
+
 ## Changing a mapping
 
 Edit what fills a column and press Enter, **Remove** a column, or **Add a column** under a table (its name
