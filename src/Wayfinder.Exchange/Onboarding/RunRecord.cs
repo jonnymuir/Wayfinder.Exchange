@@ -61,7 +61,7 @@ public sealed record RunRecord(
             new UsedFile(inputs.Onboarding.Key, inputs.Onboarding.Version, MappingBlueprintYaml.Hash(inputs.Text.OnboardingYaml)),
             new UsedFile(inputs.Mapping.Key, inputs.Mapping.Version, MappingBlueprintYaml.Hash(inputs.Text.MappingYaml)),
             new UsedFile(inputs.Profile.Key, inputs.Profile.Version, MappingBlueprintYaml.Hash(inputs.Text.SourceYaml)),
-            new SortedDictionary<string, string>(inputs.Text.Files.ToDictionary(f => f.Name, f => f.Snapshot.SourceFileHash), StringComparer.Ordinal),
+            new SortedDictionary<string, string>(inputs.Text.Files.ToDictionary(f => f.Name, f => f.Hash), StringComparer.Ordinal),
             sources.SourceFileHash,
             inputs.RanAt,
             sources.Status,

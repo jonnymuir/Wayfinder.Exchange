@@ -23,17 +23,19 @@ internal sealed record WorkspaceFolder(DirectoryInfo Root)
 
     public FileInfo Resolve(FileInfo relativeTo, string path) => new(WorkspacePaths.Check(Root, Path.Combine(relativeTo.DirectoryName!, path), path));
 
-    public IReadOnlyList<ExtractFile> Extract(FileInfo onboardingFile, OnboardingDefinition onboarding) =>
-        [.. onboarding.Files.OrderBy(f => f.Key, StringComparer.Ordinal).Select(file => new ExtractFile(file.Key, Read(Resolve(onboardingFile, file.Value))))];
+    /// <summary>
+    /// An onboarding's own extract is the operator's, not an upload, so it may have any number of rows and be
+    /// any size: it is read a row at a time. The limits on columns and cell length still apply.
+    /// </summary>
+    public static readonly SourceLimits ExtractLimits = SourceLimits.Default with { MaxRows = int.MaxValue, MaxFileBytes = long.MaxValue };
 
-    private static RawBatchSnapshot Read(FileInfo file)
+    public IReadOnlyList<ExtractFile> Extract(FileInfo onboardingFile, OnboardingDefinition onboarding) =>
+        [.. onboarding.Files.OrderBy(f => f.Key, StringComparer.Ordinal).Select(file => Read(file.Key, Resolve(onboardingFile, file.Value)))];
+
+    private static ExtractFile Read(string name, FileInfo file) => file.Extension.ToUpperInvariant() switch
     {
-        using var stream = file.OpenRead();
-        return file.Extension.ToUpperInvariant() switch
-        {
-            ".CSV" => CsvSourceReader.Read(stream),
-            ".TSV" => CsvSourceReader.Read(stream, '\t'),
-            _ => throw new SourceReadException("UNSUPPORTED_FILE_TYPE", $"'{file.Name}': an extract file is .csv or .tsv."),
-        };
-    }
+        ".CSV" => ExtractFile.Read(name, file, ',', ExtractLimits),
+        ".TSV" => ExtractFile.Read(name, file, '\t', ExtractLimits),
+        _ => throw new SourceReadException("UNSUPPORTED_FILE_TYPE", $"'{file.Name}': an extract file is .csv or .tsv."),
+    };
 }
