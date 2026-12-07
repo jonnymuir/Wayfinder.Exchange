@@ -96,10 +96,18 @@ function countFailing(checks) {
     + checks.examples.filter(e => !e.passed).length;
 }
 
+function problemList() {
+  if (view.problems.length === 0) return null;
+  return el('div', { class: 'warning' },
+    el('strong', {}, 'The mapping does not fit the new system yet'),
+    el('ul', {}, view.problems.map(p => el('li', {}, el('code', {}, p.code), ` ${p.message}`))));
+}
+
 function overview() {
   const unused = view.sources.flatMap(s => s.columns.filter(c => !c.used).map(c => `${s.file}.${c.name}`));
   const unfilled = view.tables.flatMap(t => t.unfilledRequired.map(c => `${t.table}.${c}`));
   return [
+    problemList(),
     el('h2', {}, 'From the extract to the new system'),
     el('div', { class: 'flow' },
       el('div', { class: 'column' }, el('h3', {}, 'Extract'), view.sources.map(s => el('div', { class: 'box' }, el('strong', {}, s.file), el('span', {}, `${s.rows} rows`)))),

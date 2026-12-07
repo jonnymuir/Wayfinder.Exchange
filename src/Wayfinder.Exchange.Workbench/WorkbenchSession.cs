@@ -62,12 +62,23 @@ public sealed class WorkbenchSession(string onboardingPath, string? connection, 
         }
     }
 
+    /// <summary>Problems with the mapping against the new system's schema, which can be fixed in the workbench itself.</summary>
+    private static readonly HashSet<string> SchemaCodes = new(["TARGET_TABLE_NOT_IN_SCHEMA", "TARGET_COLUMN_NOT_IN_SCHEMA", "TARGET_REQUIRED_COLUMN_UNFILLED", "TARGET_ID_MISMATCH"], StringComparer.Ordinal);
+
     private WorkbenchView Build(OnboardingInputs inputs)
     {
+        DatabaseSchema? schema = null;
         try
         {
-            var schema = connection is null ? null : OnboardingLoad.ReadSchema(connection, WorkspaceYaml.Deserialize<OnboardingMapping>(inputs.MappingYaml, "mapping"));
+            schema = connection is null ? null : OnboardingLoad.ReadSchema(connection, WorkspaceYaml.Deserialize<OnboardingMapping>(inputs.MappingYaml, "mapping"));
             return WorkbenchViews.Of(inputs, OnboardingRunner.Run(inputs, clock, schema: schema), schema);
+        }
+        catch (InvalidOnboardingException ex) when (schema is not null && ex.Diagnostics.All(d => SchemaCodes.Contains(d.Code)))
+        {
+            // Only the schema disagrees, such as a required column nothing fills: run without it, so the
+            // tables show and the problem can be fixed here, and list the problems above them.
+            var view = WorkbenchViews.Of(inputs, OnboardingRunner.Run(inputs, clock), schema);
+            return view with { Onboarding = view.Onboarding with { Passed = false }, Problems = [.. ex.Diagnostics, .. view.Problems] };
         }
         catch (InvalidOnboardingException ex)
         {
