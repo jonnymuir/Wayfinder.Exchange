@@ -132,6 +132,27 @@ public static class OnboardingRunner
         return new Parts(mapping, onboarding, sources, targets, record, folder);
     }
 
+    /// <summary>
+    /// The problems with an onboarding's three files, found without reading its extract: the source profile, the
+    /// mapping against it, and the onboarding against both. None when they fit.
+    /// </summary>
+    public static IReadOnlyList<BlueprintDiagnostic> Check(OnboardingInputs inputs)
+    {
+        try
+        {
+            Parse(inputs, schema: null);
+            return [];
+        }
+        catch (InvalidSourceProfileException ex)
+        {
+            return ex.Diagnostics;
+        }
+        catch (InvalidOnboardingException ex)
+        {
+            return ex.Diagnostics;
+        }
+    }
+
     /// <summary>Reads the three files, compiles the source profile, and validates all three together.</summary>
     private static (OnboardingDefinition, OnboardingMapping, SourceProfile, MappingBlueprint) Parse(OnboardingInputs inputs, DatabaseSchema? schema)
     {

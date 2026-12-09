@@ -49,8 +49,9 @@ row. "Which approved version of the rules made this row?" then has an exact answ
 
 **Every pull request is checked without data.** CI runs a check that needs no extract: the three files
 read and validate, every expression compiles against the mapping and the new system's columns, and a
-policy fails a pull request that adds a data file or a value shaped like a real National Insurance
-number. If the repository keeps a small synthetic sample, the worked examples run against it too.
+policy fails a pull request that adds a data file, or a value shaped like a real National Insurance
+number to a source profile or mapping. If the repository keeps a small synthetic sample, the worked
+examples run against it too.
 
 **Two repositories, split by reuse.** The workspace's files are already split by what each is reused for.
 A source profile and a mapping describe an incumbent's export format and the new system's schema, with
