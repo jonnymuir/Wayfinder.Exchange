@@ -74,3 +74,9 @@ form.override .note { width: 100%; margin: 0; }
 form.override input { font: inherit; padding: 4px 6px; border: 2px solid var(--ink); }
 form.override input.reason { flex: 1; min-width: 280px; }
 form.override button { background: var(--good); color: #fff; border: 0; padding: 6px 14px; box-shadow: 0 2px 0 #002d18; }
+form.find { display: flex; gap: 8px; margin-bottom: 12px; }
+form.find input { font: 16px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 4px 8px; border: 2px solid var(--ink); }
+form.find button { background: var(--good); color: #fff; border: 0; padding: 6px 14px; box-shadow: 0 2px 0 #002d18; }
+table.member th[scope="row"] { white-space: nowrap; }
+button.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; font: inherit; }
+td.overridden { background: #fff4d3; box-shadow: inset 3px 0 0 #594d00; }

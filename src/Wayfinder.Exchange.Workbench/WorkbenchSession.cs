@@ -57,6 +57,60 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
         }
     }
 
+    /// <summary>
+    /// One member by business key: their rows in every file and every table, with what each value was made from;
+    /// null when the extract, or the sample of a large one, has no such member.
+    /// </summary>
+    public MemberView? Member(string key)
+    {
+        lock (_gate)
+        {
+            var inputs = Read();
+            return RunOf(inputs) is { } run ? new WorkbenchMember(run, Profile(inputs)).Find(key) : null;
+        }
+    }
+
+    /// <summary>
+    /// Adds a worked example of a member that loads, holding every value they load as, and runs again. It is written only
+    /// when the onboarding still fits; a name already used is refused.
+    /// </summary>
+    public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) MakeExample(string key, string name)
+    {
+        lock (_gate)
+        {
+            var inputs = Read();
+            var (yaml, refused) = WorkbenchExample.Add(inputs, RunOf(inputs), key, name);
+            if (refused is not null)
+            {
+                return (null, [refused]);
+            }
+
+            var view = Build(inputs with { OnboardingYaml = yaml! }).View;
+            if (view.Tables.Count == 0)
+            {
+                return (null, view.Problems);
+            }
+
+            File.WriteAllText(settings.OnboardingPath, yaml);
+            return (view, []);
+        }
+    }
+
+    /// <summary>The onboarding run as the workbench runs it (a sample of a large extract), or null when it does not fit.</summary>
+    private OnboardingRun? RunOf(OnboardingInputs inputs)
+    {
+        try
+        {
+            return OnboardingRunner.Run(_samples.For(inputs).Run, clock);
+        }
+        catch (Exception ex) when (ex is InvalidOnboardingException or InvalidSourceProfileException or WorkspaceYamlException)
+        {
+            return null;
+        }
+    }
+
+    private static SourceProfile Profile(OnboardingInputs inputs) => WorkspaceYaml.Deserialize<SourceProfile>(inputs.SourceYaml, "source profile");
+
     /// <summary>The files the onboarding reads, as they are on disk, with the last run's problems on their lines.</summary>
     public IReadOnlyList<WorkbenchFile> Files()
     {

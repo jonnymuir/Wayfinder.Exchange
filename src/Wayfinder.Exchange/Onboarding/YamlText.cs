@@ -11,7 +11,7 @@ namespace Wayfinder.Exchange.Onboarding;
 /// </summary>
 public static partial class YamlText
 {
-    [GeneratedRegex(@"^[A-Za-z_(][A-Za-z0-9_ (),.+*/<>=!-]*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[A-Za-z_(][A-Za-z0-9_ (),.+*/<>=!@-]*$", RegexOptions.CultureInvariant)]
     private static partial Regex Plain();
 
     /// <summary>One key with a single value: where its key starts, where its value is, and whether its mapping is written in flow style.</summary>
@@ -62,6 +62,10 @@ public static partial class YamlText
         return string.Concat(yaml.AsSpan(0, at), $"\n{indent}{Quote(key)}: {Quote(value)}", yaml.AsSpan(at));
     }
 
+    /// <summary>A whole or decimal number, such as a club id of 42: read as text into the files' models, so it stays plain.</summary>
+    [GeneratedRegex(@"^-?[0-9]+(\.[0-9]+)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex Number();
+
     /// <summary>A day as the workspace's files write it, such as an override's <c>on: 2026-11-30</c>; read as text, so it stays plain.</summary>
     [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}$", RegexOptions.CultureInvariant)]
     private static partial Regex IsoDate();
@@ -71,7 +75,7 @@ public static partial class YamlText
 
     /// <summary>A value as YAML: plain when it is safely plain, otherwise double-quoted.</summary>
     public static string Quote(string value) =>
-        IsoDate().IsMatch(value) || (Plain().IsMatch(value) && !value.EndsWith(' ') && !Reserved.Contains(value)) ? value : $"\"{value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
+        IsoDate().IsMatch(value) || Number().IsMatch(value) || (Plain().IsMatch(value) && !value.EndsWith(' ') && !Reserved.Contains(value)) ? value : $"\"{value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
 
     private static Entry Single(string yaml, IReadOnlyList<string> path)
     {

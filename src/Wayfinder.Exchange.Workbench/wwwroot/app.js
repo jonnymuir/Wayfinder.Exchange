@@ -125,6 +125,7 @@ function renderNav() {
     navItem('checks', 'Checks', failing ? `${failing} failing` : 'all hold'),
     navItem('exceptions', 'Exceptions', blocking(view.exceptions) || 'none'),
     navItem('extract', 'Extract'),
+    navItem('member', 'Member', member.shown?.key),
     view.approval ? navItem('approval', 'Approval', approvalState(view.approval)) : null));
 }
 
@@ -137,7 +138,7 @@ function content() {
   if (view.tables.length === 0) return problems();
   if (current.startsWith('table:')) return table(view.tables.find(t => t.table === current.slice(6)));
   if (current === 'approval' && !view.approval) current = 'overview';
-  return { overview, checks, exceptions, extract, approval }[current]();
+  return { overview, checks, exceptions, extract, approval, member: memberPage }[current]();
 }
 
 function problems() {

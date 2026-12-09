@@ -2,6 +2,9 @@ using System.Text.RegularExpressions;
 
 namespace Wayfinder.Exchange.Onboarding;
 
+/// <summary>A key of an item to add: with a single value, or with keys of its own, written as a nested block.</summary>
+public sealed record YamlField(string Key, string? Value, IReadOnlyList<YamlField>? Children = null);
+
 /// <summary>Adds an item to a top-level list in a YAML document's text, leaving everything else exactly as it was.</summary>
 public static partial class YamlList
 {
@@ -12,6 +15,14 @@ public static partial class YamlList
     /// </summary>
     /// <exception cref="InvalidOperationException">The list is written in flow style with items in it.</exception>
     public static string AppendItem(string yaml, string key, IReadOnlyList<(string Key, string Value)> fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        return AppendItem(yaml, key, [.. fields.Select(f => new YamlField(f.Key, f.Value))]);
+    }
+
+    /// <summary>Adds an item whose keys may hold keys of their own, written as nested blocks.</summary>
+    /// <exception cref="InvalidOperationException">The list is written in flow style with items in it.</exception>
+    public static string AppendItem(string yaml, string key, IReadOnlyList<YamlField> fields)
     {
         ArgumentNullException.ThrowIfNull(yaml);
         ArgumentNullException.ThrowIfNull(fields);
@@ -45,6 +56,10 @@ public static partial class YamlList
 
     private static string? TopLevelKey(string line) => TopLevel().Match(line) is { Success: true } match ? match.Groups[1].Value : null;
 
-    private static string Item(string indent, IReadOnlyList<(string Key, string Value)> fields) =>
-        string.Concat(fields.Select((field, i) => $"{indent}{(i == 0 ? "- " : "  ")}{field.Key}: {YamlText.Quote(field.Value)}\n"));
-}
+    private static string Item(string indent, IReadOnlyList<YamlField> fields) =>
+        string.Concat(fields.Select((field, i) => Field($"{indent}{(i == 0 ? "- " : "  ")}", $"{indent}    ", field)));
+
+    /// <summary>One key at its indent: its value on the same line, or its own keys on the lines below, indented further.</summary>
+    private static string Field(string prefix, string childIndent, YamlField field) => field.Children is { } children
+        ? $"{prefix}{field.Key}:\n{string.Concat(children.Select(child => Field(childIndent, $"{childIndent}  ", child)))}"
+        : $"{prefix}{field.Key}: {YamlText.Quote(field.Value ?? "")}\n";}
