@@ -23,7 +23,7 @@
     <ProjectReference Include="../Wayfinder.Exchange.SqlServer/Wayfinder.Exchange.SqlServer.csproj" />
   </ItemGroup>
 
-  <!-- Wayfinder's calculation expression editor, embedded from its package so the workbench serves it itself:
+  <!-- Wayfinder's calculation expression editor and YAML editor, embedded from its package so the workbench serves it itself:
        nothing of Wayfinder.Editor flows on to the workbench's own consumers. -->
   <ItemGroup>
     <PackageReference Include="Wayfinder.Editor" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
@@ -32,6 +32,7 @@
   <ItemGroup>
     <EmbeddedResource Include="wwwroot/**" LogicalName="workbench/%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(PkgWayfinder_Editor)/staticwebassets/dist/wayfinder-expression-editor.js" LogicalName="workbench/wayfinder-expression-editor.js" />
+    <EmbeddedResource Include="$(PkgWayfinder_Editor)/staticwebassets/dist/wayfinder-yaml-editor.js" LogicalName="workbench/wayfinder-yaml-editor.js" />
   </ItemGroup>
 
   <ItemGroup>
