@@ -29,3 +29,11 @@ wayfinder-exchange workbench onboardings/<customer>/onboarding.yaml --extract <f
 
 Every change, an override included, is a pull request, and `.github/workflows/check.yml` checks it without
 data. Name who approves each folder in `.github/CODEOWNERS`.
+
+## Loading
+
+A load loads exactly the run that was approved. Commit the run record of the run the business accepts as
+`onboardings/<customer>/approved-run.json`, in the same pull request as the files it ran, so the reviewers
+approve the numbers and the rules together. Then run `.github/workflows/load.yml` by hand. It runs on a
+runner inside the new system's network, after the `production` environment's approval, and refuses a run
+whose files or extract are not exactly those the approved run record names.

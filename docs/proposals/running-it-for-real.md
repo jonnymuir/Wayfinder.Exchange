@@ -1,7 +1,9 @@
 # Proposal: running an onboarding for real
 
-Status: agreed direction, not yet built. [The plan](#how-we-get-there) is phase 6 of the
-[design brief](../design-brief.md#5-phases). Each step is documented in the guides as it is built.
+Status: agreed, and steps 1 to 3 of [the plan](#how-we-get-there) are built: the tool apart from the data
+([installing](../installing.md)), the workspace repository and approved loads
+([onboarding](../onboarding.md#starting-a-workspace)). Step 4, the workbench, is next. It is phase 6 of the
+[design brief](../design-brief.md#5-phases).
 
 ## The question
 

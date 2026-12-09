@@ -2,6 +2,7 @@ using FluentAssertions;
 using Wayfinder.Exchange.Cli;
 using Wayfinder.Exchange.Onboarding;
 using Wayfinder.Exchange.SqlServer;
+using Wayfinder.Exchange.Tests.Support;
 using static Wayfinder.Exchange.Tests.SqlServer.SqlServerContainer;
 
 namespace Wayfinder.Exchange.Tests.SqlServer;
@@ -149,14 +150,17 @@ public class OnboardingLoadTests(SqlServerContainer sql)
     }
 
     [Fact]
-    public void The_cli_loads_with_the_connection_string_from_the_environment()
+    public void The_cli_loads_the_approved_run_from_committed_files_with_the_connection_string_from_the_environment()
     {
         var db = sql.NewDatabase(Schema);
         var variable = $"EXCHANGE_TEST_TARGET_{Environment.ProcessId}";
         Environment.SetEnvironmentVariable(variable, db);
+        var workspace = Git.CommittedExample("exchange-cli-load");
+        var onboarding = Path.Combine(workspace, ExampleWorkspace.Onboarding);
+        CliApp.Run(["run", onboarding, "--out", Path.Combine(workspace, "runs", "approved")], TextWriter.Null, TextWriter.Null);
         using var stdout = new StringWriter();
 
-        var exit = CliApp.Run(["run", OnboardingFile, "--target-env", variable, "--load"], stdout, TextWriter.Null);
+        var exit = CliApp.Run(["run", onboarding, "--target-env", variable, "--load", "--expect", Path.Combine(workspace, "runs", "approved", "run.json")], stdout, TextWriter.Null);
 
         exit.Should().Be(CliApp.Ok, stdout.ToString());
         stdout.ToString().Should().Contain("database people: 10 to insert").And.Contain("after load Every person has an address: holds").And.Contain("loaded as batch juggling-club@");
