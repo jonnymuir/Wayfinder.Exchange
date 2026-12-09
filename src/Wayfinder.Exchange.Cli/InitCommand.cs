@@ -3,7 +3,8 @@ namespace Wayfinder.Exchange.Cli;
 /// <summary>
 /// <c>wayfinder-exchange init folder</c>: starts a workspace repository. It writes <c>workspace.yaml</c> pinning
 /// this version, a <c>.gitignore</c> that keeps extracts and run results out, a README saying how the repository
-/// is classified, a <c>CODEOWNERS</c> to fill in, and a workflow that checks every pull request without data.
+/// is classified, a <c>CODEOWNERS</c> to fill in, a workflow that checks every pull request without data, and
+/// a workflow that loads an approved run from a runner inside the target's network.
 /// It never overwrites: a folder that already holds any of them is refused.
 /// </summary>
 internal static class InitCommand
@@ -16,6 +17,7 @@ internal static class InitCommand
         ("README.md", "README.md"),
         ("CODEOWNERS", ".github/CODEOWNERS"),
         ("check.yml", ".github/workflows/check.yml"),
+        ("load.yml", ".github/workflows/load.yml"),
     ];
 
     public static int Run(string folder, string? title, TextWriter stdout)

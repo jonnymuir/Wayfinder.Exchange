@@ -21,6 +21,8 @@ public sealed class InitCommandTests
         File.ReadAllText(Path.Combine(_folder, ".github", "workflows", "check.yml")).Should().Contain($"wayfinder-exchange:{ExchangeVersion.Current} check /workspace");
         File.ReadAllText(Path.Combine(_folder, "README.md")).Should().StartWith("# Clubs: it's the new system\n").And.Contain("classified like the extract");
         File.Exists(Path.Combine(_folder, ".github", "CODEOWNERS")).Should().BeTrue();
+        File.ReadAllText(Path.Combine(_folder, ".github", "workflows", "load.yml")).Should().Contain("--load")
+            .And.Contain("--expect \"$ONBOARDING/approved-run.json\"").And.Contain($"gh release download v{ExchangeVersion.Current}").And.Contain("environment: production");
         CliApp.Run(["check", _folder], TextWriter.Null, TextWriter.Null).Should().Be(CliApp.Ok);
     }
 

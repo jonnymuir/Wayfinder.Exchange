@@ -16,7 +16,7 @@ public static class CliApp
     private const string UsageText = """
         Usage:
           wayfinder-exchange init <folder> [--title <title>]
-          wayfinder-exchange run <onboarding.yaml> [--extract <folder>] [--out <folder>] [--target-env <VARIABLE>] [--load]
+          wayfinder-exchange run <onboarding.yaml> [--extract <folder>] [--out <folder>] [--target-env <VARIABLE>] [--load] [--expect <run.json>]
           wayfinder-exchange check <workspace folder>
           wayfinder-exchange compare <run folder> <run folder> [--out <comparison.json>]
           wayfinder-exchange workbench <onboarding.yaml> [--extract <folder>] [--port <port>] [--target-env <VARIABLE>]

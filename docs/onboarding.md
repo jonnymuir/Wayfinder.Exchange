@@ -206,6 +206,7 @@ wayfinder-exchange init juggling-club --title "Onboarding clubs onto the new sys
 | `README.md` | the repository says how it is classified: like the extract, because onboardings quote real rows |
 | `.github/CODEOWNERS` | each folder names who approves a change to it, so nobody approves their own overrides. Fill it in |
 | `.github/workflows/check.yml` | every pull request runs `check` (below) in the Exchange container image, without data |
+| `.github/workflows/load.yml` | a load runs by hand on a self-hosted runner inside the new system's network, after the `production` environment's approval, and loads exactly the approved run ([loading what was approved](#loading-what-was-approved)) |
 
 It never writes over a file: a folder that already holds any of them is refused, and nothing is written.
 
@@ -319,6 +320,29 @@ The same onboarding, mapping, source profile and extract always make the same ba
 changes nothing. The run record gains a `target` section with the batch, the changes, any problems, the
 after-load checks and whether it loaded.
 
+### Loading what was approved
+
+A load loads only what was reviewed:
+
+- **Committed files.** `--load` refuses unless `workspace.yaml`, the onboarding, the mapping and the
+  source profile are committed files of the workspace's repository, exactly as committed
+  (`LOAD_NOT_COMMITTED`). The run record names the commit, and the load keeps the run record.
+- **The approved run.** `--expect <run.json>` names the run record people approved: the run the business
+  accepted, committed beside the onboarding as `approved-run.json` in the same pull request as the files it
+  ran. A run whose inputs are not exactly those it names, by full hash, is refused before anything is
+  written (`RUN_NOT_AS_EXPECTED`): the Exchange version, the onboarding, mapping and source profile, and
+  each extract file. The commit itself may differ, because a merge makes a new one from the same files.
+
+```bash
+wayfinder-exchange run onboarding.yaml --extract /secure/juggling-club/extract --out runs/7
+cp runs/7/run.json approved-run.json                      # reviewed and merged with the files it ran
+wayfinder-exchange run onboarding.yaml --extract /secure/juggling-club/extract \
+  --target-env CLUB_TARGET --load --expect approved-run.json
+```
+
+The workspace `init` creates has a workflow that does this on a runner inside the new system's network,
+after an environment's approval, with a release of Exchange whose provenance it checks first.
+
 ## Codes
 
 Reading the extract:
@@ -381,6 +405,7 @@ The mapping, the onboarding and a run:
 | `TARGET_REFERENCE_NOT_FOUND` | In a run: the referenced table made no row from that key. |
 | `TARGET_EXPRESSION_FAILED`, `TARGET_KEY_BLANK` | In a run: an expression failed on this row, or the row's key is blank. |
 | `WORKSPACE_NOT_FOUND`, `WORKSPACE_PATH_OUTSIDE` | Reading: no `workspace.yaml` above the onboarding, or a path leads outside the workspace. |
+| `LOAD_NOT_COMMITTED`, `RUN_NOT_AS_EXPECTED` | `run`: a load's files are not exactly as committed, or a run's inputs are not those of the approved run record `--expect` names. Nothing is written. |
 | `DATA_FILE_IN_WORKSPACE`, `PERSONAL_DATA_IN_SHARED_FILE` | `check`: a data file is kept in a workspace that does not say its data is synthetic, or a source profile or mapping holds a value shaped like a real National Insurance number. |
 | `WORKSPACE_YAML_INVALID`, `FILE_UNREADABLE` | `check`: `workspace.yaml` is not well-formed YAML, or a file could not be read. |
 | `EXCHANGE_VERSION_MISSING`, `EXCHANGE_VERSION_MISMATCH` | Reading: `workspace.yaml` names no Exchange version, or names one other than the version running. |

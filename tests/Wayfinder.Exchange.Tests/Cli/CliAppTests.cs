@@ -62,7 +62,7 @@ public sealed class CliAppTests
         var workspace = ExampleWorkspace.Copy("exchange-check-git");
         var marker = Path.Combine(workspace, "workspace.yaml");
         File.WriteAllText(marker, File.ReadAllText(marker).Replace("data: synthetic\n", "", StringComparison.Ordinal));
-        Git(workspace, "init", "--quiet");
+        Git.Run(workspace, "init", "--quiet");
         using var stdout = new StringWriter();
 
         CliApp.Run(["check", workspace], stdout, TextWriter.Null).Should().Be(CliApp.Failed);
@@ -70,14 +70,6 @@ public sealed class CliAppTests
         CliApp.Run(["check", workspace], stdout, TextWriter.Null).Should().Be(CliApp.Ok, stdout.ToString());
     }
 
-    private static void Git(string folder, params string[] args)
-    {
-        var start = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = folder };
-        args.ToList().ForEach(start.ArgumentList.Add);
-        using var git = System.Diagnostics.Process.Start(start)!;
-        git.WaitForExit();
-        git.ExitCode.Should().Be(0);
-    }
 
     [Fact]
     public void A_run_names_the_commit_its_files_came_from_and_whether_they_are_exactly_as_committed()
@@ -85,14 +77,12 @@ public sealed class CliAppTests
         var workspace = ExampleWorkspace.Copy("exchange-commit");
         var onboarding = Path.Combine(workspace, ExampleWorkspace.Onboarding);
         File.WriteAllText(Path.Combine(workspace, ".gitignore"), "runs/\n");
-        Git(workspace, "init", "--quiet");
-        Git(workspace, "add", ".gitignore");
-        Git(workspace, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "--quiet", "-m", "Start");
+        Git.Run(workspace, "init", "--quiet");
+        Git.Commit(workspace, "Start", ".gitignore");
 
         Commit(RunRecord(onboarding, Path.Combine(workspace, "runs", "1"))).Should().BeNull("the onboarding's files are not committed yet");
-        Git(workspace, "add", ".");
-        Git(workspace, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "--quiet", "-m", "The juggling club");
-        var head = GitOutput(workspace, "rev-parse", "HEAD");
+        Git.Commit(workspace, "The juggling club");
+        var head = Git.Run(workspace, "rev-parse", "HEAD");
         Commit(RunRecord(onboarding, Path.Combine(workspace, "runs", "2"))).Should().Be((head, true));
         File.AppendAllText(Path.Combine(workspace, "incumbents", "oldclub", "mapping.yaml"), "# changed\n");
         Commit(RunRecord(onboarding, Path.Combine(workspace, "runs", "3"))).Should().Be((head, false));
@@ -112,13 +102,33 @@ public sealed class CliAppTests
             : null;
     }
 
-    private static string GitOutput(string folder, params string[] args)
+    [Fact]
+    public void A_load_reads_only_files_exactly_as_committed()
     {
-        var start = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = folder, RedirectStandardOutput = true };
-        args.ToList().ForEach(start.ArgumentList.Add);
-        using var git = System.Diagnostics.Process.Start(start)!;
-        var output = git.StandardOutput.ReadToEnd().Trim();
-        git.WaitForExit();
-        return output;
+        var workspace = Git.CommittedExample("exchange-load-committed");
+        File.AppendAllText(Path.Combine(workspace, "incumbents", "oldclub", "mapping.yaml"), "# not reviewed\n");
+        var variable = $"EXCHANGE_TEST_UNUSED_{Environment.ProcessId}";
+        Environment.SetEnvironmentVariable(variable, "Server=nowhere");
+        using var stdout = new StringWriter();
+
+        CliApp.Run(["run", Path.Combine(workspace, ExampleWorkspace.Onboarding), "--target-env", variable, "--load"], stdout, TextWriter.Null).Should().Be(CliApp.Failed);
+
+        stdout.ToString().Should().StartWith("LOAD_NOT_COMMITTED");
+    }
+
+    [Fact]
+    public void A_run_expected_to_read_what_was_approved_is_refused_when_it_does_not()
+    {
+        var workspace = Git.CommittedExample("exchange-expect");
+        var onboarding = Path.Combine(workspace, ExampleWorkspace.Onboarding);
+        CliApp.Run(["run", onboarding, "--out", Path.Combine(workspace, "runs", "approved")], TextWriter.Null, TextWriter.Null).Should().Be(CliApp.Ok);
+        var approved = Path.Combine(workspace, "runs", "approved", "run.json");
+        using var stdout = new StringWriter();
+
+        CliApp.Run(["run", onboarding, "--expect", approved], stdout, TextWriter.Null).Should().Be(CliApp.Ok, stdout.ToString());
+        File.AppendAllText(Path.Combine(workspace, "onboardings", "juggling-club", "extract", "payments.csv"), "R1099,JC0001,2026-02-05,45.00,S\n");
+        CliApp.Run(["run", onboarding, "--expect", approved], stdout, TextWriter.Null).Should().Be(CliApp.Failed);
+
+        stdout.ToString().Should().Contain("RUN_NOT_AS_EXPECTED extract payments: approved ");
     }
 }

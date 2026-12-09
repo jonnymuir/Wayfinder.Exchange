@@ -1,0 +1,53 @@
+name: Load an onboarding
+
+# A load into the new system, run by hand on a runner inside the target's network, which is the only place
+# its connection string exists. It loads exactly the run that was approved: the run record committed beside
+# the onboarding (approved-run.json) names every input's hash, and a run that read anything else is refused.
+#
+# Before the first load:
+#   - register a self-hosted runner inside the target's network with the label exchange-loader. It needs git,
+#     the GitHub CLI (gh) and tar;
+#   - create the environment "production" with required reviewers, and give it the secret TARGET_CONNECTION;
+#   - put each customer's extract on the runner, and give its folder as the extract input.
+
+on:
+  workflow_dispatch:
+    inputs:
+      onboarding:
+        description: The onboarding to load, such as onboardings/juggling-club
+        required: true
+      extract:
+        description: The folder on the runner holding its extract
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    runs-on: [self-hosted, exchange-loader]
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get Wayfinder Exchange {{version}}, and check it was built from its repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/exchange" && cd "$RUNNER_TEMP/exchange"
+          gh release download v{{version}} -R jonnymuir/Wayfinder.Exchange -p 'wayfinder-exchange-{{version}}-linux-x64.tar.gz' -p SHA256SUMS
+          sha256sum --check --ignore-missing SHA256SUMS
+          gh attestation verify wayfinder-exchange-{{version}}-linux-x64.tar.gz --repo jonnymuir/Wayfinder.Exchange
+          tar -xzf wayfinder-exchange-{{version}}-linux-x64.tar.gz
+      - name: Load the approved run
+        env:
+          ONBOARDING: ${{ inputs.onboarding }}
+          EXTRACT: ${{ inputs.extract }}
+          TARGET_CONNECTION: ${{ secrets.TARGET_CONNECTION }}
+        run: >-
+          "$RUNNER_TEMP/exchange/wayfinder-exchange-{{version}}-linux-x64/wayfinder-exchange" run
+          "$ONBOARDING/onboarding.yaml" --extract "$EXTRACT" --target-env TARGET_CONNECTION --load
+          --expect "$ONBOARDING/approved-run.json"

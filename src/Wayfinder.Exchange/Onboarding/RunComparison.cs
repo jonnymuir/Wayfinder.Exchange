@@ -53,6 +53,20 @@ public sealed record RunComparison(
         return new RunComparison(InputChanges(before, after), CountChanges(before, after), CheckChanges(before, after), rows, total - rows.Count);
     }
 
+    /// <summary>
+    /// How a run's inputs differ from an approved run's, by full hash: the Exchange version, the onboarding, mapping
+    /// and source profile, and each extract file. None when the run read exactly what was approved.
+    /// </summary>
+    public static IReadOnlyList<InputChange> InputsDiffer(string approvedRun, string run)
+    {
+        var (approved, actual) = (JsonNode.Parse(approvedRun)!, JsonNode.Parse(run)!);
+        static string? Text(JsonNode? node) => node?.GetValue<string>();
+        var changes = new List<InputChange> { new("exchange", Text(approved["exchange"]), Text(actual["exchange"])) };
+        changes.AddRange(UsedFiles.Select(name => new InputChange(name, Text(approved[name]?["hash"]), Text(actual[name]?["hash"]))));
+        changes.AddRange(Pairs(approved["files"], actual["files"]).Select(pair => new InputChange($"extract {pair.Key}", pair.Before, pair.After)));
+        return [.. changes.Where(change => change.Before != change.After)];
+    }
+
     private static List<InputChange> InputChanges(JsonNode before, JsonNode after)
     {
         static string? Used(JsonNode? file) => file is null ? null : $"{file["key"]} v{file["version"]} ({file["hash"]!.GetValue<string>()[..12]})";

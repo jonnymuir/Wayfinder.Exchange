@@ -16,4 +16,4 @@ it gives exactly its committed result and run record.
 Proposals:
 
 - [A target-shaped onboarding package and a mapping workbench](proposals/target-shaped-mapping.md): what the onboarding was built from.
-- [Running an onboarding for real](proposals/running-it-for-real.md): where the workspace, the tooling and the data each live, and how a production load is approved. Not yet built.
+- [Running an onboarding for real](proposals/running-it-for-real.md): where the workspace, the tooling and the data each live, and how a production load is approved. Steps 1 to 3 are built.
