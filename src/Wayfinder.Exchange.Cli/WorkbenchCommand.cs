@@ -39,7 +39,7 @@ internal static class WorkbenchCommand
             return CliApp.Failed;
         }
 
-        WorkbenchServer.Run(new WorkbenchSettings(Path.GetFullPath(onboardingPath), options.Port, connection, FullPath(options.Extract)), stdout);
+        WorkbenchServer.Run(new WorkbenchSettings(Path.GetFullPath(onboardingPath), options.Port, connection, FullPath(options.Extract)) { Commit = GitRepository.Commit }, stdout);
         return CliApp.Ok;
     }
 

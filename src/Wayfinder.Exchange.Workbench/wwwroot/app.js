@@ -83,13 +83,20 @@ function renderNav() {
     el('li', { class: 'heading' }, 'Proof'),
     navItem('checks', 'Checks', failing ? `${failing} failing` : 'all hold'),
     navItem('issues', 'Issues', view.issues.length),
-    navItem('extract', 'Extract')));
+    navItem('extract', 'Extract'),
+    view.approval ? navItem('approval', 'Approval', approvalState(view.approval)) : null));
+}
+
+function approvalState(a) {
+  if (!a.approved) return 'not yet';
+  return a.differences.length ? 'changed' : 'approved';
 }
 
 function content() {
   if (view.tables.length === 0) return problems();
   if (current.startsWith('table:')) return table(view.tables.find(t => t.table === current.slice(6)));
-  return { overview, checks, issues, extract }[current]();
+  if (current === 'approval' && !view.approval) current = 'overview';
+  return { overview, checks, issues, extract, approval }[current]();
 }
 
 function problems() {
@@ -283,3 +290,54 @@ function extract() {
 }
 
 refresh();
+
+// The run as a reviewer approves it: what ran it, the commit, every input by hash. Saved as approved-run.json
+// beside the onboarding, it is what a load loads exactly (run --load --expect approved-run.json).
+function approval() {
+  const a = view.approval;
+  const commit = a.commit
+    ? `${a.commit.id.slice(0, 12)}${a.commit.clean ? '' : ', with changes not yet committed'}`
+    : 'not committed';
+  return [
+    el('h2', {}, 'Approval'),
+    el('p', {}, 'A load loads exactly the approved run: a run whose files or extract are not those named here is refused. '
+      + `Save this run as ${a.approvedFile}, then commit it in the same pull request as the files it ran, so reviewers approve the numbers and the rules together.`),
+    notice ? el('p', { class: notice.kind }, notice.text) : null,
+    approvedStatus(a),
+    el('table', { class: 'inputs' },
+      el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Input'), el('th', { scope: 'col' }, 'Which'), el('th', { scope: 'col' }, 'SHA-256'))),
+      el('tbody', {},
+        el('tr', {}, el('th', { scope: 'row' }, 'Wayfinder Exchange'), el('td', {}, a.exchange), el('td', {})),
+        el('tr', {}, el('th', { scope: 'row' }, 'Commit'), el('td', {}, commit), el('td', {})),
+        a.inputs.map(i => el('tr', {}, el('th', { scope: 'row' }, i.name), el('td', {}, i.what), el('td', { class: 'value' }, i.hash))))),
+    approveAction(a),
+  ];
+}
+
+// Nothing to save when the approved run is already this one.
+function approveAction(a) {
+  if (a.cannotApprove) return el('p', { class: 'note' }, a.cannotApprove);
+  if (a.approved && a.differences.length === 0) return null;
+  return el('button', { type: 'button', class: 'approve', onclick: approve }, a.approved ? 'Save this run as the approved run instead' : 'Save this run as the approved run');
+}
+
+function approvedStatus(a) {
+  if (!a.approved) return el('p', { class: 'note' }, `No run is approved yet: there is no ${a.approvedFile} beside the onboarding.`);
+  if (a.differences.length === 0) return el('p', { class: 'saved' }, `This run reads exactly what ${a.approvedFile} approved.`);
+  return el('div', { class: 'warning' },
+    el('strong', {}, `The files have moved on from ${a.approvedFile}, so a load expecting it would be refused`),
+    el('ul', {}, a.differences.map(d => el('li', {}, `${d.name}: approved ${short(d.before)}, now ${short(d.after)}`))));
+}
+
+const short = hash => (hash ? hash.slice(0, 12) : 'none');
+
+async function approve() {
+  const result = await api('/api/approve', 'POST');
+  if (result.ok) {
+    view = result.body;
+    notice = { kind: 'saved', text: `Saved ${view.approval.approvedFile} beside the onboarding. Commit it with the files it ran.` };
+  } else {
+    notice = { kind: 'warning', text: `Not saved: ${result.body.problems.map(p => p.message).join(' ')}` };
+  }
+  render();
+}

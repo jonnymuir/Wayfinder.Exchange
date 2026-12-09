@@ -27,7 +27,7 @@ public sealed class WorkbenchTests : IAsyncDisposable
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseTestServer();
         _app = builder.Build();
-        _app.MapWorkbench(new WorkbenchSession(Path.Combine(_workspace, "onboardings", "juggling-club", "onboarding.yaml"), null, TimeProvider.System), Token);
+        _app.MapWorkbench(new WorkbenchSession(new WorkbenchSettings(Path.Combine(_workspace, "onboardings", "juggling-club", "onboarding.yaml"), 0), TimeProvider.System), Token);
         _app.StartAsync().GetAwaiter().GetResult();
         _client = _app.GetTestClient();
         _client.DefaultRequestHeaders.Add(WorkbenchEndpoints.TokenHeader, Token);

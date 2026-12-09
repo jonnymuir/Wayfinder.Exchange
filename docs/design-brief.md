@@ -148,7 +148,8 @@ always make the same batch, so loading again changes nothing
 A local page the CLI serves: the onboarding column by column, with sample rows before and after each
 transform, its checks and issues, and Wayfinder's own expression editor with completions and a live
 preview. A changed column is written back to the mapping as one line. A large extract is shown as a
-sample of its members ([workbench](workbench.md)).
+sample of its members. The Approval view shows the run as a reviewer approves it, and saves it as the
+approved run a load loads ([workbench](workbench.md)).
 
 ### 3.8 MCP authoring
 
@@ -186,8 +187,8 @@ Projects are added when the phase that needs them starts.
 | 3. Load and compare | Checking against the new system's schema, loading into SQL Server with after-load checks, `compare` two runs | Done |
 | 4. Workbench and agent | The mapping workbench, and MCP tools for an agent to go from an extract and a schema to an onboarding that runs | Done |
 | 5. Large extracts | Runs, loads and comparisons of extracts of any size in bounded memory, and samples in the workbench and MCP tools | Done |
-| 6. Running it for real | The tool apart from the data, the workspace as a git repository with checks that need no data, and loads of exactly the approved run from a runner inside the target's network ([proposal](proposals/running-it-for-real.md)) | Next |
-| 7. A real agent run | An agent onboarding a realistic synthetic extract end to end, using only the tools | Planned |
+| 6. Running it for real | The tool apart from the data, the workspace as a git repository with checks that need no data, and loads of exactly the approved run from a runner inside the target's network, and approving a run in the workbench ([proposal](proposals/running-it-for-real.md)) | Done |
+| 7. A real agent run | An agent onboarding a realistic synthetic extract end to end, using only the tools | Next |
 | 8. Prism | Onboarding a new Prism tenant from an incumbent's extract | Shaped once phase 7 has run against a real extract |
 
 ## 6. Guardrails
