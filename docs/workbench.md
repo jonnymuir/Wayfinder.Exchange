@@ -23,6 +23,7 @@ made in an editor, by an agent through MCP, or by git show up when you choose **
   `--target-env`, each column also shows its type in the database and whether it is required.
 - **Checks:** control totals, reconciliations group by group, and worked examples, with what differed.
 - **Exceptions:** every problem, grouped by code, with how to fix each row ([below](#exceptions)).
+- **Member:** one member by business key, everywhere they appear ([below](#a-member)).
 - **Extract:** each file's columns, how they are read, and whether the mapping reads them.
 
 With `--target-env`, a mapping that disagrees with the new system's schema (a required column nothing
@@ -77,6 +78,23 @@ Each row offers its fixes:
 - **Fix the rule**, for a problem with how values are read or made: it opens the source profile or the
   mapping in the YAML view and says the line, such as `files.members.columns.grade` for an unknown grade
   code that the lookup should name, or `rules[0]` for a rule.
+
+## A member
+
+**Member** finds one member by the business key of a file that belongs to no other, such as `JC0004` in
+`members`, or opens from a member named on an exception. A member and every row that belongs to them load
+together, so this is the unit a person decides about. It shows:
+
+- **in the extract**, their rows in every file, as read, with each row's problems, and each overridden
+  cell marked with who decided it;
+- **in the new system**, the rows they make in every table, each value beside the source values it was
+  made from.
+
+**Make this a worked example**, for a member who loads, adds an item to the onboarding's `examples`: the
+member's key, and every value of each row made from their own row, references to other tables' rows aside.
+From then on the onboarding must keep giving those values, so an example is taken from a real row rather
+than typed in. It needs a name of its own, and nothing else in the file changes. In a large extract, only
+members in the sample can be found.
 
 ## The YAML view
 

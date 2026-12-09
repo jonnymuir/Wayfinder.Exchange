@@ -29,7 +29,9 @@ function exceptionGroup(g) {
 
 function exceptionRow(g, row, id) {
   const line = el('tr', {},
-    el('td', {}, row.where), el('td', {}, row.sourceRow), el('td', {}, row.member ?? ''), el('td', {}, row.message),
+    el('td', {}, row.where), el('td', {}, row.sourceRow),
+    el('td', {}, row.member ? el('button', { type: 'button', class: 'link', onclick: () => showMember(row.member) }, row.member) : ''),
+    el('td', {}, row.message),
     el('td', { class: 'fixes' },
       row.override ? el('button', { type: 'button', onclick: () => toggleOverride(id) }, 'Override') : null,
       row.rule ? el('button', { type: 'button', onclick: () => openRule(row.rule) }, 'Fix the rule') : null));

@@ -408,6 +408,7 @@ The mapping, the onboarding and a run:
 | `LOAD_NOT_COMMITTED`, `RUN_NOT_AS_EXPECTED` | `run`: a load's files are not exactly as committed, or a run's inputs are not those of the approved run record `--expect` names. Nothing is written. |
 | `DATA_FILE_IN_WORKSPACE`, `PERSONAL_DATA_IN_SHARED_FILE` | `check`: a data file is kept in a workspace that does not say its data is synthetic, or a source profile or mapping holds a value shaped like a real National Insurance number. |
 | `OVERRIDE_EXISTS`, `OVERRIDE_REFUSED` | The workbench: the cell already has an override, so change it in the YAML view; or the onboarding's `overrides` is written in a way the workbench cannot add to. |
+| `MEMBER_NOT_FOUND`, `EXAMPLE_NAME_MISSING`, `EXAMPLE_EXISTS`, `EXAMPLE_REFUSED` | The workbench: no member has the key (or none in the sample of a large extract); a worked example needs a name, one the onboarding does not already use, and a member who loads. |
 | `APPROVAL_REFUSED` | The workbench: a run that did not pass, or a sample of a large extract, cannot be saved as the approved run. |
 | `YAML_INVALID`, `FILE_CHANGED`, `FILE_NOT_EDITABLE` | The workbench's YAML view: a save is not well-formed as its file, the file changed since it was opened, or it is not a file the onboarding reads. Nothing is written. |
 | `WORKSPACE_YAML_INVALID`, `FILE_UNREADABLE` | `check`: `workspace.yaml` is not well-formed YAML, or a file could not be read. |

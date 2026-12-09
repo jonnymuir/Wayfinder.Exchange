@@ -183,3 +183,34 @@ test('exceptions are grouped by code, and an override decided there is written i
     writeFileSync(onboardingFile, onboarding);
   }
 });
+
+test('a member opens from an exception, shows their rows everywhere, and one who loads becomes a worked example', async ({ page }) => {
+  const onboardingFile = path.join(workspace, 'onboardings', 'juggling-club', 'onboarding.yaml');
+  const onboarding = readFileSync(onboardingFile, 'utf8');
+  await page.locator('nav').getByRole('button', { name: /^Member/ }).click();
+  await page.getByRole('searchbox', { name: 'Business key' }).fill('JC0004');
+  await page.getByRole('button', { name: 'Find' }).click();
+  await expect(page.locator('table.member td.overridden')).toHaveText(['1987-02-14']);
+
+  writeFileSync(onboardingFile, onboarding.slice(0, onboarding.indexOf('overrides:')) + onboarding.slice(onboarding.indexOf('controls:')));
+  try {
+    await page.getByRole('button', { name: 'Run again' }).click();
+    await page.locator('nav').getByRole('button', { name: /^Exceptions/ }).click();
+    await page.locator('details.group', { hasText: 'AGGREGATE_HELD' }).getByRole('button', { name: 'JC0002' }).click();
+
+    await expect(page.getByRole('heading', { name: /^JC0002/ })).toContainText('Held');
+    await expect(page.getByText(/payments!R13: INVALID_DECIMAL/)).toBeVisible();
+    await expect(page.getByText('The member does not load yet')).toBeVisible();
+
+    await page.getByRole('searchbox', { name: 'Business key' }).fill('JC0003');
+    await page.getByRole('button', { name: 'Find' }).click();
+    await expect(page.locator('table.member').first()).toContainText('Cleo');
+    await page.getByRole('textbox', { name: 'Name of the worked example' }).fill('Cleo loads as she is');
+    await page.getByRole('button', { name: 'Make this a worked example' }).click();
+
+    await expect(page.getByText('Added the worked example "Cleo loads as she is" to the onboarding, and ran again.')).toBeVisible();
+    expect(readFileSync(onboardingFile, 'utf8')).toContain('  - name: Cleo loads as she is\n    source:\n      members: JC0003\n');
+  } finally {
+    writeFileSync(onboardingFile, onboarding);
+  }
+});

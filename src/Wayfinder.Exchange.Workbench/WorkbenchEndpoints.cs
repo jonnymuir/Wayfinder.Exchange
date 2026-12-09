@@ -30,6 +30,7 @@ public static class WorkbenchEndpoints
         ["/app.js"] = "text/javascript",
         ["/yaml.js"] = "text/javascript",
         ["/triage.js"] = "text/javascript",
+        ["/member.js"] = "text/javascript",
         ["/app.css"] = "text/css",
         ["/wayfinder-expression-editor.js"] = "text/javascript",
         ["/wayfinder-yaml-editor.js"] = "text/javascript",
@@ -76,12 +77,19 @@ public static class WorkbenchEndpoints
         app.MapPost("/api/approve", () => Answer(session.Approve()));
         app.MapGet("/api/files", () => Results.Json(session.Files(), Json));
         app.MapPost("/api/overrides", (OverrideRequest request) => Answer(session.AddOverride(request)));
+        app.MapGet("/api/members/{key}", (string key) => session.Member(key) is { } member
+            ? Results.Json(member, Json)
+            : Results.Json(new { problems = new[] { new { code = "MEMBER_NOT_FOUND", message = $"No member has the key '{key}'." } } }, Json, statusCode: StatusCodes.Status404NotFound));
+        app.MapPost("/api/members/{key}/example", (string key, NewExample example) => Answer(session.MakeExample(key, example.Name)));
         app.MapPut("/api/files", (FileSave save) => Saved(session.Save(save)));
         app.MapPut("/api/tables/{table}/columns/{column}", (string table, string column, ColumnEdit edit) => Answer(session.SetColumn(new(table, column), edit.Expression)));
         app.MapPost("/api/tables/{table}/columns", (string table, NewColumn column) => Answer(session.AddColumn(new(table, column.Name), column.Expression)));
         app.MapDelete("/api/tables/{table}/columns/{column}", (string table, string column) => Answer(session.RemoveColumn(new(table, column))));
         app.MapPost("/api/tables/{table}/columns/{column}/preview", (string table, string column, ColumnEdit edit) => Answer(session.Preview(new(table, column), edit.Expression)));
     }
+
+    /// <summary>A worked example to make of a member: what it is called.</summary>
+    public sealed record NewExample(string Name);
 
     private static IResult Answer((WorkbenchView? View, IReadOnlyList<Wayfinder.Exchange.Blueprints.BlueprintDiagnostic> Problems) outcome) =>
         outcome.View is null ? Results.Json(new { problems = outcome.Problems }, Json, statusCode: StatusCodes.Status400BadRequest) : Results.Json(outcome.View, Json);
