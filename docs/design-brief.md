@@ -146,8 +146,8 @@ always make the same batch, so loading again changes nothing
 ### 3.7 The mapping workbench
 
 A local page the CLI serves: the onboarding column by column, with sample rows before and after each
-transform, its checks and issues, and Wayfinder's own expression editor with completions and a live
-preview. A changed column is written back to the mapping as one line, and a YAML view shows each file in
+transform, its checks, its exceptions by code with an override or the rule to fix each, and Wayfinder's
+own expression editor with completions and a live preview. A changed column is written back to the mapping as one line, and a YAML view shows each file in
 Wayfinder's YAML editor, saved as typed and never over a change made since. A large extract is shown as a
 sample of its members. The Approval view shows the run as a reviewer approves it, and saves it as the
 approved run a load loads ([workbench](workbench.md)).

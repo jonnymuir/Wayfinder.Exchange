@@ -28,6 +28,35 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
         }
     }
 
+    /// <summary>
+    /// Adds an override to the onboarding and runs again. It is written only when the onboarding still fits and the
+    /// override applies to exactly one row; otherwise nothing is written and the problems say why.
+    /// </summary>
+    public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) AddOverride(OverrideRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        lock (_gate)
+        {
+            var inputs = Read();
+            var (yaml, refused) = WorkbenchOverride.Add(inputs.OnboardingYaml, request, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
+            if (refused is not null)
+            {
+                return (null, [refused]);
+            }
+
+            var view = Build(inputs with { OnboardingYaml = yaml! }).View;
+            var index = WorkspaceYaml.Deserialize<OnboardingDefinition>(yaml!, "onboarding").Overrides.Count - 1;
+            var problems = view.Problems.Where(p => view.Tables.Count == 0 || p.Path == $"overrides[{index}]").ToList();
+            if (problems.Count > 0)
+            {
+                return (null, problems);
+            }
+
+            File.WriteAllText(settings.OnboardingPath, yaml);
+            return (view, []);
+        }
+    }
+
     /// <summary>The files the onboarding reads, as they are on disk, with the last run's problems on their lines.</summary>
     public IReadOnlyList<WorkbenchFile> Files()
     {

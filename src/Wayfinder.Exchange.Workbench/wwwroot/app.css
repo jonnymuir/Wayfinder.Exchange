@@ -62,3 +62,15 @@ button.approve { background: var(--good); color: #fff; border: 0; padding: 8px 1
 .yaml-actions .revert { background: #fff; border: 2px solid var(--ink); padding: 4px 12px; }
 .yaml-actions button:disabled { opacity: .5; cursor: default; }
 wayfinder-definition-editor.yaml { height: 65vh; border: 1px solid var(--line); }
+details.group { border: 1px solid var(--line); margin-bottom: 12px; padding: 0 12px; }
+details.group summary { padding: 10px 0; cursor: pointer; font-weight: 600; }
+details.group.error { border-left: 5px solid var(--bad); }
+details.group.held { border-left: 5px solid #f47738; }
+.severity { margin-left: 8px; font-size: .8rem; font-weight: normal; color: var(--quiet); }
+table.exceptions td.fixes { white-space: nowrap; }
+table.exceptions td.fixes button { margin-right: 6px; background: #fff; border: 2px solid var(--ink); padding: 2px 8px; }
+form.override { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: var(--panel); padding: 8px; }
+form.override .note { width: 100%; margin: 0; }
+form.override input { font: inherit; padding: 4px 6px; border: 2px solid var(--ink); }
+form.override input.reason { flex: 1; min-width: 280px; }
+form.override button { background: var(--good); color: #fff; border: 0; padding: 6px 14px; box-shadow: 0 2px 0 #002d18; }

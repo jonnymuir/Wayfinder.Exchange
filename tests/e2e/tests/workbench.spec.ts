@@ -154,3 +154,32 @@ test('a problem with a file is marked on its line in the YAML view', async ({ pa
   }
 });
 
+
+test('exceptions are grouped by code, and an override decided there is written into the onboarding', async ({ page }) => {
+  const onboardingFile = path.join(workspace, 'onboardings', 'juggling-club', 'onboarding.yaml');
+  const onboarding = readFileSync(onboardingFile, 'utf8');
+  writeFileSync(onboardingFile, onboarding.slice(0, onboarding.indexOf('overrides:')) + onboarding.slice(onboarding.indexOf('controls:')));
+  try {
+    await page.getByRole('button', { name: 'Run again' }).click();
+    await page.locator('nav').getByRole('button', { name: /^Exceptions/ }).click();
+    const group = page.locator('details.group', { hasText: 'UNMAPPED_CODE' });
+    const row = group.getByRole('row', { name: /JC0007/ });
+    await row.getByRole('button', { name: 'Override' }).click();
+
+    await page.getByRole('textbox', { name: 'New value of grade' }).fill('I');
+    await page.getByRole('textbox', { name: 'Why' }).fill('The coaching lead assessed Gita as Intermediate.');
+    await page.getByRole('textbox', { name: 'Decided by' }).fill('data.officer');
+    await page.getByRole('button', { name: 'Add the override' }).click();
+
+    await expect(page.getByText('Overrode members JC0007 grade. Saved to the onboarding and ran again.')).toBeVisible();
+    await expect(page.locator('details.group', { hasText: 'UNMAPPED_CODE' }).getByRole('row', { name: /JC0007/ })).toHaveCount(0);
+    expect(readFileSync(onboardingFile, 'utf8')).toContain('    key: JC0007\n    column: grade\n    value: I\n');
+
+    await page.locator('table.exceptions').getByRole('row', { name: /payments!R13/ }).first().getByRole('button', { name: 'Fix the rule' }).click();
+    await expect(page.getByRole('button', { name: 'YAML', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', { name: 'incumbents/oldclub/source.yaml' })).toBeVisible();
+    await expect(page.getByText(/^The rule is at line \d+: files\.payments\.columns\.amount\.$/)).toBeVisible();
+  } finally {
+    writeFileSync(onboardingFile, onboarding);
+  }
+});

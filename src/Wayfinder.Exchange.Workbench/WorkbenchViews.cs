@@ -21,7 +21,7 @@ internal static class WorkbenchViews
             [.. run.Result.Targets.Select(t => Table(run, profile, t, schema?.Table(t.Table)))],
             record.Checks,
             record.IssuesByCode,
-            Issues(run.Result),
+            new WorkbenchExceptions(run, profile, inputs).Groups(),
             record.Problems);
     }
 
@@ -68,15 +68,5 @@ internal static class WorkbenchViews
             [.. schema?.Columns.Where(c => c.Required && !filled.Contains(c.Name)).Select(c => c.Name) ?? []],
             [.. result.Rows.Take(SampleCount).Select(row => SampleRows.Of(row, table, profile, run))],
             ColumnChoices.For(result.Table, profile, run.Mapping, run.Onboarding));
-    }
-
-    private static List<IssueRow> Issues(OnboardingResult result)
-    {
-        static List<IssueText> Texts(IEnumerable<SimulationIssue> issues) => [.. issues.Where(i => i.Code != "AGGREGATE_HELD").Select(i => new IssueText(i.Code, i.Message))];
-        var source = result.Sources.RecordSets.SelectMany(set => set.Rows.Where(r => r.Status == RowStatus.Error)
-            .Select(r => new IssueRow($"{set.Key} (extract)", r.RowKey, r.RowKey, r.Status.ToString(), Texts(r.Issues))));
-        var targets = result.Targets.SelectMany(t => t.Rows.Where(r => r.Status == RowStatus.Error)
-            .Select(r => new IssueRow(t.Table, r.Key, r.SourceRow, r.Status.ToString(), Texts(r.Issues))));
-        return [.. source.Concat(targets).Where(row => row.Issues.Count > 0)];
     }
 }

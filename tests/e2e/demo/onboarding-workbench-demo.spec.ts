@@ -156,8 +156,8 @@ test.describe('Onboarding with Wayfinder Exchange, narrated walkthrough', () => 
 
     await open(page, /Checks/);
     await expect(page.getByText('memberships.status: expected')).toHaveCount(0);
-    await open(page, /Issues/);
-    await expect(page.getByText('Every row would load.')).toBeVisible();
+    await open(page, /Exceptions/);
+    await expect(page.getByText('Every row would load, with nothing to look at.')).toBeVisible();
     await beat(page, 'recap', 'Every check holds and every row would load.');
   });
 

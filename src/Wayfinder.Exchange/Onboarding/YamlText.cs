@@ -62,9 +62,16 @@ public static partial class YamlText
         return string.Concat(yaml.AsSpan(0, at), $"\n{indent}{Quote(key)}: {Quote(value)}", yaml.AsSpan(at));
     }
 
+    /// <summary>A day as the workspace's files write it, such as an override's <c>on: 2026-11-30</c>; read as text, so it stays plain.</summary>
+    [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}$", RegexOptions.CultureInvariant)]
+    private static partial Regex IsoDate();
+
+    /// <summary>Plain words YAML reads as something other than text: kept as text by quoting them.</summary>
+    private static readonly HashSet<string> Reserved = new(["null", "Null", "NULL", "true", "True", "TRUE", "false", "False", "FALSE", "yes", "Yes", "YES", "no", "No", "NO", "on", "On", "ON", "off", "Off", "OFF"], StringComparer.Ordinal);
+
     /// <summary>A value as YAML: plain when it is safely plain, otherwise double-quoted.</summary>
     public static string Quote(string value) =>
-        Plain().IsMatch(value) && !value.EndsWith(' ') ? value : $"\"{value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
+        IsoDate().IsMatch(value) || (Plain().IsMatch(value) && !value.EndsWith(' ') && !Reserved.Contains(value)) ? value : $"\"{value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
 
     private static Entry Single(string yaml, IReadOnlyList<string> path)
     {

@@ -22,7 +22,7 @@ made in an editor, by an agent through MCP, or by git show up when you choose **
   values the column read and the value it produced, such as `firstName "Ada"` becoming `ADA`. With
   `--target-env`, each column also shows its type in the database and whether it is required.
 - **Checks:** control totals, reconciliations group by group, and worked examples, with what differed.
-- **Issues:** every row that would not load, with its source row and each reason.
+- **Exceptions:** every problem, grouped by code, with how to fix each row ([below](#exceptions)).
 - **Extract:** each file's columns, how they are read, and whether the mapping reads them.
 
 With `--target-env`, a mapping that disagrees with the new system's schema (a required column nothing
@@ -51,13 +51,32 @@ change to the mapping's text and runs the onboarding again:
 - if the onboarding still fits, it writes the change to the mapping file and nothing else: a changed
   value in place, a new column on its own line after the table's last column, a removed column with its
   line (comments, order and layout are kept, so the git diff is one line), and shows the new samples,
-  checks and issues;
+  checks and exceptions;
 - if it does not fit (an expression that reads a name it cannot see, say), it says why and leaves the
   file alone.
 
 A change that makes a check fail is still written: seeing that is the point. Commit the mapping when you
 are happy with it. A table whose columns are written in flow style (`columns: { a: x, b: y }`) is changed
 in the file instead (`COLUMN_EDIT_REFUSED`), as is a column that is not there (`COLUMN_NOT_FOUND`).
+
+## Exceptions
+
+**Exceptions** groups the run's problems by code, so a person decides about each kind together: errors
+first, then members held because a row of theirs has an error, then warnings. Each row says where it is
+(an extract file or a new-system table), its source row, the member it belongs to, and what is wrong. A
+group shows its first 50 rows.
+
+Each row offers its fixes:
+
+- **Override**, for a single value the incumbent holds wrongly: a problem with a source cell in a keyed
+  file, or with a new-system column (or a rule on one) that reads exactly one column of the row it is made
+  from, such as a date of birth before 1900 that is the member's mistyped `dateOfBirth`. Give the value as the extract would hold it, why (what shows the right value), and who decided.
+  It is added to the onboarding as one more item of `overrides`, dated today, and nothing else in the file
+  changes. It is written only if the onboarding still fits and the override applies to exactly one row. A
+  cell already overridden is changed in the YAML view instead (`OVERRIDE_EXISTS`).
+- **Fix the rule**, for a problem with how values are read or made: it opens the source profile or the
+  mapping in the YAML view and says the line, such as `files.members.columns.grade` for an unknown grade
+  code that the lookup should name, or `rules[0]` for a rule.
 
 ## The YAML view
 
