@@ -12,4 +12,7 @@
 The worked example, [juggling-club](examples/juggling-club/), is executed by the test suite, which checks
 it gives exactly its committed result and run record.
 
-The proposal the onboarding was built from: [a target-shaped onboarding package and a mapping workbench](proposals/target-shaped-mapping.md).
+Proposals:
+
+- [A target-shaped onboarding package and a mapping workbench](proposals/target-shaped-mapping.md): what the onboarding was built from.
+- [Running an onboarding for real](proposals/running-it-for-real.md): where the workspace, the tooling and the data each live, and how a production load is approved. Not yet built.
