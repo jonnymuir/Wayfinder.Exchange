@@ -13,14 +13,6 @@ internal interface ISourceSheets
     Func<IEnumerable<RawRow>>? Sheet(string? name);
 }
 
-/// <summary>The sheets of a file already read whole.</summary>
-internal sealed class SnapshotSheets(RawBatchSnapshot snapshot) : ISourceSheets
-{
-    public string Hash => snapshot.SourceFileHash;
-
-    public Func<IEnumerable<RawRow>>? Sheet(string? name) => snapshot.FindSheet(name) is { } sheet ? () => sheet.Rows : null;
-}
-
 /// <summary>An onboarding's extract: one sheet per file, named for its source, read from disk a row at a time.</summary>
 internal sealed class ExtractSheets(IReadOnlyList<ExtractFile> files) : ISourceSheets
 {

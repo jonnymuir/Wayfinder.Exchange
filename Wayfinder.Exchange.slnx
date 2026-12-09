@@ -3,13 +3,9 @@
     <Project Path="src/Wayfinder.Exchange/Wayfinder.Exchange.csproj" />
     <Project Path="src/Wayfinder.Exchange.Excel/Wayfinder.Exchange.Excel.csproj" />
     <Project Path="src/Wayfinder.Exchange.Cli/Wayfinder.Exchange.Cli.csproj" />
-    <Project Path="src/Wayfinder.Exchange.SupportSystem/Wayfinder.Exchange.SupportSystem.csproj" />
     <Project Path="src/Wayfinder.Exchange.Mcp/Wayfinder.Exchange.Mcp.csproj" />
     <Project Path="src/Wayfinder.Exchange.SqlServer/Wayfinder.Exchange.SqlServer.csproj" />
     <Project Path="src/Wayfinder.Exchange.Workbench/Wayfinder.Exchange.Workbench.csproj" />
-  </Folder>
-  <Folder Name="/samples/">
-    <Project Path="samples/Wayfinder.Exchange.ReferenceApp/Wayfinder.Exchange.ReferenceApp.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Wayfinder.Exchange.Tests/Wayfinder.Exchange.Tests.csproj" />

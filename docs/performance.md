@@ -36,7 +36,7 @@ rather than by scanning every row:
 - A child row finds its parent.
 - An aggregate is held when it has an error.
 - An override finds its row by business key.
-- A correction finds its cell.
+- An override finds its cell.
 - A target column is resolved as a reference or as an expression.
 
 ## How a large run is held
@@ -67,7 +67,7 @@ running the CLI. They are the extract's own data, so they stay on that machine, 
 removed when the run ends.
 
 A load into SQL Server reads the rows a run would write table by table, staging them 50,000 at a time
-and looking up foreign keys in the database ([SQL Server target](sql-server-target.md#how-a-commit-is-written)).
+and looking up foreign keys in the database ([SQL Server target](sql-server-target.md#how-a-load-is-written)).
 Loading the 1,000,000 target rows of the 960,000-row extract peaked at 410MB in the CLI.
 
 `compare` reads both runs' `result.json` a row at a time. Each target row goes to one of a number of
@@ -86,10 +86,6 @@ so the file's text is never held. Its SHA-256 is taken when the workspace is loa
 changes before a run finishes reading it is refused with `EXTRACT_CHANGED`, so a run record's hashes
 always name the bytes it ran on. A cell may be up to 32,767 characters, and a row may have up to 1,000
 columns.
-
-A single file read whole, such as a file uploaded to the Wayfinder support system or given to the
-single-file MCP tools, may have up to 1,000,000 rows and be up to 100MB. A file over either limit is refused with
-`TOO_MANY_ROWS` or `FILE_TOO_LARGE`.
 
 When it loads into SQL Server, a load has no command timeout, so a large staged merge is never
 abandoned partway. It is still one transaction, all or nothing.

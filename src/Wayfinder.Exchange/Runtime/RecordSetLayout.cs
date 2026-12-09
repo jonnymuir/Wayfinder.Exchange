@@ -5,7 +5,7 @@ using Wayfinder.Exchange.Sources;
 namespace Wayfinder.Exchange.Runtime;
 
 /// <summary>
-/// Where a record set's columns are in its sheet, found by matching the blueprint's headers
+/// Where a record set's columns are in its sheet, found by matching the source profile's headers
 /// against the declared header row. This is the source fingerprint: a sheet that is missing, or
 /// lacks a declared header, rejects the batch before any row is read. Only the rows up to the header
 /// are read to find it; the data rows are read when they are enumerated.

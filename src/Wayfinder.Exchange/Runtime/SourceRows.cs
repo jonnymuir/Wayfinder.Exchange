@@ -42,7 +42,7 @@ internal sealed class SourceRows : IDisposable
     /// <summary>How many times each issue code is on a row, batch issues aside.</summary>
     public IReadOnlyDictionary<string, int> RowIssueCounts => _issueCounts;
 
-    /// <summary>The record sets, in blueprint order; none when the batch was rejected before any row was read.</summary>
+    /// <summary>The record sets, in source profile order; none when the batch was rejected before any row was read.</summary>
     public IEnumerable<string> RecordSets => _sets.Select(set => set.Key);
 
     /// <summary>Starts keeping a record set's rows, in the order they are read.</summary>
@@ -60,11 +60,17 @@ internal sealed class SourceRows : IDisposable
         _sets[^1] = (key, rows, duplicates);
     }
 
-    /// <summary>A record set's rows as finally decided, in source order.</summary>
+    /// <summary>A record set's rows as finally decided, in source order; none when the batch was rejected before it was read.</summary>
     public IEnumerable<SimulatedRow> Rows(string recordSet)
     {
-        var set = _sets.Single(s => s.Key == recordSet);
-        return set.Rows.Read().Select(row => Decided(WithDuplicate(row, set.Duplicates)));
+        var index = _sets.FindIndex(s => s.Key == recordSet);
+        if (index < 0)
+        {
+            return [];
+        }
+
+        var (_, rows, duplicates) = _sets[index];
+        return rows.Read().Select(row => Decided(WithDuplicate(row, duplicates)));
     }
 
     public SimulationResult Materialise() => new()

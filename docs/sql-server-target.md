@@ -1,87 +1,52 @@
 # The SQL Server target
 
-`Wayfinder.Exchange.SqlServer` writes committed records to SQL Server tables the host already has.
-The host binds each record set to a table; nothing about the target goes in a mapping blueprint.
+`Wayfinder.Exchange.SqlServer` loads an onboarding run into the new system's SQL Server database. It is
+bound by the mapping alone, with no C# configuration: each target table is the database table of the same
+name, found again by its key. `run --target-env <VARIABLE> [--load]` uses it, as
+[onboarding](onboarding.md#checking-against-the-new-system-and-loading) describes, and a host can call
+`OnboardingLoad.Apply(run, connectionString, load, at)` itself.
 
-```csharp
-var options = new SqlServerTargetOptions
-{
-    ConnectionString = connectionString,
-    Bindings =
-    [
-        new SqlTableBinding
-        {
-            RecordSet = "members",
-            Table = "dbo.members",
-            KeyColumn = "member_ref",
-            Columns = new Dictionary<string, string> { ["memberRef"] = "member_ref", ["nino"] = "nino", ["status"] = "status" },
-        },
-        new SqlTableBinding
-        {
-            RecordSet = "salaries",
-            Table = "dbo.salaries",
-            ParentRecordSet = "members",
-            ParentColumn = "member_id",
-            SequenceColumn = "seq",
-            Columns = new Dictionary<string, string> { ["effectiveFrom"] = "effective_from", ["salary"] = "salary" },
-            ForeignKeys = new Dictionary<string, SqlForeignKey> { ["member_id"] = new("dbo.members", "member_ref", "id") },
-        },
-    ],
-};
-services.AddExchangeSupportSystem(..., target: new SqlServerExchangeTarget(options));
-services.AddSingleton<ITargetSchemaProvider>(new SqlServerTargetSchema(options));
-```
+## How a load is written
 
-## How a commit is written
+Everything happens in one serializable transaction, so a load is all or nothing.
 
-Everything happens in one serializable transaction, so a commit is all or nothing.
+1. **Staging.** Each table's rows are bulk copied, 50,000 at a time, into a temporary table with the
+   database table's own column types, so a value that does not fit fails here, not halfway through a
+   merge. The rows are read as they are copied, so a table of any size is never held in memory.
+2. **Foreign keys.** A reference to a table whose ids the database generates is looked up in the
+   database, by joining the staged rows to the referenced table: the referenced row's key must match
+   exactly, character for character, and its id is written instead. A value with no match is a problem,
+   and its row is left out; it is never written as a null. An allocated or computed id is written as it
+   is.
+3. **Merge.** Each staged row is found by its table's key. New rows are inserted, changed rows updated,
+   and unchanged rows left alone.
+4. **After-load checks** run against the tables as the load left them, each inside a savepoint that is
+   always rolled back.
+5. **Audit.** `exchange.batch` gets one row per load: its lineage (the mapping's key, version and hash,
+   and the extract's hash), a hash of what it wrote, and its receipt. `exchange.row_lineage` gets one row
+   per record inserted (`I`) or updated (`U`), with its source row and the overrides applied to it,
+   written from the staged rows. Both tables are created the first time a load runs.
 
-1. **Staging.** Each record set's rows are bulk copied, 50,000 at a time, into a temporary table with
-   the bound table's own column types, so a value that does not fit fails here, not halfway through a
-   merge. The records are read as they are copied, so a record set of any size is never held in
-   memory.
-2. **Foreign keys.** A column in `ForeignKeys` is looked up in the database, by joining the staged
-   rows to the referenced table: the value from the file must match the referenced table's
-   `MatchColumn` exactly, character for character, and its `IdColumn` is written instead. A value with
-   no match is a problem, and its row is left out; it is never written as a null.
-3. **Merge.** Each staged row is found by its `KeyColumn`, or for a child record set by its parent
-   and position. New rows are inserted, changed rows updated, and unchanged rows left alone. A
-   parent's children are replaced as a set: a child the file no longer has is removed.
-4. **Effective dating.** For a table with `EffectiveFromColumn` and `EffectiveToColumn`, a changed
-   row is not updated. The current version (the one whose effective-to is null) is closed on the
-   new version's date, and the new version is inserted. The same values from a later date are not a
-   new version, and a change dated on or before the current version is refused.
-5. **Audit.** `exchange.batch` gets one row per batch: its lineage, a hash of what it wrote, and
-   its receipt. `exchange.row_lineage` gets one row per record inserted (`I`) or updated (`U`), with
-   its source row and any people's corrections, written from the staged rows. The target creates both
-   tables the first time it runs; `AuditSchema` names their schema.
+No statement or bulk copy has a timeout, so a large load is never abandoned partway. A dry run does all
+of this and rolls it back, so what it reports, including any problem, is exactly what a load would do.
 
-No statement or bulk copy has a timeout, so a large load is never abandoned partway.
+## Loading again
 
-`Diff` does all of this and rolls it back, so what a person sees before committing, including any
-problem, is exactly what the commit would do.
-
-## Replaying a batch
-
-A batch id is committed once. Committing the same batch again returns the first receipt and writes
-nothing. Committing different records under a batch id already used is refused.
+The same onboarding, mapping, source profile and extract always make the same batch, and a batch is
+loaded once: loading it again writes nothing and returns the first receipt. Loading different records
+under a batch already loaded is refused.
 
 ## Problems
 
-A problem stops the whole commit. A simulation shows it as a batch issue on the review page; a
-commit with one is rejected with the reason.
+A problem stops the whole load.
 
 | Code | Meaning |
 |---|---|
-| `TARGET_FOREIGN_KEY_NOT_FOUND` | A foreign key's value matches no row in the referenced table. |
-| `TARGET_BACKDATED_CHANGE` | A change to an effective-dated row is dated on or before its current version. |
-| `TARGET_RECORD_SET_UNBOUND` | The target has no table bound for a record set it was sent. |
-| `TARGET_BATCH_ALREADY_COMMITTED` | The batch id was already committed with different records. |
-
-A binding that cannot find its rows again (no key, or a parent without a position) is refused when
-the target is created.
+| `TARGET_FOREIGN_KEY_NOT_FOUND` | A reference's key matches no row in the referenced table. |
+| `TARGET_RECORD_SET_UNBOUND` | The load has rows for a table the mapping does not bind. |
+| `TARGET_BATCH_ALREADY_COMMITTED` | The batch was already loaded with different records. |
 
 ## Testing
 
-The integration tests run against a real SQL Server in a container (Testcontainers), so running
-the test suite needs Docker.
+The integration tests run against a real SQL Server in a container (Testcontainers), so running the test
+suite needs Docker.

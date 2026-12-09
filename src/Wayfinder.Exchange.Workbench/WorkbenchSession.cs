@@ -102,11 +102,11 @@ public sealed class WorkbenchSession(string onboardingPath, string? connection, 
         {
             return WorkbenchViews.Invalid(inputs, ex.Diagnostics);
         }
-        catch (InvalidMappingBlueprintException ex)
+        catch (InvalidSourceProfileException ex)
         {
             return WorkbenchViews.Invalid(inputs, ex.Diagnostics);
         }
-        catch (MappingBlueprintYamlException ex)
+        catch (WorkspaceYamlException ex)
         {
             return WorkbenchViews.Invalid(inputs, [new BlueprintDiagnostic("YAML_INVALID", "", ex.Message)]);
         }

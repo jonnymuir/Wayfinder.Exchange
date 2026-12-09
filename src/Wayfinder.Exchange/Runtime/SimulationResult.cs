@@ -3,16 +3,17 @@ using Wayfinder.Exchange.Blueprints;
 namespace Wayfinder.Exchange.Runtime;
 
 /// <summary>
-/// Everything a simulation decided, and why. The same source file and blueprint text always give
-/// an identical result, so a result can be stored, diffed and replayed as evidence.
+/// Every source row a run read, and what it decided about each, and why. The same extract and source
+/// profile always give an identical result, so a result can be stored and compared as evidence.
 /// </summary>
 public sealed record SimulationResult
 {
+    /// <summary>The source profile's key.</summary>
     public required string BlueprintKey { get; init; }
 
     public required int BlueprintVersion { get; init; }
 
-    /// <summary>SHA-256 of the blueprint text, so a result names exactly which rules produced it.</summary>
+    /// <summary>SHA-256 of the source profile's text, so a result names exactly how the extract was read.</summary>
     public required string BlueprintHash { get; init; }
 
     public required string SourceFileHash { get; init; }
@@ -66,9 +67,9 @@ public sealed record RecordSetResult(string Key, IReadOnlyList<SimulatedRow> Row
 
 /// <summary>
 /// One source row after mapping. <see cref="RowKey"/> is its source coordinate (<c>Members!R12</c>),
-/// stable across correction rounds. <see cref="AggregateKey"/> is the row key of the root row it
+/// stable from run to run. <see cref="AggregateKey"/> is the row key of the root row it
 /// commits with, or null for a row with no root (an orphan). <see cref="Corrections"/> lists the
-/// people's corrections overlaid on its source cells, or is null when there were none.
+/// overrides overlaid on its source cells, or is null when there were none.
 /// </summary>
 public sealed record SimulatedRow(
     string RowKey,

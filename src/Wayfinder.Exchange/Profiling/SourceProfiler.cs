@@ -4,7 +4,7 @@ using Wayfinder.Exchange.Sources;
 
 namespace Wayfinder.Exchange.Profiling;
 
-/// <summary>What a source file looks like, for writing a mapping blueprint against it.</summary>
+/// <summary>What a source file looks like, for writing a source profile against it.</summary>
 public sealed record SourceProfile(string SourceFileHash, IReadOnlyList<SheetProfile> Sheets, bool ValuesMasked);
 
 /// <summary>

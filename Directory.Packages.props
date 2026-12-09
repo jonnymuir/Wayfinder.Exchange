@@ -12,13 +12,8 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
-    <PackageVersion Include="Wayfinder" Version="0.31.1" />
     <PackageVersion Include="Wayfinder.Calculations" Version="0.31.1" />
     <PackageVersion Include="Wayfinder.Editor" Version="0.14.1" />
-    <PackageVersion Include="Wayfinder.Engine" Version="0.31.1" />
-    <PackageVersion Include="Wayfinder.Engine.Http" Version="0.6.0" />
-    <PackageVersion Include="Wayfinder.Engine.Worklist" Version="0.6.1" />
-    <PackageVersion Include="Wayfinder.Rendering.GovUk" Version="0.14.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />

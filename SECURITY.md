@@ -16,9 +16,9 @@ Only the latest release receives security fixes.
 
 ## Scope
 
-In scope: the published `Wayfinder.Exchange*` packages, including how they read untrusted files,
-evaluate mapping blueprints, isolate tenants and expose MCP tools.
+In scope: the published `Wayfinder.Exchange*` packages and the `wayfinder-exchange` tool, including
+how they read untrusted files, evaluate an onboarding's expressions, keep a run's rows on disk, serve
+the local mapping workbench and expose MCP tools.
 
-Out of scope: the reference app and Aspire host, which are local demos that never ship, and
-vulnerabilities in Wayfinder itself, which belong in
+Out of scope: vulnerabilities in Wayfinder itself, which belong in
 [Wayfinder's own policy](https://github.com/jonnymuir/Wayfinder/security/policy).

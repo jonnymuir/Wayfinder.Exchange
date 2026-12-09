@@ -4,10 +4,10 @@ using Wayfinder.Exchange.Targets;
 namespace Wayfinder.Exchange.SqlServer;
 
 /// <summary>
-/// The bound tables as an author sees them, read from the database: each column's name, its SQL type,
+/// The new system's tables as an author sees them, read from its database: each column's name, its SQL type,
 /// and whether it must have a value (not nullable, no default, not an identity).
 /// </summary>
-public sealed class SqlServerTargetSchema(SqlServerTargetOptions options) : ITargetSchemaProvider
+public sealed class SqlServerTargetSchema(string connectionString, IReadOnlyList<string> tables) : ITargetSchemaProvider
 {
     private const string Query = """
         SELECT c.TABLE_SCHEMA + '.' + c.TABLE_NAME, c.COLUMN_NAME, c.DATA_TYPE, c.CHARACTER_MAXIMUM_LENGTH, c.NUMERIC_PRECISION, c.NUMERIC_SCALE,
@@ -20,16 +20,15 @@ public sealed class SqlServerTargetSchema(SqlServerTargetOptions options) : ITar
 
     public async Task<IReadOnlyList<TargetTable>> GetTablesAsync(CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        await using var connection = new SqlConnection(options.ConnectionString);
+        await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync(ct);
-        var tables = new List<TargetTable>();
-        foreach (var binding in options.Bindings)
+        var found = new List<TargetTable>();
+        foreach (var table in tables)
         {
-            tables.Add(new TargetTable(binding.Table, await ColumnsAsync(connection, binding.Table, ct), $"Record set '{binding.RecordSet}'."));
+            found.Add(new TargetTable(table, await ColumnsAsync(connection, table, ct)));
         }
 
-        return tables;
+        return found;
     }
 
     private static async Task<IReadOnlyList<TargetColumn>> ColumnsAsync(SqlConnection connection, string table, CancellationToken ct)

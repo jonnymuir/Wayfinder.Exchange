@@ -39,7 +39,7 @@ public sealed class ExtractSampleCache
             return (inputs, null);
         }
 
-        var key = $"{Extract.Hash(inputs.Files)}\n{MappingBlueprintYaml.Hash(inputs.SourceYaml)}\n{MappingBlueprintYaml.Hash(inputs.OnboardingYaml)}";
+        var key = $"{Extract.Hash(inputs.Files)}\n{WorkspaceYaml.Hash(inputs.SourceYaml)}\n{WorkspaceYaml.Hash(inputs.OnboardingYaml)}";
         lock (_gate)
         {
             if (!_samples.TryGetValue(key, out var sample))

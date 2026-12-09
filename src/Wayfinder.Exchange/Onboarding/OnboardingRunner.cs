@@ -70,7 +70,7 @@ public sealed class OnboardingRunOnDisk : IDisposable
 /// </summary>
 public static class OnboardingRunner
 {
-    /// <exception cref="InvalidMappingBlueprintException">The source profile is not valid.</exception>
+    /// <exception cref="InvalidSourceProfileException">The source profile is not valid.</exception>
     /// <exception cref="InvalidOnboardingException">The mapping or onboarding does not fit.</exception>
     /// <param name="schema">The new system's schema, read from its database: the mapping is checked against it, and every value against its column.</param>
     public static OnboardingRun Run(OnboardingInputs inputs, TimeProvider clock, CalculationFunctionRegistry? functions = null, DatabaseSchema? schema = null)
@@ -83,7 +83,7 @@ public static class OnboardingRunner
     /// Runs an onboarding as <see cref="Run"/> does, keeping its rows on disk, so that an extract of any size is
     /// run holding only the keys other rows look up. It gives exactly the same result and run record.
     /// </summary>
-    /// <exception cref="InvalidMappingBlueprintException">The source profile is not valid.</exception>
+    /// <exception cref="InvalidSourceProfileException">The source profile is not valid.</exception>
     /// <exception cref="InvalidOnboardingException">The mapping or onboarding does not fit.</exception>
     public static OnboardingRunOnDisk RunOnDisk(OnboardingInputs inputs, TimeProvider clock, CalculationFunctionRegistry? functions = null, DatabaseSchema? schema = null)
     {
@@ -118,11 +118,11 @@ public static class OnboardingRunner
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(clock);
         var (functions, schema) = (settings.Functions, settings.Schema);
-        var (onboarding, mapping, profile, blueprint) = Parse(inputs, functions, schema);
+        var (onboarding, mapping, profile, blueprint) = Parse(inputs, schema);
         var extract = new ExtractSheets(inputs.Files);
         var runProblems = new List<BlueprintDiagnostic>();
         var corrections = Overrides.Resolve(onboarding, blueprint, extract, runProblems);
-        var sources = BatchSimulator.Run(blueprint, MappingBlueprintYaml.Hash(inputs.SourceYaml), extract, new BatchSimulator.RunOptions(functions, corrections), folder);
+        var sources = BatchSimulator.Run(blueprint, new BatchSimulator.Input(extract, WorkspaceYaml.Hash(inputs.SourceYaml), corrections), folder);
         var runner = new ExpressionRunner(blueprint, functions);
         var targets = new TargetProjection(new OnboardingModel(profile, mapping, onboarding, schema), sources, runner, folder).Project();
         var checks = new OnboardingChecks(onboarding, profile, sources, targets, runner);
@@ -133,16 +133,16 @@ public static class OnboardingRunner
     }
 
     /// <summary>Reads the three files, compiles the source profile, and validates all three together.</summary>
-    private static (OnboardingDefinition, OnboardingMapping, SourceProfile, MappingBlueprint) Parse(OnboardingInputs inputs, CalculationFunctionRegistry? functions, DatabaseSchema? schema)
+    private static (OnboardingDefinition, OnboardingMapping, SourceProfile, MappingBlueprint) Parse(OnboardingInputs inputs, DatabaseSchema? schema)
     {
         var onboarding = WorkspaceYaml.Deserialize<OnboardingDefinition>(inputs.OnboardingYaml, "onboarding");
         var mapping = WorkspaceYaml.Deserialize<OnboardingMapping>(inputs.MappingYaml, "mapping");
         var profile = WorkspaceYaml.Deserialize<SourceProfile>(inputs.SourceYaml, "source profile");
         var blueprint = SourceCompiler.Compile(profile);
-        var problems = MappingBlueprintValidator.Validate(blueprint, functions);
+        var problems = MappingBlueprintValidator.Validate(blueprint);
         if (problems.Count > 0)
         {
-            throw new InvalidMappingBlueprintException(problems);
+            throw new InvalidSourceProfileException(problems);
         }
 
         problems = [

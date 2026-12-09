@@ -9,7 +9,7 @@
     <PackageId>Wayfinder.Exchange.Cli</PackageId>
     <Version>0.1.0</Version>
     <Authors>Jonny Muir</Authors>
-    <Description>Command-line tool to validate Wayfinder Exchange mapping blueprints and simulate them against CSV and .xlsx files.</Description>
+    <Description>Command-line tool for Wayfinder Exchange onboardings: run one over its extract, load it into SQL Server, compare two runs, and open the mapping workbench.</Description>
     <PackageTags>Wayfinder;DataExchange;Mapping</PackageTags>
     <PackageProjectUrl>https://github.com/jonnymuir/Wayfinder.Exchange</PackageProjectUrl>
     <RepositoryUrl>https://github.com/jonnymuir/Wayfinder.Exchange</RepositoryUrl>
@@ -20,7 +20,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../Wayfinder.Exchange/Wayfinder.Exchange.csproj" />
-    <ProjectReference Include="../Wayfinder.Exchange.Excel/Wayfinder.Exchange.Excel.csproj" />
     <ProjectReference Include="../Wayfinder.Exchange.SqlServer/Wayfinder.Exchange.SqlServer.csproj" />
     <ProjectReference Include="../Wayfinder.Exchange.Workbench/Wayfinder.Exchange.Workbench.csproj" />
   </ItemGroup>

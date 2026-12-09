@@ -5,7 +5,7 @@ using Wayfinder.Services.Calculations;
 namespace Wayfinder.Exchange.Runtime;
 
 /// <summary>
-/// Evaluates a blueprint's derived values and rules with Wayfinder's calculation language.
+/// Evaluates a mapping's column expressions and rules with Wayfinder's calculation language.
 ///
 /// Blank values propagate: if any name an expression reads is blank (or there is no parent row),
 /// the expression is not evaluated. A derived value is then blank, and a rule is not applied,
@@ -24,16 +24,15 @@ internal sealed class ExpressionRunner
     private readonly record struct Reads(IReadOnlySet<string> Names, bool HandlesBlanks);
 
     /// <param name="functions">The function packs the host installed; the built-in functions only when null.</param>
-    /// <remarks>Any expression may be evaluated, not only the blueprint's: each is parsed once, the first time.</remarks>
+    /// <remarks>Each expression is parsed once, the first time it is met.</remarks>
     public ExpressionRunner(MappingBlueprint blueprint, CalculationFunctionRegistry? functions = null)
     {
         _evaluator = new CalculationEvaluator(functions);
-        // The blueprint's lookups double as code tables, so an expression can call lookup(status, code).
+        // The source profile's lookups double as code tables, so an expression can call lookup(status, code).
         _context = new ServiceBlueprintCalculationSet
         {
             Tables = blueprint.Lookups.ToDictionary(
                 pair => pair.Key, pair => new ServiceBlueprintCalculationTable { Codes = pair.Value.Values }, StringComparer.Ordinal),
-            Requires = blueprint.Requires,
         };
     }
 

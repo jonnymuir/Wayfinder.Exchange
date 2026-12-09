@@ -5,12 +5,10 @@ using Wayfinder.Exchange.Targets;
 namespace Wayfinder.Exchange.SqlServer;
 
 /// <summary>
-/// Writes committed records to SQL Server. Each record set is staged, its foreign keys looked up, and
-/// merged into its bound table, all in one serializable transaction with the audit rows, so a commit is
-/// all or nothing. <see cref="Diff"/> does the same work and rolls it back, so what a person is shown
-/// before committing is exactly what the commit would do, including any problem that would stop it.
+/// Writes a load to SQL Server. Each table is staged, its foreign keys looked up, and merged into the
+/// database table, all in one serializable transaction with the audit rows, so a load is all or nothing.
 /// </summary>
-public sealed class SqlServerExchangeTarget : IExchangeTarget
+internal sealed class SqlServerExchangeTarget
 {
     private readonly SqlServerTargetOptions _options;
     private readonly Dictionary<string, SqlTableBinding> _bindings;
@@ -19,33 +17,10 @@ public sealed class SqlServerExchangeTarget : IExchangeTarget
 
     public SqlServerExchangeTarget(SqlServerTargetOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        var problems = options.Bindings.Select(b => b.Problem() is { } problem ? $"The binding for '{b.RecordSet}' {problem}." : null).OfType<string>().ToList();
-        if (problems.Count > 0)
-        {
-            throw new ArgumentException(string.Join(" ", problems), nameof(options));
-        }
-
         _options = options;
         _bindings = options.Bindings.ToDictionary(b => b.RecordSet, StringComparer.Ordinal);
         _audit = new AuditLog(options.AuditSchema);
     }
-
-    public TargetDiff Diff(CommitPlan plan)
-    {
-        ArgumentNullException.ThrowIfNull(plan);
-        return Apply(new PlanToWrite(plan.Stream(), () => AuditLog.PlanHash(plan.Records)), null, Nothing, (_, _) => false).Diff;
-    }
-
-    public CommitReceipt Commit(CommitPlan plan, BatchLineage lineage)
-    {
-        ArgumentNullException.ThrowIfNull(plan);
-        ArgumentNullException.ThrowIfNull(lineage);
-        var (diff, receipt, _) = Apply(new PlanToWrite(plan.Stream(), () => AuditLog.PlanHash(plan.Records)), lineage, Nothing, (written, _) => written.Problems.Count == 0);
-        return receipt ?? throw new TargetRejectedException(diff.Problems);
-    }
-
-    private static int Nothing(SqlConnection connection, SqlTransaction transaction) => 0;
 
     /// <summary>
     /// Writes the plan inside one serializable transaction, then lets <paramref name="inspect"/> look at the
@@ -54,10 +29,9 @@ public sealed class SqlServerExchangeTarget : IExchangeTarget
     /// diff and the inspection describe exactly what a commit would leave. A batch already committed with
     /// the same records is written and inspected again, rolled back, and its first receipt returned.
     /// </summary>
-    internal (TargetDiff Diff, CommitReceipt? Receipt, T Inspected) Apply<T>(
+    public (TargetDiff Diff, CommitReceipt? Receipt, T Inspected) Apply<T>(
         PlanToWrite toWrite, BatchLineage? lineage, Func<SqlConnection, SqlTransaction, T> inspect, Func<TargetDiff, T, bool> commitIf)
     {
-        ArgumentNullException.ThrowIfNull(toWrite);
         var plan = toWrite.Records;
         using var connection = Open();
         using var transaction = connection.BeginTransaction(IsolationLevel.Serializable);
@@ -91,8 +65,7 @@ public sealed class SqlServerExchangeTarget : IExchangeTarget
                 continue;
             }
 
-            var parents = binding.ParentRecordSet is { } parent ? plan.Of(parent).ToList() : [];
-            var outcome = new StagedRecordSet(connection, transaction, binding, index).Write(plan.Of(set), parents, problems);
+            var outcome = new StagedRecordSet(connection, transaction, binding, index).Write(plan.Of(set), problems);
             diffs.Add(outcome.Diff);
             stages.Add((set, outcome.Stage));
         }
