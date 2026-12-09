@@ -185,8 +185,9 @@ Projects are added when the phase that needs them starts.
 | 3. Load and compare | Checking against the new system's schema, loading into SQL Server with after-load checks, `compare` two runs | Done |
 | 4. Workbench and agent | The mapping workbench, and MCP tools for an agent to go from an extract and a schema to an onboarding that runs | Done |
 | 5. Large extracts | Runs, loads and comparisons of extracts of any size in bounded memory, and samples in the workbench and MCP tools | Done |
-| 6. A real agent run | An agent onboarding a realistic synthetic extract end to end, using only the tools | Next |
-| 7. Prism | Onboarding a new Prism tenant from an incumbent's extract | Shaped once phase 6 has run against a real extract |
+| 6. Running it for real | The tool apart from the data, the workspace as a git repository with checks that need no data, and loads of exactly the approved run from a runner inside the target's network ([proposal](proposals/running-it-for-real.md)) | Next |
+| 7. A real agent run | An agent onboarding a realistic synthetic extract end to end, using only the tools | Planned |
+| 8. Prism | Onboarding a new Prism tenant from an incumbent's extract | Shaped once phase 7 has run against a real extract |
 
 ## 6. Guardrails
 
@@ -212,7 +213,8 @@ front:
   leaving the system. By default they return structure, statistics and masked samples. Raw values need
   an explicit, per-call opt-in that the host's policy can refuse.
 - **Connection strings** are read only from the environment variable `--target-env` names, never from a
-  workspace file.
+  workspace file. Exchange is not hosted: it runs where the data is, and a production load runs on a
+  runner inside the target's network ([running it for real](proposals/running-it-for-real.md)).
 - **Fixtures** are synthetic. No real member data in the repo, ever.
 - **Rows on disk:** a large run keeps the extract's rows in a temporary folder readable only by the user
   running it, on the same machine, removed when the run ends.
