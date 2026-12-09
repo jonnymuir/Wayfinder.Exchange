@@ -4,7 +4,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Wayfinder.Exchange.Workbench</PackageId>
-    <Version>0.1.0</Version>
     <Authors>Jonny Muir</Authors>
     <Description>The Wayfinder Exchange mapping workbench: a local page showing an onboarding's mapping column by column, with sample rows, checks and issues, where a column's expression can be changed and the onboarding re-run.</Description>
     <PackageTags>Wayfinder;DataExchange;Mapping;Onboarding</PackageTags>

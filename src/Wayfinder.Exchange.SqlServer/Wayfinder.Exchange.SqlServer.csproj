@@ -4,7 +4,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Wayfinder.Exchange.SqlServer</PackageId>
-    <Version>0.1.0</Version>
     <Authors>Jonny Muir</Authors>
     <Description>SQL Server target for Wayfinder Exchange: stages rows, resolves foreign keys, merges in one transaction, runs the after-load checks, and writes an audit of every load. Loading the same run again changes nothing.</Description>
     <PackageTags>Wayfinder;DataExchange;SqlServer</PackageTags>

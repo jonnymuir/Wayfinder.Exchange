@@ -4,7 +4,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Wayfinder.Exchange.Excel</PackageId>
-    <Version>0.1.0</Version>
     <Authors>Jonny Muir</Authors>
     <Description>Reads .xlsx workbooks into a Wayfinder Exchange raw batch snapshot, keeping every cell's sheet, row, column and stored value.</Description>
     <PackageTags>Wayfinder;DataExchange;Mapping</PackageTags>

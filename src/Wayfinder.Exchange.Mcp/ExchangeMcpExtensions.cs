@@ -4,7 +4,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Wayfinder.Exchange.Mcp;
 
-/// <summary>Registers and maps the Exchange authoring tools as MCP over HTTP, in the host's own process.</summary>
+/// <summary>
+/// Registers the Exchange authoring tools as MCP: over HTTP in the host's own process, or over standard input
+/// and output for an agent that starts the server itself.
+/// </summary>
 public static class ExchangeMcpExtensions
 {
     public const string Instructions =
@@ -17,16 +20,30 @@ public static class ExchangeMcpExtensions
         "is the language itself. Values are masked unless the host allows raw values; the masks keep each value's shape, " +
         "which is enough to write patterns and date formats.";
 
-    /// <summary>Registers the MCP server with these tools and resources.</summary>
+    /// <summary>Registers the MCP server with these tools and resources, served over HTTP by <see cref="MapExchangeMcp"/>.</summary>
     public static IServiceCollection AddExchangeMcp(this IServiceCollection services, Action<ExchangeMcpOptions>? configure = null)
+    {
+        AddServer(services, configure).WithHttpTransport();
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the MCP server with these tools and resources, served over the process's standard input and
+    /// output: the agent's host starts the process and is its only caller, so nothing listens on the network.
+    /// </summary>
+    public static IServiceCollection AddExchangeMcpStdio(this IServiceCollection services, Action<ExchangeMcpOptions>? configure = null)
+    {
+        AddServer(services, configure).WithStdioServerTransport();
+        return services;
+    }
+
+    private static IMcpServerBuilder AddServer(IServiceCollection services, Action<ExchangeMcpOptions>? configure)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.Configure(configure ?? (_ => { }));
-        services.AddMcpServer(options => options.ServerInstructions = Instructions)
-            .WithHttpTransport()
+        return services.AddMcpServer(options => options.ServerInstructions = Instructions)
             .WithToolsFromAssembly(typeof(OnboardingTools).Assembly)
             .WithResourcesFromAssembly(typeof(ExchangeAuthoringResources).Assembly);
-        return services;
     }
 
     /// <summary>

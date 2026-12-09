@@ -4,7 +4,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Wayfinder.Exchange.Mcp</PackageId>
-    <Version>0.1.0</Version>
     <Authors>Jonny Muir</Authors>
     <Description>MCP tools for authoring a Wayfinder Exchange onboarding: profile the extract and its joins, inspect the new system, read and write the workspace files, run the onboarding and change its columns, with values masked by default.</Description>
     <PackageTags>Wayfinder;DataExchange;Mapping;MCP</PackageTags>

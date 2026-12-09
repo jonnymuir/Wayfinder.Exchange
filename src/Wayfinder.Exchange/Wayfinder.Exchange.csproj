@@ -4,7 +4,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Wayfinder.Exchange</PackageId>
-    <Version>0.1.0</Version>
     <Authors>Jonny Muir</Authors>
     <Description>Onboards data from an incumbent system into a new one: source profiles, mappings onto the new system's tables, onboardings with overrides and checks, and a deterministic runner with cell-level lineage. Uses the Wayfinder calculation language. No framework dependency.</Description>
     <PackageTags>Wayfinder;DataExchange;Mapping</PackageTags>
