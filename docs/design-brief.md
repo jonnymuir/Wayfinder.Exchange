@@ -148,8 +148,8 @@ always make the same batch, so loading again changes nothing
 A local page the CLI serves: the onboarding column by column, with sample rows before and after each
 transform, its checks and issues, and Wayfinder's own expression editor with completions and a live
 preview. A changed column is written back to the mapping as one line. A large extract is shown as a
-sample of its members, and the run as a reviewer approves it, saved as the approved run a load loads
-([workbench](workbench.md)).
+sample of its members. The Approval view shows the run as a reviewer approves it, and saves it as the
+approved run a load loads ([workbench](workbench.md)).
 
 ### 3.8 MCP authoring
 
