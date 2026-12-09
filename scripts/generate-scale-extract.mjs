@@ -154,7 +154,7 @@ writeFileSync(join(onboarding, 'onboarding.yaml'), `key: synthetic
 version: 1
 mapping: ../incumbent/mapping.yaml
 files:
-${files.map((name) => `  ${name}: extract/${name}.csv`).join('\n')}
+${files.map((name) => `  ${name}: ${name}.csv`).join('\n')}
 constants:
   clubId: 42
 `);

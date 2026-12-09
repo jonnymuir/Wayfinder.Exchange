@@ -30,4 +30,15 @@ public class WorkbenchSampleTests
 
         session.View().Sample.Should().BeNull();
     }
+
+    [Fact]
+    public void An_extract_kept_outside_the_workspace_is_read_from_the_folder_given()
+    {
+        var workspace = ExampleWorkspace.Copy("exchange-workbench-extract");
+        var extract = ExampleWorkspace.MoveExtractOut(workspace);
+
+        var view = new WorkbenchSession(Path.Combine(workspace, ExampleWorkspace.Onboarding), null, TimeProvider.System, extract).View();
+
+        view.Onboarding.Passed.Should().BeTrue();
+    }
 }

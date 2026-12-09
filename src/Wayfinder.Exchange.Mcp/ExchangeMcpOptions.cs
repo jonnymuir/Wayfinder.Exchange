@@ -15,4 +15,10 @@ public sealed class ExchangeMcpOptions
     /// read and write only YAML inside it, and read its extracts only to profile and run them.
     /// </summary>
     public string? WorkspaceRoot { get; set; }
+
+    /// <summary>
+    /// Where the onboarding's extract files are, when they are kept outside the workspace and its repository.
+    /// When it is not set, they are in the <c>extract</c> folder beside the onboarding.
+    /// </summary>
+    public string? ExtractFolder { get; set; }
 }

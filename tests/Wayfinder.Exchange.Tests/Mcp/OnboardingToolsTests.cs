@@ -2,6 +2,7 @@ using System.Text.Json;
 using FluentAssertions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using Wayfinder.Exchange.Tests.Support;
 
 namespace Wayfinder.Exchange.Tests.Mcp;
 
@@ -13,21 +14,7 @@ namespace Wayfinder.Exchange.Tests.Mcp;
 public sealed class OnboardingToolsTests
 {
     private const string Onboarding = "onboardings/juggling-club/onboarding.yaml";
-    private readonly string _workspace = CopyWorkspace();
-
-    private static string CopyWorkspace()
-    {
-        var source = Path.Combine("examples", "juggling-club");
-        var target = Directory.CreateTempSubdirectory("exchange-mcp").FullName;
-        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
-        {
-            var to = Path.Combine(target, Path.GetRelativePath(source, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-            File.Copy(file, to);
-        }
-
-        return target;
-    }
+    private readonly string _workspace = ExampleWorkspace.Copy("exchange-mcp");
 
     private Task<McpClient> ConnectAsync() => McpHost.ConnectAsync(McpHost.Start(options => options.WorkspaceRoot = _workspace));
 
@@ -73,6 +60,19 @@ public sealed class OnboardingToolsTests
 
         json.RootElement.GetProperty("record").GetProperty("passed").GetBoolean().Should().BeTrue();
         json.RootElement.GetProperty("notLoading").GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task The_host_says_where_an_extract_kept_outside_the_workspace_is()
+    {
+        var extract = ExampleWorkspace.MoveExtractOut(_workspace);
+        await using var mcp = await McpHost.ConnectAsync(McpHost.Start(options => (options.WorkspaceRoot, options.ExtractFolder) = (_workspace, extract)));
+
+        var profile = await CallAsync(mcp, "profile_extract", new() { ["onboarding"] = Onboarding });
+        using var run = JsonDocument.Parse(await CallAsync(mcp, "run_onboarding", new() { ["onboarding"] = Onboarding }));
+
+        profile.Should().Contain("Member No").And.Contain("payments");
+        run.RootElement.GetProperty("record").GetProperty("passed").GetBoolean().Should().BeTrue();
     }
 
     [Fact]

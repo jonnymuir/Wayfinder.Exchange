@@ -10,9 +10,10 @@ namespace Wayfinder.Exchange.Workbench;
 /// editor, by an agent or by git shows up. A column edit is applied to the mapping's text in memory and run;
 /// it is written to the mapping file only if the onboarding still fits, changing that one value and nothing
 /// else in the file. A large extract runs as a sample of its members, taken once and kept until the extract,
-/// source profile or onboarding changes, so every view and preview takes a moment.
+/// source profile or onboarding changes, so every view and preview takes a moment. The extract is read from
+/// <paramref name="extractFolder"/> when one is given, or else from the extract folder beside the onboarding.
 /// </summary>
-public sealed class WorkbenchSession(string onboardingPath, string? connection, TimeProvider clock)
+public sealed class WorkbenchSession(string onboardingPath, string? connection, TimeProvider clock, string? extractFolder = null)
 {
     private readonly Lock _gate = new();
     private readonly ExtractSampleCache _samples = new();
@@ -21,7 +22,7 @@ public sealed class WorkbenchSession(string onboardingPath, string? connection, 
     {
         lock (_gate)
         {
-            return Build(Workspace.Load(onboardingPath));
+            return Build(Workspace.Load(onboardingPath, extractFolder));
         }
     }
 
@@ -51,7 +52,7 @@ public sealed class WorkbenchSession(string onboardingPath, string? connection, 
     {
         lock (_gate)
         {
-            var inputs = Workspace.Load(onboardingPath);
+            var inputs = Workspace.Load(onboardingPath, extractFolder);
             string changed;
             try
             {

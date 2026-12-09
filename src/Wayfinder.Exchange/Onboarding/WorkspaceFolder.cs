@@ -29,8 +29,12 @@ internal sealed record WorkspaceFolder(DirectoryInfo Root)
     /// </summary>
     public static readonly SourceLimits ExtractLimits = SourceLimits.Default with { MaxRows = int.MaxValue, MaxFileBytes = long.MaxValue };
 
-    public IReadOnlyList<ExtractFile> Extract(FileInfo onboardingFile, OnboardingDefinition onboarding) =>
-        [.. onboarding.Files.OrderBy(f => f.Key, StringComparer.Ordinal).Select(file => Read(file.Key, Resolve(onboardingFile, file.Value)))];
+    /// <summary>The extract's files, relative to <paramref name="extractFolder"/>, or else to the extract folder beside the onboarding.</summary>
+    public IReadOnlyList<ExtractFile> Extract(FileInfo onboardingFile, OnboardingDefinition onboarding, string? extractFolder)
+    {
+        var folder = new DirectoryInfo(extractFolder ?? Resolve(onboardingFile, Workspace.DefaultExtractFolder).FullName);
+        return [.. onboarding.Files.OrderBy(f => f.Key, StringComparer.Ordinal).Select(file => Read(file.Key, new FileInfo(WorkspacePaths.InsideExtract(folder, file.Value))))];
+    }
 
     private static ExtractFile Read(string name, FileInfo file) => file.Extension.ToUpperInvariant() switch
     {

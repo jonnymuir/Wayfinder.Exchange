@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Wayfinder.Exchange.Workbench;
+using Wayfinder.Exchange.Tests.Support;
 
 namespace Wayfinder.Exchange.Tests.SqlServer;
 
@@ -13,7 +14,7 @@ public class WorkbenchSchemaTests(SqlServerContainer sql)
     [Fact]
     public void A_required_column_nothing_fills_is_listed_and_can_be_added_in_the_workbench()
     {
-        var workspace = CopyWorkspace();
+        var workspace = ExampleWorkspace.Copy("exchange-workbench-schema");
         var schema = File.ReadAllText(Path.Combine(workspace, "new-system", "schema.sql"))
             .Replace("phone         nvarchar(30)     NULL", "phone         nvarchar(30)     NOT NULL", StringComparison.Ordinal);
         var session = new WorkbenchSession(Path.Combine(workspace, "onboardings", "juggling-club", "onboarding.yaml"), sql.NewDatabase(schema), TimeProvider.System);
@@ -30,19 +31,5 @@ public class WorkbenchSchemaTests(SqlServerContainer sql)
         problems.Should().BeEmpty();
         after!.Problems.Should().BeEmpty();
         after.Onboarding.Passed.Should().BeTrue();
-    }
-
-    private static string CopyWorkspace()
-    {
-        var source = Path.Combine("examples", "juggling-club");
-        var target = Directory.CreateTempSubdirectory("exchange-workbench-schema").FullName;
-        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
-        {
-            var to = Path.Combine(target, Path.GetRelativePath(source, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-            File.Copy(file, to);
-        }
-
-        return target;
     }
 }

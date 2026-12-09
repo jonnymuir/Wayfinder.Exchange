@@ -53,7 +53,7 @@ juggling-club/
   incumbents/oldclub/mapping.yaml        the new system's tables, column by column, reused for every onboarding from it
   onboardings/juggling-club/
     onboarding.yaml                      one customer: files, constants, overrides, controls, reconciliations, examples
-    extract/                             its files (kept out of git when they hold personal data)
+    extract/                             its files, unless the run names a folder outside the workspace
 ```
 
 The loop:

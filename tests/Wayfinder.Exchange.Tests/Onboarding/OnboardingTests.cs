@@ -152,7 +152,7 @@ public class OnboardingTests
     public void An_onboarding_that_does_not_fit_reports_every_problem_before_running()
     {
         var broken = Inputs.OnboardingYaml
-            .Replace("  payments:  extract/payments.csv\n", "", StringComparison.Ordinal)
+            .Replace("  payments: payments.csv\n", "", StringComparison.Ordinal)
             .Replace("file: payments\n    key: R1012\n    column: amount", "file: addresses\n    key: R1012\n    column: amount", StringComparison.Ordinal)
             .Replace("rows: people, expect: 10", "rows: persons, expect: 10", StringComparison.Ordinal);
 
@@ -193,5 +193,16 @@ public class OnboardingTests
 
         FluentActions.Invoking(() => Wayfinder.Exchange.Onboarding.Workspace.Load(Path.Combine(folder, "onboarding.yaml")))
             .Should().Throw<SourceReadException>().Which.Code.Should().Be("WORKSPACE_PATH_OUTSIDE");
+    }
+
+    [Fact]
+    public void An_extract_file_cannot_be_outside_the_extract_folder()
+    {
+        var folder = Directory.CreateTempSubdirectory("exchange-workspace").FullName;
+        File.WriteAllText(Path.Combine(folder, "workspace.yaml"), "title: t\n");
+        File.WriteAllText(Path.Combine(folder, "onboarding.yaml"), "key: o\nversion: 1\nmapping: mapping.yaml\nfiles:\n  members: ../onboarding.yaml\n");
+
+        FluentActions.Invoking(() => Wayfinder.Exchange.Onboarding.Workspace.LoadExtract(Path.Combine(folder, "onboarding.yaml")))
+            .Should().Throw<SourceReadException>().Which.Code.Should().Be("EXTRACT_PATH_OUTSIDE");
     }
 }

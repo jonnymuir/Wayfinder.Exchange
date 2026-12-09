@@ -12,12 +12,20 @@ public static class WorkspacePaths
         return Check(root, Path.Combine(root.FullName, relative), relative);
     }
 
-    internal static string Check(DirectoryInfo root, string candidate, string shown)
+    internal static string Check(DirectoryInfo root, string candidate, string shown) =>
+        IsInside(root, candidate) is { } full ? full : throw new SourceReadException("WORKSPACE_PATH_OUTSIDE", $"'{shown}' is outside the workspace.");
+
+    /// <summary>An extract file's path, relative to the extract folder, which it must stay inside.</summary>
+    internal static string InsideExtract(DirectoryInfo extract, string relative) =>
+        IsInside(extract, Path.Combine(extract.FullName, relative)) is { } full
+            ? full
+            : throw new SourceReadException("EXTRACT_PATH_OUTSIDE", $"'{relative}' is outside the extract folder.");
+
+    /// <summary>The candidate as a full path when it is inside the folder, or null.</summary>
+    private static string? IsInside(DirectoryInfo root, string candidate)
     {
         var full = Path.GetFullPath(candidate);
         var folder = Path.TrimEndingDirectorySeparator(root.FullName) + Path.DirectorySeparatorChar;
-        return full.StartsWith(folder, StringComparison.Ordinal)
-            ? full
-            : throw new SourceReadException("WORKSPACE_PATH_OUTSIDE", $"'{shown}' is outside the workspace.");
+        return full.StartsWith(folder, StringComparison.Ordinal) ? full : null;
     }
 }

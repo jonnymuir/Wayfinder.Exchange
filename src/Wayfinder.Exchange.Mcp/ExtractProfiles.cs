@@ -9,9 +9,9 @@ internal static class ExtractProfiles
     /// <summary>A file over this size is profiled from its first rows.</summary>
     private const int ProfiledRows = 100_000;
 
-    public static object Of(string path, bool mask)
+    public static object Of(string path, string? extractFolder, bool mask)
     {
-        var read = Workspace.LoadExtract(path).Select(f => (Large: f.Length > ExtractSample.LargeBytes, File: f)).ToList();
+        var read = Workspace.LoadExtract(path, extractFolder).Select(f => (Large: f.Length > ExtractSample.LargeBytes, File: f)).ToList();
         var files = read.Select(f => f.Large ? f.File.Head(ProfiledRows) : f.File).ToList();
         return new
         {

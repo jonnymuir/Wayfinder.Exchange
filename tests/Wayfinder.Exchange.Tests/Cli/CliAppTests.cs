@@ -1,5 +1,7 @@
 using FluentAssertions;
+using System.Text.Json;
 using Wayfinder.Exchange.Cli;
+using Wayfinder.Exchange.Tests.Support;
 
 namespace Wayfinder.Exchange.Tests.Cli;
 
@@ -8,6 +10,8 @@ public sealed class CliAppTests
     [Theory]
     [InlineData("transform", "x")]
     [InlineData("simulate", "file.csv", "blueprint.yaml")]
+    [InlineData("run", "onboarding.yaml", "--out", "a", "--out", "b")]
+    [InlineData("workbench", "onboarding.yaml", "--port", "web")]
     public void Unknown_arguments_print_usage(params string[] args)
     {
         using var stdout = new StringWriter();
@@ -27,5 +31,28 @@ public sealed class CliAppTests
         CliApp.Run(["run", Path.Combine(Path.GetTempPath(), "no-such-onboarding", "onboarding.yaml")], stdout, stderr).Should().Be(CliApp.Failed);
 
         stderr.ToString().Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public void A_run_reads_an_extract_kept_outside_the_workspace_and_names_it_by_the_same_hashes()
+    {
+        var workspace = ExampleWorkspace.Copy("exchange-cli");
+        var extract = ExampleWorkspace.MoveExtractOut(workspace);
+        var onboarding = Path.Combine(workspace, ExampleWorkspace.Onboarding);
+        var output = Path.Combine(workspace, "run");
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+
+        CliApp.Run(["run", onboarding], stdout, stderr).Should().Be(CliApp.Failed);
+        CliApp.Run(["run", onboarding, "--extract", extract, "--out", output], stdout, stderr).Should().Be(CliApp.Ok);
+
+        var expected = Path.Combine("examples", "juggling-club", "onboardings", "juggling-club", "expected-run.json");
+        ExtractHash(Path.Combine(output, "run.json")).Should().Be(ExtractHash(expected));
+    }
+
+    private static string ExtractHash(string runRecord)
+    {
+        using var json = JsonDocument.Parse(File.ReadAllText(runRecord));
+        return json.RootElement.GetProperty("extractHash").GetString()!;
     }
 }
