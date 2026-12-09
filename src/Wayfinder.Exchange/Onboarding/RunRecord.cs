@@ -18,12 +18,13 @@ public sealed record UsedFile(string Key, int Version, string Hash);
 public sealed record TargetCount(string Table, int Rows, int WouldLoad);
 
 /// <summary>
-/// The audit of one run. What went in: the onboarding, mapping and source profile (key, version, hash),
+/// The audit of one run. What ran it: the version of Wayfinder Exchange. What went in: the onboarding, mapping and source profile (key, version, hash),
 /// each extract file's hash. When. What came out: the source rows' status and counts, each target table's
 /// rows, issues by code, overrides applied and any that could not be, and every check's outcome.
 /// <see cref="Passed"/> when the extract was read, every override applied and every check held.
 /// </summary>
 public sealed record RunRecord(
+    string Exchange,
     UsedFile Onboarding,
     UsedFile Mapping,
     UsedFile Source,
@@ -60,6 +61,7 @@ public sealed record RunRecord(
         }
 
         return new RunRecord(
+            ExchangeVersion.Current,
             new UsedFile(inputs.Onboarding.Key, inputs.Onboarding.Version, WorkspaceYaml.Hash(inputs.Text.OnboardingYaml)),
             new UsedFile(inputs.Mapping.Key, inputs.Mapping.Version, WorkspaceYaml.Hash(inputs.Text.MappingYaml)),
             new UsedFile(inputs.Profile.Key, inputs.Profile.Version, WorkspaceYaml.Hash(inputs.Text.SourceYaml)),

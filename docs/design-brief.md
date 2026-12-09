@@ -48,7 +48,7 @@ for ([onboarding](onboarding.md)):
 
 ```text
 juggling-club/
-  workspace.yaml                         marks the workspace; every path stays inside it
+  workspace.yaml                         marks the workspace and pins the Exchange version
   incumbents/oldclub/source.yaml         the incumbent's export format, reused for every customer leaving it
   incumbents/oldclub/mapping.yaml        the new system's tables, column by column, reused for every onboarding from it
   onboardings/juggling-club/
@@ -117,10 +117,11 @@ is no longer in the extract, or matches more than one row, is reported, never ig
 
 ### 3.4 Runs and comparing them
 
-A run writes its full result and a run record: the three files' keys, versions and hashes, each extract
-file's hash, the counts, issues by code, the overrides applied, and every check's outcome. A run keeps its
-rows on disk, so an extract of any size runs in bounded memory ([performance](performance.md)). Comparing
-two runs shows what moved: inputs, counts, issue codes, checks, and which rows changed.
+A run writes its full result and a run record: the Exchange version, the three files' keys, versions and
+hashes, each extract file's hash, the counts, issues by code, the overrides applied, and every check's
+outcome. A run keeps its rows on disk, so an extract of any size runs in bounded memory
+([performance](performance.md)). Comparing two runs shows what moved: inputs, counts, issue codes, checks,
+and which rows changed.
 
 ### 3.5 Deterministic runtime
 

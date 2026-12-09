@@ -12,13 +12,29 @@ internal sealed record WorkspaceFolder(DirectoryInfo Root)
         var file = new FileInfo(path);
         for (var folder = file.Directory; folder is not null; folder = folder.Parent)
         {
-            if (File.Exists(Path.Combine(folder.FullName, Workspace.MarkerFile)))
+            var marker = Path.Combine(folder.FullName, Workspace.MarkerFile);
+            if (File.Exists(marker))
             {
+                CheckVersion(WorkspaceYaml.Deserialize<WorkspaceDefinition>(File.ReadAllText(marker), "workspace"));
                 return (new WorkspaceFolder(folder), file);
             }
         }
 
         throw new SourceReadException("WORKSPACE_NOT_FOUND", $"No {Workspace.MarkerFile} in any folder above '{file.FullName}'.");
+    }
+
+    /// <summary>A workspace runs only on the version of Wayfinder Exchange it pins.</summary>
+    private static void CheckVersion(WorkspaceDefinition workspace)
+    {
+        if (string.IsNullOrWhiteSpace(workspace.Exchange))
+        {
+            throw new SourceReadException("EXCHANGE_VERSION_MISSING", $"{Workspace.MarkerFile} does not say which version of Wayfinder Exchange it runs on; add 'exchange: {ExchangeVersion.Current}'.");
+        }
+
+        if (workspace.Exchange != ExchangeVersion.Current)
+        {
+            throw new SourceReadException("EXCHANGE_VERSION_MISMATCH", $"The workspace runs on Wayfinder Exchange {workspace.Exchange}, and this is {ExchangeVersion.Current}. Use that version, or change {Workspace.MarkerFile} in a reviewed change and compare a run before and after.");
+        }
     }
 
     public FileInfo Resolve(FileInfo relativeTo, string path) => new(WorkspacePaths.Check(Root, Path.Combine(relativeTo.DirectoryName!, path), path));

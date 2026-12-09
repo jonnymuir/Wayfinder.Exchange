@@ -8,7 +8,7 @@
 //
 // --error-every N gives every Nth member an unknown grade code, so its whole aggregate is held.
 // The folder's schema.sql creates the new system's tables, to measure a load against SQL Server.
-import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
+import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { once } from 'node:events';
 
@@ -34,7 +34,10 @@ mkdirSync(incumbent, { recursive: true });
 mkdirSync(join(onboarding, 'extract'), { recursive: true });
 const history = Array.from({ length: tables }, (_, t) => `history${t}`);
 
-writeFileSync(join(folder, 'workspace.yaml'), 'title: A synthetic extract for measuring runs\n');
+// The workspace pins the tool's version, which Directory.Build.props sets.
+const props = readFileSync(new URL('../Directory.Build.props', import.meta.url), 'utf8');
+const version = /<Version>([^<]+)<\/Version>/.exec(props)[1];
+writeFileSync(join(folder, 'workspace.yaml'), `title: A synthetic extract for measuring runs\nexchange: ${version}\n`);
 writeFileSync(join(incumbent, 'source.yaml'), `key: synthetic
 version: 1
 files:

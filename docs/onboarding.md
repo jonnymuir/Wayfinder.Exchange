@@ -13,7 +13,7 @@ The worked example is [juggling-club](examples/juggling-club/): a club leaving a
 
 ```text
 juggling-club/
-  workspace.yaml                         marks the workspace; every path stays inside it
+  workspace.yaml                         marks the workspace and pins the Exchange version; every path stays inside it
   incumbents/oldclub/source.yaml         OldClub's export format
   incumbents/oldclub/mapping.yaml        OldClub onto the new system
   onboardings/juggling-club/
@@ -25,6 +25,18 @@ juggling-club/
 dotnet run --project src/Wayfinder.Exchange.Cli -- run \
   docs/examples/juggling-club/onboardings/juggling-club/onboarding.yaml --out runs/1
 ```
+
+`workspace.yaml` pins the version of Wayfinder Exchange the workspace's onboardings are proved on:
+
+```yaml
+title: Onboarding clubs onto the new system
+exchange: 0.1.0
+```
+
+Any other version refuses to read the workspace (`EXCHANGE_VERSION_MISMATCH`), and so does a workspace
+that names none (`EXCHANGE_VERSION_MISSING`). The same files and extract give the same result only on the
+same engine, so moving to a new version is a change to this file, reviewed like any other: run before and
+after, and `compare` shows what the new version changed.
 
 ## Source profile
 
@@ -185,7 +197,7 @@ A run writes nothing to the new system. `run --out <folder>` writes:
 
 - `result.json`: every source row as read, with its issues and lineage, and every target row as a load
   would write it, with its key, id, values, source row and status;
-- `run.json`: the run record. The onboarding, mapping and source profile used (key, version, hash), each
+- `run.json`: the run record. The version of Exchange that ran it, the onboarding, mapping and source profile used (key, version, hash), each
   extract file's hash, when it ran, the source rows' counts, each table's rows and how many would load,
   issues by code, overrides applied and any that could not be, and every control, reconciliation and
   example, with `passed`.
@@ -216,7 +228,7 @@ wayfinder-exchange compare runs/6 runs/7 [--out comparison.json]
   payments from payments!R13 (R1012): added (Clean)
 ```
 
-It lists the inputs that changed (each file's version and hash, each extract file), each table's counts,
+It lists the inputs that changed (the Exchange version, each file's version and hash, each extract file), each table's counts,
 issues by code, every control, reconciliation and example whose outcome changed, and each target row,
 matched by table and key, that was added, removed, or changed in status or value. The first 200 rows are
 listed; `--out` writes them all.
@@ -321,6 +333,7 @@ The mapping, the onboarding and a run:
 | `TARGET_REFERENCE_NOT_FOUND` | In a run: the referenced table made no row from that key. |
 | `TARGET_EXPRESSION_FAILED`, `TARGET_KEY_BLANK` | In a run: an expression failed on this row, or the row's key is blank. |
 | `WORKSPACE_NOT_FOUND`, `WORKSPACE_PATH_OUTSIDE` | Reading: no `workspace.yaml` above the onboarding, or a path leads outside the workspace. |
+| `EXCHANGE_VERSION_MISSING`, `EXCHANGE_VERSION_MISMATCH` | Reading: `workspace.yaml` names no Exchange version, or names one other than the version running. |
 | `EXTRACT_PATH_OUTSIDE` | Reading: an extract file's path leads outside the extract folder. |
 | `EXTRACT_FILE_NOT_FLAT`, `UNSUPPORTED_FILE_TYPE` | Reading: an extract file is one flat CSV or TSV table. |
 | `EXTRACT_CHANGED` | Reading: an extract file changed while the onboarding was running, so it no longer has the hash the run records. |

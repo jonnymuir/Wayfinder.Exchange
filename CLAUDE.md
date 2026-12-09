@@ -59,6 +59,10 @@ whatever the machine's culture. When a deliberate change alters a result, regene
 Not released yet. When it is, packages publish to nuget.org through Trusted Publishing, and a
 release follows any `Wayfinder` package bump it depends on.
 
+The version is `<Version>` in `Directory.Build.props`. A workspace pins it (`exchange:` in
+`workspace.yaml`) and every run record names it, so bumping it also changes the worked example's
+`workspace.yaml` and `expected-run.json` in the same PR.
+
 ## Rules specific to this repo
 
 - **Onboarding only.** Exchange moves a customer from one system to another once. Don't add recurring

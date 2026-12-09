@@ -15,7 +15,7 @@ public sealed class OnboardingDefinition
     /// <summary>The mapping, relative to this file.</summary>
     public string Mapping { get; set; } = "";
 
-    /// <summary>The source profile's file name to this extract's file, relative to this file.</summary>
+    /// <summary>The source profile's file name to this extract's file, relative to the extract folder.</summary>
     public Dictionary<string, string> Files { get; set; } = [];
 
     /// <summary>Values the mapping's expressions read by name, such as the new club's id. A value that reads as a number is a number.</summary>
