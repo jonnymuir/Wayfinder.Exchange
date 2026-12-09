@@ -23,6 +23,8 @@ dotnet run --project src/Wayfinder.Exchange.Cli -- workbench \
 
 The first prints the run: each table's rows and how many would load, issues by code, and whether every
 control, reconciliation and worked example holds. The second opens the workbench on the same onboarding.
+[Installing](docs/installing.md) covers the released forms: a self-contained binary, a container image
+and a dotnet tool.
 The [design brief](docs/design-brief.md) says what Exchange is for and how it is built.
 
 Built to the estate's [engineering standards](https://github.com/jonnymuir/engineering-standards/blob/main/STANDARDS.md).

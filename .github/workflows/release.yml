@@ -1,0 +1,173 @@
+name: Release
+
+# A release is a tag, v0.1.0, matching <Version> in Directory.Build.props. It publishes, all from the same
+# commit: the NuGet packages (the dotnet tool and the libraries), self-contained wayfinder-exchange binaries
+# for macOS, Linux and Windows with their SHA-256 sums and an SBOM, and the container image. Each binary and
+# the image carry build provenance. Publishing waits for the "release" environment's approval.
+#
+# Run it by hand (workflow_dispatch) to build and test everything without publishing anything.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/jonnymuir/wayfinder-exchange
+
+jobs:
+  # No `cache:` inputs anywhere in this workflow: a release must not restore a cache a pull request could
+  # have poisoned.
+  test-and-pack:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the version, and check the tag names it
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION=$(grep -oE '<Version>[^<]+</Version>' Directory.Build.props | sed -E 's#</?Version>##g')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ "$REF_TYPE" = "tag" ] && [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::Tag $TAG does not match <Version>$VERSION</Version> in Directory.Build.props."
+            exit 1
+          fi
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Build
+        run: dotnet build Wayfinder.Exchange.slnx -c Release
+      - name: Test
+        run: dotnet test Wayfinder.Exchange.slnx -c Release --no-build
+      - name: Pack
+        run: dotnet pack Wayfinder.Exchange.slnx -c Release --no-build -o packages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: packages/*.nupkg
+
+  binaries:
+    needs: test-and-pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        rid: [linux-x64, linux-arm64, osx-arm64, osx-x64, win-x64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Publish ${{ matrix.rid }}
+        env:
+          RID: ${{ matrix.rid }}
+          VERSION: ${{ needs.test-and-pack.outputs.version }}
+        run: scripts/publish-binary.sh "$RID" "$VERSION" binaries
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binary-${{ matrix.rid }}
+          path: binaries/*
+
+  image:
+    needs: test-and-pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write      # push the image to ghcr.io, on a tag only
+      id-token: write      # sign its provenance
+      attestations: write  # store its provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Log in to ghcr.io
+        if: github.ref_type == 'tag'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build, and push on a tag
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.ref_type == 'tag' }}
+          tags: ${{ env.IMAGE }}:${{ needs.test-and-pack.outputs.version }}
+          sbom: true
+      - name: Attest the image's provenance
+        if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  publish:
+    needs: [test-and-pack, binaries, image]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write      # create the GitHub release
+      id-token: write      # NuGet Trusted Publishing, and signing provenance
+      attestations: write  # store the binaries' provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+      - name: Gather the release files and their sums
+        run: |
+          mkdir release
+          cp artifacts/binary-*/* artifacts/packages/*.nupkg release/
+          (cd release && sha256sum -- * > SHA256SUMS)
+      - name: SBOM of the binaries
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: artifacts
+          format: spdx-json
+          output-file: release/wayfinder-exchange.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Attest the binaries' provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/wayfinder-exchange-*
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" release/* --title "$TAG" --generate-notes
+      # Trusted Publishing: this run's OIDC token is exchanged for a NuGet.org key that expires in an hour.
+      # It needs a Trusted Publishing policy on nuget.org for jonnymuir/Wayfinder.Exchange and release.yml.
+      - name: NuGet login
+        id: nuget
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Publish to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "artifacts/packages/*.nupkg" --api-key "$NUGET_API_KEY" -s https://api.nuget.org/v3/index.json --skip-duplicate

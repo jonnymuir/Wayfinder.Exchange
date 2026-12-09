@@ -6,6 +6,7 @@
 | [The mapping workbench](workbench.md) | A local page for seeing an onboarding column by column with sample rows, checks and issues, and changing what fills a column |
 | [Authoring with an agent (MCP)](mcp-authoring.md) | The MCP tools an agent onboards with, how values are masked, and how a host serves them |
 | [The SQL Server target](sql-server-target.md) | How a load is staged, merged and audited, and loading the same run again |
+| [Installing](installing.md) | The tool as a self-contained binary, a container image or a dotnet tool, checking a download, and running the image read-only |
 | [Performance](performance.md) | How long a run takes and the memory it needs, measuring it with a synthetic extract, and the limits on an extract file |
 | [Design brief](design-brief.md) | What Exchange is, how it relates to Wayfinder, architecture, projects, phases, guardrails, security and open questions |
 
