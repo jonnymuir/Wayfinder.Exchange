@@ -52,6 +52,17 @@ public class CompareTests
     }
 
     [Fact]
+    public void A_run_on_another_version_of_exchange_says_so()
+    {
+        var (run, result) = Json(Inputs);
+        var older = run.Replace($"\"exchange\": \"{ExchangeVersion.Current}\"", "\"exchange\": \"0.0.9\"", StringComparison.Ordinal);
+
+        var comparison = RunComparison.Compare(older, result, run, result);
+
+        comparison.Inputs.Should().ContainSingle().Which.Should().Be(new InputChange("exchange", "0.0.9", ExchangeVersion.Current));
+    }
+
+    [Fact]
     public void Two_runs_of_the_same_inputs_compare_as_nothing_moved()
     {
         var output = Directory.CreateTempSubdirectory("exchange-compare").FullName;

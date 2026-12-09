@@ -26,7 +26,7 @@ public static class LargeWorkspace
 
     private static void WriteYaml(string root, string folder)
     {
-        File.WriteAllText(Path.Combine(root, "workspace.yaml"), "title: A large synthetic extract\n");
+        File.WriteAllText(Path.Combine(root, "workspace.yaml"), $"title: A large synthetic extract\nexchange: {ExchangeVersion.Current}\n");
         File.WriteAllText(Path.Combine(root, "source.yaml"), """
             key: large
             version: 1

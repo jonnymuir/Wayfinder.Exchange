@@ -3,6 +3,7 @@ using FluentAssertions;
 using Wayfinder.Exchange.Cli;
 using Wayfinder.Exchange.Onboarding;
 using Wayfinder.Exchange.Sources;
+using Wayfinder.Exchange.Tests.Support;
 
 namespace Wayfinder.Exchange.Tests.Onboarding;
 
@@ -188,7 +189,7 @@ public class OnboardingTests
     public void An_onboarding_cannot_read_a_file_outside_its_workspace()
     {
         var folder = Directory.CreateTempSubdirectory("exchange-workspace").FullName;
-        File.WriteAllText(Path.Combine(folder, "workspace.yaml"), "title: t\n");
+        File.WriteAllText(Path.Combine(folder, "workspace.yaml"), $"title: t\nexchange: {ExchangeVersion.Current}\n");
         File.WriteAllText(Path.Combine(folder, "onboarding.yaml"), "key: o\nversion: 1\nmapping: ../mapping.yaml\n");
 
         FluentActions.Invoking(() => Wayfinder.Exchange.Onboarding.Workspace.Load(Path.Combine(folder, "onboarding.yaml")))
@@ -199,10 +200,30 @@ public class OnboardingTests
     public void An_extract_file_cannot_be_outside_the_extract_folder()
     {
         var folder = Directory.CreateTempSubdirectory("exchange-workspace").FullName;
-        File.WriteAllText(Path.Combine(folder, "workspace.yaml"), "title: t\n");
+        File.WriteAllText(Path.Combine(folder, "workspace.yaml"), $"title: t\nexchange: {ExchangeVersion.Current}\n");
         File.WriteAllText(Path.Combine(folder, "onboarding.yaml"), "key: o\nversion: 1\nmapping: mapping.yaml\nfiles:\n  members: ../onboarding.yaml\n");
 
         FluentActions.Invoking(() => Wayfinder.Exchange.Onboarding.Workspace.LoadExtract(Path.Combine(folder, "onboarding.yaml")))
             .Should().Throw<SourceReadException>().Which.Code.Should().Be("EXTRACT_PATH_OUTSIDE");
+    }
+
+    [Theory]
+    [InlineData("title: t\n", "EXCHANGE_VERSION_MISSING")]
+    [InlineData("title: t\nexchange: 0.0.1\n", "EXCHANGE_VERSION_MISMATCH")]
+    public void A_workspace_runs_only_on_the_version_of_exchange_it_pins(string workspace, string code)
+    {
+        var folder = ExampleWorkspace.Copy("exchange-version");
+        File.WriteAllText(Path.Combine(folder, "workspace.yaml"), workspace);
+
+        FluentActions.Invoking(() => Wayfinder.Exchange.Onboarding.Workspace.Load(Path.Combine(folder, ExampleWorkspace.Onboarding)))
+            .Should().Throw<SourceReadException>().Which.Code.Should().Be(code);
+        FluentActions.Invoking(() => Wayfinder.Exchange.Onboarding.Workspace.LoadExtract(Path.Combine(folder, ExampleWorkspace.Onboarding)))
+            .Should().Throw<SourceReadException>().Which.Code.Should().Be(code);
+    }
+
+    [Fact]
+    public void A_run_record_names_the_version_of_exchange_that_ran_it()
+    {
+        Run().Record.Exchange.Should().Be(ExchangeVersion.Current).And.MatchRegex(@"^\d+\.\d+\.\d+$");
     }
 }

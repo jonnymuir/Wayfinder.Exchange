@@ -46,7 +46,7 @@ public class ExtractFileTests
         }
 
         var folder = WriteFile(text.ToString()).Directory!.FullName;
-        File.WriteAllText(Path.Combine(folder, "workspace.yaml"), "title: t\n");
+        File.WriteAllText(Path.Combine(folder, "workspace.yaml"), $"title: t\nexchange: {ExchangeVersion.Current}\n");
         File.WriteAllText(Path.Combine(folder, "onboarding.yaml"), "key: o\nversion: 1\nmapping: mapping.yaml\nfiles:\n  members: members.csv\n");
 
         Wayfinder.Exchange.Onboarding.Workspace.LoadExtract(Path.Combine(folder, "onboarding.yaml"), folder).Single().Rows().Count().Should().Be(rows + 1);

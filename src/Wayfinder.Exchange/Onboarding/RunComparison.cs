@@ -56,7 +56,8 @@ public sealed record RunComparison(
     private static List<InputChange> InputChanges(JsonNode before, JsonNode after)
     {
         static string? Used(JsonNode? file) => file is null ? null : $"{file["key"]} v{file["version"]} ({file["hash"]!.GetValue<string>()[..12]})";
-        var changes = UsedFiles.Select(name => new InputChange(name, Used(before[name]), Used(after[name]))).ToList();
+        var changes = new List<InputChange> { new("exchange", before["exchange"]?.GetValue<string>(), after["exchange"]?.GetValue<string>()) };
+        changes.AddRange(UsedFiles.Select(name => new InputChange(name, Used(before[name]), Used(after[name]))));
         changes.AddRange(Pairs(before["files"], after["files"]).Select(pair => new InputChange($"extract {pair.Key}", pair.Before, pair.After)));
         return [.. changes.Where(change => change.Before != change.After)];
     }
