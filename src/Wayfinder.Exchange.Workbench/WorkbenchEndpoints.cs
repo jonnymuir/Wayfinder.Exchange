@@ -29,6 +29,7 @@ public static class WorkbenchEndpoints
     {
         ["/app.js"] = "text/javascript",
         ["/yaml.js"] = "text/javascript",
+        ["/triage.js"] = "text/javascript",
         ["/app.css"] = "text/css",
         ["/wayfinder-expression-editor.js"] = "text/javascript",
         ["/wayfinder-yaml-editor.js"] = "text/javascript",
@@ -64,10 +65,17 @@ public static class WorkbenchEndpoints
             app.MapGet(path, () => Asset(path.TrimStart('/'), type));
         }
 
+        MapApi(app, session);
+    }
+
+    /// <summary>The API the page calls: reading the onboarding, running it, and every change a person can make.</summary>
+    private static void MapApi(WebApplication app, WorkbenchSession session)
+    {
         app.MapGet("/api/state", () => Results.Json(session.View(), Json));
         app.MapPost("/api/run", () => Results.Json(session.View(), Json));
         app.MapPost("/api/approve", () => Answer(session.Approve()));
         app.MapGet("/api/files", () => Results.Json(session.Files(), Json));
+        app.MapPost("/api/overrides", (OverrideRequest request) => Answer(session.AddOverride(request)));
         app.MapPut("/api/files", (FileSave save) => Saved(session.Save(save)));
         app.MapPut("/api/tables/{table}/columns/{column}", (string table, string column, ColumnEdit edit) => Answer(session.SetColumn(new(table, column), edit.Expression)));
         app.MapPost("/api/tables/{table}/columns", (string table, NewColumn column) => Answer(session.AddColumn(new(table, column.Name), column.Expression)));

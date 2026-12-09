@@ -77,4 +77,30 @@ public class YamlTextTests
         FluentActions.Invoking(() => YamlText.RemoveValue("a: { b: 1, c: 2 }\n", ["a", "b"])).Should().Throw<InvalidOperationException>();
         FluentActions.Invoking(() => YamlText.AddValue(Mapping, ["targets", "nobody", "columns"], "x", "y")).Should().Throw<KeyNotFoundException>();
     }
+
+    private static readonly (string, string)[] Item = [("file", "members"), ("key", "JC0007"), ("value", "true")];
+
+    [Fact]
+    public void An_item_goes_after_the_last_item_of_the_list_indented_as_they_are()
+    {
+        var yaml = "key: a\noverrides:\n    - file: payments\n      key: R1\n\ncontrols: []\n";
+
+        YamlList.AppendItem(yaml, "overrides", Item).Should().Be(
+            "key: a\noverrides:\n    - file: payments\n      key: R1\n    - file: members\n      key: JC0007\n      value: \"true\"\n\ncontrols: []\n");
+    }
+
+    [Theory]
+    [InlineData("key: a\n", "key: a\noverrides:\n  - file: members\n    key: JC0007\n    value: \"true\"\n")]
+    [InlineData("key: a\noverrides: []\nb: 1\n", "key: a\noverrides:\n  - file: members\n    key: JC0007\n    value: \"true\"\nb: 1\n")]
+    public void A_document_without_the_list_or_with_an_empty_one_gains_it(string yaml, string expected)
+    {
+        YamlList.AppendItem(yaml, "overrides", Item).Should().Be(expected);
+    }
+
+    [Fact]
+    public void A_list_written_in_flow_style_is_changed_in_the_file()
+    {
+        FluentActions.Invoking(() => YamlList.AppendItem("overrides: [{ file: a }]\n", "overrides", Item)).Should().Throw<InvalidOperationException>();
+    }
 }
+

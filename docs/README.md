@@ -3,7 +3,7 @@
 | Document | What it covers |
 |---|---|
 | [Onboarding](onboarding.md) | Workspaces: a source profile, a mapping onto the new system's tables, and an onboarding with its overrides, controls, reconciliations and examples; runs, comparing runs, loading, and every code |
-| [The mapping workbench](workbench.md) | A local page for seeing an onboarding column by column with sample rows, checks and issues, and changing what fills a column |
+| [The mapping workbench](workbench.md) | A local page for seeing an onboarding column by column with sample rows, checks and exceptions, overriding a value or changing what fills a column |
 | [Authoring with an agent (MCP)](mcp-authoring.md) | The MCP tools an agent onboards with, how values are masked, and how a host serves them |
 | [The SQL Server target](sql-server-target.md) | How a load is staged, merged and audited, and loading the same run again |
 | [Installing](installing.md) | The tool as a self-contained binary, a container image or a dotnet tool, checking a download, and running the image read-only |

@@ -3,14 +3,14 @@ using Wayfinder.Exchange.Onboarding;
 
 namespace Wayfinder.Exchange.Workbench;
 
-/// <summary>What the workbench shows: the onboarding, its sources and tables, the last run's checks and issues, or the problems stopping it running.</summary>
+/// <summary>What the workbench shows: the onboarding, its sources and tables, the last run's checks and exceptions by code, or the problems stopping it running.</summary>
 public sealed record WorkbenchView(
     Summary Onboarding,
     IReadOnlyList<SourceView> Sources,
     IReadOnlyList<TableView> Tables,
     CheckOutcomes? Checks,
     IReadOnlyDictionary<string, int> IssuesByCode,
-    IReadOnlyList<IssueRow> Issues,
+    IReadOnlyList<ExceptionGroup> Exceptions,
     IReadOnlyList<BlueprintDiagnostic> Problems)
 {
     /// <summary>When the extract is large: the run shown is of a sample of its members, and this says how many of how many.</summary>
@@ -58,8 +58,3 @@ public sealed record SampleRow(
     IReadOnlyDictionary<string, string?> Values,
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, string?>> Inputs,
     IReadOnlyList<string> Issues);
-
-/// <summary>A row that would not load, and why.</summary>
-public sealed record IssueRow(string Table, string Key, string SourceRow, string Status, IReadOnlyList<IssueText> Issues);
-
-public sealed record IssueText(string Code, string Message);

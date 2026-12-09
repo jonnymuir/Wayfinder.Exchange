@@ -123,7 +123,7 @@ function renderNav() {
     view.tables.map(t => navItem(`table:${t.table}`, t.table, `${t.wouldLoad}/${t.rows}`)),
     el('li', { class: 'heading' }, 'Proof'),
     navItem('checks', 'Checks', failing ? `${failing} failing` : 'all hold'),
-    navItem('issues', 'Issues', view.issues.length),
+    navItem('exceptions', 'Exceptions', blocking(view.exceptions) || 'none'),
     navItem('extract', 'Extract'),
     view.approval ? navItem('approval', 'Approval', approvalState(view.approval)) : null));
 }
@@ -137,7 +137,7 @@ function content() {
   if (view.tables.length === 0) return problems();
   if (current.startsWith('table:')) return table(view.tables.find(t => t.table === current.slice(6)));
   if (current === 'approval' && !view.approval) current = 'overview';
-  return { overview, checks, issues, extract, approval }[current]();
+  return { overview, checks, exceptions, extract, approval }[current]();
 }
 
 function problems() {
@@ -175,7 +175,7 @@ function overview() {
           el('strong', {}, t.table), el('span', {}, `${t.wouldLoad} of ${t.rows} would load · from ${t.from}`))))),
     unfilled.length ? el('p', { class: 'warning' }, `The new system needs values nothing fills: ${unfilled.join(', ')}.`) : null,
     unused.length ? el('p', { class: 'note' }, `Nothing reads these extract columns, which is often a missed mapping: ${unused.join(', ')}.`) : null,
-    view.checks ? el('p', {}, `${countFailing(view.checks) || 'No'} checks failing, ${view.issues.length} rows with issues.`) : null,
+    view.checks ? el('p', {}, `${countFailing(view.checks) || 'No'} checks failing, ${blocking(view.exceptions)} rows stopping a member loading.`) : null,
   ];
 }
 
@@ -306,17 +306,6 @@ function examples(c) {
     c.examples.map(e => el('div', { class: 'box' }, el('strong', {}, e.name), mark(e.passed),
       e.problem ? el('p', {}, e.problem) : null,
       el('ul', {}, e.mismatches.map(m => el('li', {}, `${m.table}.${m.column}: expected ${m.expected}, got ${m.actual ?? 'nothing'}`))))),
-  ];
-}
-
-function issues() {
-  if (view.issues.length === 0) return [el('h2', {}, 'Issues'), el('p', {}, 'Every row would load.')];
-  return [
-    el('h2', {}, 'Issues'),
-    el('p', {}, Object.entries(view.issuesByCode).map(([code, count]) => `${code} ${count}`).join(' · ')),
-    el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Where'), el('th', {}, 'Row'), el('th', {}, 'Why'))),
-      el('tbody', {}, view.issues.map(i => el('tr', {}, el('td', {}, i.table), el('td', {}, i.sourceRow),
-        el('td', {}, i.issues.map(x => el('div', {}, el('code', {}, x.code), ` ${x.message}`))))))),
   ];
 }
 
