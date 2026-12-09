@@ -4,6 +4,36 @@
 extract, look at the new system, draft the mapping, run it and refine it. The engine never calls a
 model; agents only edit the files.
 
+## Starting it from an agent
+
+`wayfinder-exchange mcp` serves the tools over standard input and output, so an agent's host starts it
+like any local MCP server. Nothing listens on the network: the host that started it is its only caller.
+
+```json
+{
+  "mcpServers": {
+    "wayfinder-exchange": {
+      "command": "wayfinder-exchange",
+      "args": ["mcp", "/work/juggling-club", "--extract", "/secure/juggling-club/extract"],
+      "env": { "CLUB_TARGET": "Server=...;Database=...;..." }
+    }
+  }
+}
+```
+
+| Option | What it does |
+|---|---|
+| `<workspace folder>` | The folder holding `workspace.yaml`. It must pin this version of Exchange, or the server does not start |
+| `--extract <folder>` | The extract's folder, when it is kept outside the workspace ([where the extract is](onboarding.md#onboarding)) |
+| `--target-env <VARIABLE> --tables <table,table>` | The environment variable holding the new system's connection string, and the tables `inspect_target_schema` may show. Given together or not at all |
+| `--allow-raw-values` | Lets a tool return raw values when the agent asks for them. Off unless the operator gives it ([data leaving the system](#data-sent-to-an-agent-is-data-leaving-the-system)) |
+
+Give the scratch database's connection, never production's: an agent authors against a rehearsal.
+
+## Serving it from a host
+
+A host serves the same tools over HTTP in its own process:
+
 ```csharp
 builder.Services.AddExchangeMcp(options =>
 {

@@ -26,7 +26,7 @@ Follow them; this file adds only what is specific to this repo.
 | `src/Wayfinder.Exchange.Mcp` | NuGet | MCP tools for an agent onboarding in a workspace: inspect the new system, profile the extract and its joins, read and write the files, describe what a table's columns can use, run, change a column. Values masked by default. |
 | `src/Wayfinder.Exchange.SqlServer` | NuGet | Reads the new system's schema, and loads an onboarding: staging, foreign-key lookups, merge by key in one transaction, after-load checks, audit, and loading the same run again changes nothing. |
 | `src/Wayfinder.Exchange.Workbench` | NuGet | The mapping workbench: a local page showing an onboarding column by column, editing the mapping's YAML in place, in Wayfinder's own expression editor (embedded from the `Wayfinder.Editor` package) with completions and a live preview. |
-| `src/Wayfinder.Exchange.Cli` | dotnet tool `wayfinder-exchange` | `run` (with `--target-env` and `--load` against SQL Server), `compare` and `workbench`. |
+| `src/Wayfinder.Exchange.Cli` | dotnet tool `wayfinder-exchange` | `run` (with `--target-env` and `--load` against SQL Server, and `--extract` for an extract kept outside the workspace), `compare`, `workbench`, and `mcp` (the MCP tools over standard input and output). |
 | `tests/e2e` | never | Playwright tests of the workbench, and the recorded walkthrough (`npm run demo:record`). |
 | `tests/Wayfinder.Exchange.Tests` | never | xUnit. SQL Server tests run against a real container, so the suite needs Docker. `Support/Onboard.cs` runs a source profile over CSV text as a small onboarding. Workbooks are built in memory by `Support/Workbooks.cs`, never committed as binaries. |
 

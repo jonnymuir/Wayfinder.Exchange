@@ -18,6 +18,7 @@ public static class CliApp
           wayfinder-exchange run <onboarding.yaml> [--extract <folder>] [--out <folder>] [--target-env <VARIABLE>] [--load]
           wayfinder-exchange compare <run folder> <run folder> [--out <comparison.json>]
           wayfinder-exchange workbench <onboarding.yaml> [--extract <folder>] [--port <port>] [--target-env <VARIABLE>]
+          wayfinder-exchange mcp <workspace folder> [--extract <folder>] [--target-env <VARIABLE> --tables <table,table>] [--allow-raw-values]
         """;
 
     public static int Run(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr, TimeProvider? clock = null)
@@ -27,7 +28,7 @@ public static class CliApp
         ArgumentNullException.ThrowIfNull(stderr);
         try
         {
-            return Dispatch(args, stdout, clock ?? TimeProvider.System) ?? WriteUsage(stderr);
+            return Dispatch(args, new Streams(stdout, stderr), clock ?? TimeProvider.System) ?? WriteUsage(stderr);
         }
         catch (Exception ex) when (IsUnreadable(ex))
         {
@@ -37,16 +38,20 @@ public static class CliApp
         }
     }
 
+    /// <summary>Where a command writes: its report, and its problems when stdout carries something else.</summary>
+    private sealed record Streams(TextWriter Out, TextWriter Error);
+
     /// <summary>Runs the command the arguments name, or null when they name none.</summary>
-    private static int? Dispatch(IReadOnlyList<string> args, TextWriter stdout, TimeProvider clock)
+    private static int? Dispatch(IReadOnlyList<string> args, Streams streams, TimeProvider clock)
     {
-        var rest = args.Skip(2).ToList();
+        var (rest, stdout) = (args.Skip(2).ToList(), streams.Out);
         return args switch
         {
             ["compare", var before, var after] => CompareCommand.Run(before, after, null, stdout),
             ["compare", var before, var after, "--out", var output] => CompareCommand.Run(before, after, output, stdout),
             ["workbench", var onboarding, ..] when WorkbenchCommand.Parse(rest) is { } options => WorkbenchCommand.Run(onboarding, options, stdout),
             ["run", var onboarding, ..] when RunOptions.Parse(rest) is { } parsed => RunCommand.Run(onboarding, parsed, stdout, clock),
+            ["mcp", var workspace, ..] when McpCommand.Parse(rest) is { } options => McpCommand.Run(workspace, options, streams.Error),
             _ => null,
         };
     }

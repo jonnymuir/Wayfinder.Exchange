@@ -7,7 +7,6 @@
     <ToolCommandName>wayfinder-exchange</ToolCommandName>
     <IsPackable>true</IsPackable>
     <PackageId>Wayfinder.Exchange.Cli</PackageId>
-    <Version>0.1.0</Version>
     <Authors>Jonny Muir</Authors>
     <Description>Command-line tool for Wayfinder Exchange onboardings: run one over its extract, load it into SQL Server, compare two runs, and open the mapping workbench.</Description>
     <PackageTags>Wayfinder;DataExchange;Mapping</PackageTags>
@@ -22,6 +21,7 @@
     <ProjectReference Include="../Wayfinder.Exchange/Wayfinder.Exchange.csproj" />
     <ProjectReference Include="../Wayfinder.Exchange.SqlServer/Wayfinder.Exchange.SqlServer.csproj" />
     <ProjectReference Include="../Wayfinder.Exchange.Workbench/Wayfinder.Exchange.Workbench.csproj" />
+    <ProjectReference Include="../Wayfinder.Exchange.Mcp/Wayfinder.Exchange.Mcp.csproj" />
   </ItemGroup>
 
   <ItemGroup>

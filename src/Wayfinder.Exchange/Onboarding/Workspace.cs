@@ -36,6 +36,21 @@ public static class Workspace
         return new OnboardingInputs(onboardingYaml, mappingYaml, sourceYaml, folder.Extract(onboardingFile, onboarding, extractFolder)) { MappingPath = mappingFile.FullName };
     }
 
+    /// <summary>
+    /// Checks that a folder is a workspace that runs on this version of Exchange, before serving tools in it.
+    /// </summary>
+    /// <exception cref="SourceReadException">The folder holds no <c>workspace.yaml</c>, or it pins another version.</exception>
+    public static void Check(string workspaceFolder)
+    {
+        ArgumentNullException.ThrowIfNull(workspaceFolder);
+        if (!File.Exists(Path.Combine(workspaceFolder, MarkerFile)))
+        {
+            throw new SourceReadException("WORKSPACE_NOT_FOUND", $"'{workspaceFolder}' holds no {MarkerFile}.");
+        }
+
+        WorkspaceFolder.Locate(Path.Combine(workspaceFolder, MarkerFile));
+    }
+
     /// <summary>Only an onboarding's extract files, for profiling before a mapping exists.</summary>
     public static IReadOnlyList<ExtractFile> LoadExtract(string onboardingPath, string? extractFolder = null)
     {
