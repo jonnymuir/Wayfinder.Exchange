@@ -8,7 +8,7 @@ namespace Wayfinder.Exchange.SqlServer;
 
 /// <summary>
 /// The audit tables: <c>batch</c>, one row per committed batch with its lineage, a hash of what it
-/// wrote and its receipt; and <c>row_lineage</c>, one row per record it inserted or updated, with the
+/// wrote, its receipt and the run record of the run that loaded it; and <c>row_lineage</c>, one row per record it inserted or updated, with the
 /// source row and the overrides applied to it. A batch id is committed once: committing it again returns
 /// the first receipt and writes nothing, and committing different records under it is refused.
 /// </summary>
@@ -24,7 +24,7 @@ internal sealed class AuditLog(string schema)
             $"IF SCHEMA_ID(@schema) IS NULL EXEC('CREATE SCHEMA {Column(schema)}');" +
             $"IF OBJECT_ID(@batches) IS NULL CREATE TABLE {Batches} (batch_id nvarchar(200) NOT NULL PRIMARY KEY, blueprint_key nvarchar(200) NOT NULL, " +
             "blueprint_version int NOT NULL, blueprint_hash nvarchar(100) NOT NULL, source_file_hash nvarchar(100) NOT NULL, plan_hash char(64) NOT NULL, " +
-            "committed_at datetimeoffset NOT NULL, receipt nvarchar(max) NOT NULL);" +
+            "committed_at datetimeoffset NOT NULL, receipt nvarchar(max) NOT NULL, run_record nvarchar(max) NULL);" +
             $"IF OBJECT_ID(@lineage) IS NULL CREATE TABLE {Lineage} (batch_id nvarchar(200) NOT NULL, record_set nvarchar(200) NOT NULL, " +
             "row_key nvarchar(450) NOT NULL, change char(1) NOT NULL, source_row nvarchar(50) NOT NULL, corrections nvarchar(max) NOT NULL, " +
             "PRIMARY KEY (batch_id, record_set, row_key));";
@@ -64,15 +64,16 @@ internal sealed class AuditLog(string schema)
         using (var command = connection.CreateCommand())
         {
             command.Transaction = transaction;
-            command.CommandText = $"INSERT INTO {Batches} VALUES (@id, @key, @version, @blueprintHash, @sourceHash, @planHash, @at, @receipt)";
+            command.CommandText = $"INSERT INTO {Batches} VALUES (@id, @key, @version, @blueprintHash, @sourceHash, @planHash, @at, @receipt, @runRecord)";
             command.Parameters.AddWithValue("@id", lineage.BatchId);
-            command.Parameters.AddWithValue("@key", lineage.BlueprintKey);
-            command.Parameters.AddWithValue("@version", lineage.BlueprintVersion);
-            command.Parameters.AddWithValue("@blueprintHash", lineage.BlueprintHash);
+            command.Parameters.AddWithValue("@key", lineage.Mapping.Key);
+            command.Parameters.AddWithValue("@version", lineage.Mapping.Version);
+            command.Parameters.AddWithValue("@blueprintHash", lineage.Mapping.Hash);
             command.Parameters.AddWithValue("@sourceHash", lineage.SourceFileHash);
             command.Parameters.AddWithValue("@planHash", planHash);
             command.Parameters.AddWithValue("@at", lineage.CommittedAt);
             command.Parameters.AddWithValue("@receipt", JsonSerializer.Serialize(receipt));
+            command.Parameters.AddWithValue("@runRecord", (object?)lineage.RunRecord ?? DBNull.Value);
             command.ExecuteNonQuery();
         }
 

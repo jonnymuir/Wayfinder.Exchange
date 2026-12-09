@@ -18,7 +18,8 @@ public sealed record UsedFile(string Key, int Version, string Hash);
 public sealed record TargetCount(string Table, int Rows, int WouldLoad);
 
 /// <summary>
-/// The audit of one run. What ran it: the version of Wayfinder Exchange. What went in: the onboarding, mapping and source profile (key, version, hash),
+/// The audit of one run. What ran it: the version of Wayfinder Exchange. What went in: the commit of the
+/// workspace's repository the files came from, when they were in one, the onboarding, mapping and source profile (key, version, hash),
 /// each extract file's hash. When. What came out: the source rows' status and counts, each target table's
 /// rows, issues by code, overrides applied and any that could not be, and every check's outcome.
 /// <see cref="Passed"/> when the extract was read, every override applied and every check held.
@@ -40,6 +41,9 @@ public sealed record RunRecord(
     CheckOutcomes Checks,
     bool Passed)
 {
+    /// <summary>The commit of the workspace's repository the run's files were read from, when they were in one.</summary>
+    public WorkspaceCommit? Commit { get; init; }
+
     /// <summary>What the run did against the new system's database, when it had one: the changes, the after-load checks, and whether it loaded.</summary>
     public TargetOutcome? Target { get; init; }
 
@@ -75,6 +79,9 @@ public sealed record RunRecord(
             overridesApplied,
             problems,
             checks,
-            sources.Status == BatchStatus.Completed && problems.Count == 0 && checks.AllPassed);
+            sources.Status == BatchStatus.Completed && problems.Count == 0 && checks.AllPassed)
+        {
+            Commit = inputs.Text.Commit,
+        };
     }
 }

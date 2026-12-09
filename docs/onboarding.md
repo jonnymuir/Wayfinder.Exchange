@@ -243,10 +243,12 @@ A run writes nothing to the new system. `run --out <folder>` writes:
 
 - `result.json`: every source row as read, with its issues and lineage, and every target row as a load
   would write it, with its key, id, values, source row and status;
-- `run.json`: the run record. The version of Exchange that ran it, the onboarding, mapping and source profile used (key, version, hash), each
-  extract file's hash, when it ran, the source rows' counts, each table's rows and how many would load,
-  issues by code, overrides applied and any that could not be, and every control, reconciliation and
-  example, with `passed`.
+- `run.json`: the run record. The version of Exchange that ran it, the onboarding, mapping and source
+  profile used (key, version, hash), each extract file's hash, when it ran, the source rows' counts, each
+  table's rows and how many would load, issues by code, overrides applied and any that could not be, and
+  every control, reconciliation and example, with `passed`. When the workspace is a git repository and the
+  files the run read (`workspace.yaml`, the onboarding, the mapping and the source profile) are committed,
+  `commit` names the commit and says whether they were exactly as committed (`clean`).
 
 A run passes when the extract was read, every override applied and every check held. The same three
 files and extract always give the same `result.json`, and the same `run.json` apart from `ranAt`. The CLI

@@ -23,7 +23,8 @@ Everything happens in one serializable transaction, so a load is all or nothing.
 4. **After-load checks** run against the tables as the load left them, each inside a savepoint that is
    always rolled back.
 5. **Audit.** `exchange.batch` gets one row per load: its lineage (the mapping's key, version and hash,
-   and the extract's hash), a hash of what it wrote, and its receipt. `exchange.row_lineage` gets one row
+   and the extract's hash), a hash of what it wrote, its receipt, and the run record of the run that
+   loaded it (`run_record`), which names the Exchange version and the workspace's commit. `exchange.row_lineage` gets one row
    per record inserted (`I`) or updated (`U`), with its source row and the overrides applied to it,
    written from the staged rows. Both tables are created the first time a load runs.
 

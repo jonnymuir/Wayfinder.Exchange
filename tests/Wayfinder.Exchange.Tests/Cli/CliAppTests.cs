@@ -78,4 +78,47 @@ public sealed class CliAppTests
         git.WaitForExit();
         git.ExitCode.Should().Be(0);
     }
+
+    [Fact]
+    public void A_run_names_the_commit_its_files_came_from_and_whether_they_are_exactly_as_committed()
+    {
+        var workspace = ExampleWorkspace.Copy("exchange-commit");
+        var onboarding = Path.Combine(workspace, ExampleWorkspace.Onboarding);
+        File.WriteAllText(Path.Combine(workspace, ".gitignore"), "runs/\n");
+        Git(workspace, "init", "--quiet");
+        Git(workspace, "add", ".gitignore");
+        Git(workspace, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "--quiet", "-m", "Start");
+
+        Commit(RunRecord(onboarding, Path.Combine(workspace, "runs", "1"))).Should().BeNull("the onboarding's files are not committed yet");
+        Git(workspace, "add", ".");
+        Git(workspace, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "--quiet", "-m", "The juggling club");
+        var head = GitOutput(workspace, "rev-parse", "HEAD");
+        Commit(RunRecord(onboarding, Path.Combine(workspace, "runs", "2"))).Should().Be((head, true));
+        File.AppendAllText(Path.Combine(workspace, "incumbents", "oldclub", "mapping.yaml"), "# changed\n");
+        Commit(RunRecord(onboarding, Path.Combine(workspace, "runs", "3"))).Should().Be((head, false));
+    }
+
+    private static string RunRecord(string onboarding, string output)
+    {
+        CliApp.Run(["run", onboarding, "--out", output], TextWriter.Null, TextWriter.Null);
+        return File.ReadAllText(Path.Combine(output, "run.json"));
+    }
+
+    private static (string Id, bool Clean)? Commit(string runRecord)
+    {
+        using var json = JsonDocument.Parse(runRecord);
+        return json.RootElement.TryGetProperty("commit", out var commit)
+            ? (commit.GetProperty("id").GetString()!, commit.GetProperty("clean").GetBoolean())
+            : null;
+    }
+
+    private static string GitOutput(string folder, params string[] args)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = folder, RedirectStandardOutput = true };
+        args.ToList().ForEach(start.ArgumentList.Add);
+        using var git = System.Diagnostics.Process.Start(start)!;
+        var output = git.StandardOutput.ReadToEnd().Trim();
+        git.WaitForExit();
+        return output;
+    }
 }
