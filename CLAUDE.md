@@ -56,8 +56,13 @@ whatever the machine's culture. When a deliberate change alters a result, regene
 
 ## Releasing
 
-Not released yet. When it is, packages publish to nuget.org through Trusted Publishing, and a
-release follows any `Wayfinder` package bump it depends on.
+Not released yet. A release is a tag, `v0.1.0`, matching `<Version>` in `Directory.Build.props`, made
+after a release PR that bumps the version. `.github/workflows/release.yml` then tests, packs and publishes
+from that commit, after the `release` environment's approval: the NuGet packages through Trusted
+Publishing, self-contained binaries (built by `scripts/publish-binary.sh`) with `SHA256SUMS` and an SBOM
+on the GitHub release, and the container image (`Dockerfile`) on ghcr.io, with build provenance for the
+binaries and the image ([installing](docs/installing.md)). Running the workflow by hand builds everything
+and publishes nothing. A release follows any `Wayfinder` package bump it depends on.
 
 The version is `<Version>` in `Directory.Build.props`. A workspace pins it (`exchange:` in
 `workspace.yaml`) and every run record names it, so bumping it also changes the worked example's

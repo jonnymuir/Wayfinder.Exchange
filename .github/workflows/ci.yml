@@ -65,10 +65,38 @@ jobs:
           path: tests/e2e/playwright-report
           retention-days: 7
 
+  # What a release ships, built and run on the worked onboarding: the self-contained binary, and the container
+  # image with the workspace and the extract mounted read-only, as a runner inside the target's network runs it.
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: The binary runs the worked onboarding
+        run: |
+          scripts/publish-binary.sh linux-x64 0.0.0-ci binaries
+          tar -xzf binaries/wayfinder-exchange-0.0.0-ci-linux-x64.tar.gz -C binaries
+          binaries/wayfinder-exchange-0.0.0-ci-linux-x64/wayfinder-exchange run docs/examples/juggling-club/onboardings/juggling-club/onboarding.yaml
+      - name: The image runs the worked onboarding from read-only mounts
+        env:
+          WORKSPACE: ${{ github.workspace }}/docs/examples/juggling-club
+        run: |
+          docker build -t wayfinder-exchange:ci .
+          docker run --rm --read-only --tmpfs /tmp \
+            -v "$WORKSPACE:/workspace:ro" -v "$WORKSPACE/onboardings/juggling-club/extract:/extract:ro" \
+            wayfinder-exchange:ci run /workspace/onboardings/juggling-club/onboarding.yaml --extract /extract
+
   # One aggregate check, so the ruleset names "all" instead of every job.
   all:
     runs-on: ubuntu-latest
-    needs: [build-and-test, workbench-e2e]
+    needs: [build-and-test, workbench-e2e, package]
     if: always()
     permissions: {}
     steps:
