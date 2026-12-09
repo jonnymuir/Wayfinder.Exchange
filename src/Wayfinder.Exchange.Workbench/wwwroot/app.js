@@ -4,6 +4,8 @@ const token = new URLSearchParams(location.search).get('token');
 let view = null;
 let current = 'overview';
 let notice = null;
+// 'canvas' shows the onboarding as screens; 'yaml' shows its files as text (yaml.js).
+let mode = 'canvas';
 
 const absent = value => value === undefined || value === null || value === false;
 
@@ -47,7 +49,36 @@ function render() {
   renderHeader();
   renderNav();
   const main = document.getElementById('main');
+  if (mode === 'yaml') {
+    // Never detach the page the editor is on: the editor would lose its CodeMirror view.
+    const page = yamlPage();
+    if (!showsOnly(main, page)) main.replaceChildren(page);
+    return;
+  }
   main.replaceChildren(...[sampleNote(), content()].flat(Infinity).filter(node => !absent(node)));
+}
+
+const showsOnly = (parent, child) => parent.childNodes.length === 1 && parent.firstChild === child;
+
+// Leaving the YAML view drops changes not yet saved, so it asks first.
+function mayLeaveYaml() {
+  return unsaved().length === 0 || confirm(`${unsaved().join(', ')} has changes that are not saved. Leave them?`);
+}
+
+async function switchMode(next) {
+  if (next === mode) return;
+  if (next === 'canvas' && !mayLeaveYaml()) return;
+  if (next === 'yaml') await loadFiles();
+  else yaml.drafts.clear();
+  document.getElementById('yaml-page')?.remove();
+  mode = next;
+  notice = null;
+  render();
+}
+
+function modeSwitch() {
+  const option = (value, label) => el('button', { type: 'button', 'aria-pressed': String(mode === value), onclick: () => switchMode(value) }, label);
+  return el('div', { class: 'mode', role: 'group', 'aria-label': 'View' }, option('canvas', 'Canvas'), option('yaml', 'YAML'));
 }
 
 function sampleNote() {
@@ -65,8 +96,14 @@ function renderHeader() {
       el('h1', {}, o.title || o.key || 'Onboarding'),
       el('p', { class: 'quiet' }, o.key ? `${o.key} v${o.version} · mapping ${o.mapping} · source ${o.source}` : '')),
     el('div', { class: 'actions' },
+      modeSwitch(),
       el('span', { class: `pill ${o.passed ? 'good' : 'bad'}` }, o.passed ? 'Passed' : 'Not passed'),
-      el('button', { type: 'button', onclick: () => refresh('POST') }, 'Run again')));
+      el('button', { type: 'button', class: 'run', onclick: runAgain }, 'Run again')));
+}
+
+async function runAgain() {
+  if (mode === 'yaml') await loadFiles();
+  await refresh('POST');
 }
 
 function navItem(section, label, detail) {
@@ -75,6 +112,10 @@ function navItem(section, label, detail) {
 }
 
 function renderNav() {
+  if (mode === 'yaml') {
+    document.getElementById('nav').replaceChildren(yamlNav());
+    return;
+  }
   const failing = view.checks ? countFailing(view.checks) : 0;
   document.getElementById('nav').replaceChildren(el('ul', {},
     navItem('overview', 'Overview'),

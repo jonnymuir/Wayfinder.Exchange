@@ -25,8 +25,10 @@ internal static class WorkbenchViews
             record.Problems);
     }
 
-    public static WorkbenchView Invalid(OnboardingInputs inputs, IReadOnlyList<BlueprintDiagnostic> problems) =>
-        new(new Summary("", 0, null, "", "", InWorkspace(inputs.MappingPath), false), [], [], null, new Dictionary<string, int>(), [], problems);
+    public static WorkbenchView Invalid(OnboardingInputs inputs, IReadOnlyList<BlueprintDiagnostic> problems) => Invalid(inputs.MappingPath, problems);
+
+    public static WorkbenchView Invalid(string? mappingPath, IReadOnlyList<BlueprintDiagnostic> problems) =>
+        new(new Summary("", 0, null, "", "", InWorkspace(mappingPath), false), [], [], null, new Dictionary<string, int>(), [], problems);
 
     /// <summary>A file's path from its workspace's folder, as a person would name it.</summary>
     private static string InWorkspace(string? path)

@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -107,3 +107,50 @@ test('a reviewer sees every input by hash, and saving the run makes it the appro
   await expect(page.getByRole('button', { name: /approved run/ })).toHaveCount(0);
   expect(JSON.parse(readFileSync(approved, 'utf8')).passed).toBe(true);
 });
+
+test('the YAML view shows each file as it is, saves it as typed, and refuses text that is not YAML', async ({ page }) => {
+  await page.getByRole('button', { name: 'YAML', exact: true }).click();
+  await page.locator('nav').getByRole('button', { name: /^Mapping/ }).click();
+  const editor = page.getByRole('textbox', { name: 'incumbents/oldclub/mapping.yaml' });
+  await expect(editor).toContainText('first_name:');
+
+  await editor.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type('# reviewed with the club\n');
+  await expect(page.locator('nav').getByRole('button', { name: /^Mapping\s*unsaved/ })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(page.getByText('Saved incumbents/oldclub/mapping.yaml and ran again.')).toBeVisible();
+  expect(readFileSync(mappingFile(), 'utf8')).toMatch(/# reviewed with the club\n$/);
+
+  const before = readFileSync(mappingFile(), 'utf8');
+  await editor.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type('targets: [\n');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText(/^Not saved: The mapping, line/)).toBeVisible();
+  expect(readFileSync(mappingFile(), 'utf8')).toBe(before);
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Canvas', exact: true }).click();
+  await expect(page.locator('nav').getByRole('button', { name: /^people/ })).toBeVisible();
+});
+
+test('a problem with a file is marked on its line in the YAML view', async ({ page }) => {
+  const mapping = readFileSync(mappingFile(), 'utf8');
+  writeFileSync(mappingFile(), mapping.replace('    key: member_number\n', '    key: membership_number\n'));
+  const blocked: string[] = [];
+  page.on('console', message => { if (message.text().includes('Content Security Policy')) blocked.push(message.text()); });
+  try {
+    await page.getByRole('button', { name: 'YAML', exact: true }).click();
+    await expect(page.locator('nav').getByRole('button', { name: /^Mapping\s*1 problem$/ })).toBeVisible();
+    await expect(page.getByText("Line 8: TARGET_KEY_UNKNOWN: 'membership_number' is not one of people's columns.")).toBeVisible();
+    const mark = page.locator('wayfinder-definition-editor .cm-lint-marker-error');
+    await expect(mark).toHaveCount(1);
+    await mark.hover();
+    await expect(page.locator('wayfinder-definition-editor .cm-tooltip-lint')).toContainText('TARGET_KEY_UNKNOWN');
+    expect(blocked, 'the mark draws its icon, which the page must allow').toEqual([]);
+  } finally {
+    writeFileSync(mappingFile(), mapping);
+  }
+});
+

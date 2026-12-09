@@ -8,7 +8,14 @@ using YamlDotNet.Serialization.NamingConventions;
 namespace Wayfinder.Exchange.Onboarding;
 
 /// <summary>A workspace file that is not well-formed YAML, is empty, or is too long.</summary>
-public sealed class WorkspaceYamlException(string message) : Exception(message);
+public sealed class WorkspaceYamlException(string message, int? line = null) : Exception(message)
+{
+    /// <summary>The line the text stops being well-formed YAML on, when it is one.</summary>
+    public int? Line { get; } = line;
+
+    /// <summary>Which file it is, as <see cref="WorkspaceYaml.Deserialize"/> was told: <c>onboarding</c>, <c>mapping</c>, <c>source profile</c> or <c>workspace</c>.</summary>
+    public string? What { get; init; }
+}
 
 /// <summary>The only deserializer for a workspace's files: camelCase keys, declared enum names, no anchors or aliases.</summary>
 public static class WorkspaceYaml
@@ -37,7 +44,7 @@ public static class WorkspaceYaml
         }
         catch (YamlException ex)
         {
-            throw new WorkspaceYamlException($"The {what}, line {ex.Start.Line}, column {ex.Start.Column}: {ex.InnerException?.Message ?? ex.Message}");
+            throw new WorkspaceYamlException($"The {what}, line {ex.Start.Line}, column {ex.Start.Column}: {ex.InnerException?.Message ?? ex.Message}", (int)ex.Start.Line) { What = what };
         }
     }
 

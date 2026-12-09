@@ -59,6 +59,27 @@ A change that makes a check fail is still written: seeing that is the point. Com
 are happy with it. A table whose columns are written in flow style (`columns: { a: x, b: y }`) is changed
 in the file instead (`COLUMN_EDIT_REFUSED`), as is a column that is not there (`COLUMN_NOT_FOUND`).
 
+## The YAML view
+
+**Canvas** and **YAML** in the header switch between the screens and the files themselves. The YAML view
+lists the files the onboarding reads (`workspace.yaml`, the onboarding, the mapping and the source
+profile), each in Wayfinder's own YAML editor, with the last run's problems marked on their lines.
+
+The file on disk is the only copy, and neither view keeps its own. A canvas edit changes only the lines it
+touches, and the YAML view saves exactly the text typed, so switching between them never reformats a file
+and a pull request shows only what changed. **Save** (Ctrl+S or Cmd+S) writes the file and runs again. A
+save is refused, and nothing is written, when:
+
+- the text is not well-formed YAML, or names a key the file does not have (`YAML_INVALID`, marked on its
+  line);
+- the file changed on disk since it was opened, perhaps by an agent, git or another editor
+  (`FILE_CHANGED`): the view reloads it, so nobody's change is lost;
+- it is not one of the files the onboarding reads (`FILE_NOT_EDITABLE`).
+
+A save that stops the onboarding fitting is still written, with its problems marked: a larger change often
+passes through such states on the way. Changes not yet saved are kept while you move between files, and
+leaving the YAML view asks first.
+
 ## A large extract
 
 An extract over 20MB is shown as a sample, so that every view and every preview takes a moment. The

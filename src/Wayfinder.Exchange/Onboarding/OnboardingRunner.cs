@@ -160,17 +160,19 @@ public static class OnboardingRunner
         var mapping = WorkspaceYaml.Deserialize<OnboardingMapping>(inputs.MappingYaml, "mapping");
         var profile = WorkspaceYaml.Deserialize<SourceProfile>(inputs.SourceYaml, "source profile");
         var blueprint = SourceCompiler.Compile(profile);
-        var problems = MappingBlueprintValidator.Validate(blueprint);
+        var problems = In(WorkspaceFile.Source, MappingBlueprintValidator.Validate(blueprint));
         if (problems.Count > 0)
         {
             throw new InvalidSourceProfileException(problems);
         }
 
         problems = [
-            .. MappingValidator.Validate(new OnboardingModel(profile, mapping, onboarding)),
-            .. OnboardingValidator.Validate(onboarding, profile, mapping),
-            .. schema is null ? [] : SchemaValidator.Validate(mapping, schema),
+            .. In(WorkspaceFile.Mapping, MappingValidator.Validate(new OnboardingModel(profile, mapping, onboarding))),
+            .. In(WorkspaceFile.Onboarding, OnboardingValidator.Validate(onboarding, profile, mapping)),
+            .. schema is null ? [] : In(WorkspaceFile.Mapping, SchemaValidator.Validate(mapping, schema)),
         ];
         return problems.Count > 0 ? throw new InvalidOnboardingException(problems) : (onboarding, mapping, profile, blueprint);
     }
+
+    private static List<BlueprintDiagnostic> In(string file, IEnumerable<BlueprintDiagnostic> problems) => [.. problems.Select(p => p with { File = file })];
 }

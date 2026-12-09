@@ -8,7 +8,7 @@ h3 { font-size: 1.05rem; margin: 20px 0 8px; }
 .quiet { color: var(--quiet); margin: 2px 0 12px; }
 .actions { display: flex; gap: 12px; align-items: center; }
 button { font: inherit; cursor: pointer; }
-header button { background: var(--good); color: #fff; border: 0; padding: 6px 14px; box-shadow: 0 2px 0 #002d18; }
+header button.run { background: var(--good); color: #fff; border: 0; padding: 6px 14px; box-shadow: 0 2px 0 #002d18; }
 .layout { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 70px); }
 nav { background: var(--panel); padding: 12px 0; }
 nav ul { list-style: none; margin: 0; padding: 0; }
@@ -53,3 +53,12 @@ form.add button { background: var(--good); color: #fff; border: 0; padding: 6px 
 table.inputs th { font-weight: 600; white-space: nowrap; }
 table.inputs td.value { font-size: .8rem; word-break: break-all; }
 button.approve { background: var(--good); color: #fff; border: 0; padding: 8px 16px; box-shadow: 0 2px 0 #002d18; margin-top: 8px; }
+.mode { display: inline-flex; border: 2px solid var(--ink); }
+.mode button { background: #fff; border: 0; padding: 4px 12px; }
+.mode button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+#yaml-page { display: flex; flex-direction: column; gap: 8px; }
+.yaml-actions { display: flex; gap: 8px; }
+.yaml-actions .save { background: var(--good); color: #fff; border: 0; padding: 6px 14px; box-shadow: 0 2px 0 #002d18; }
+.yaml-actions .revert { background: #fff; border: 2px solid var(--ink); padding: 4px 12px; }
+.yaml-actions button:disabled { opacity: .5; cursor: default; }
+wayfinder-definition-editor.yaml { height: 65vh; border: 1px solid var(--line); }

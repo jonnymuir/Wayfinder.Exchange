@@ -407,6 +407,8 @@ The mapping, the onboarding and a run:
 | `WORKSPACE_NOT_FOUND`, `WORKSPACE_PATH_OUTSIDE` | Reading: no `workspace.yaml` above the onboarding, or a path leads outside the workspace. |
 | `LOAD_NOT_COMMITTED`, `RUN_NOT_AS_EXPECTED` | `run`: a load's files are not exactly as committed, or a run's inputs are not those of the approved run record `--expect` names. Nothing is written. |
 | `DATA_FILE_IN_WORKSPACE`, `PERSONAL_DATA_IN_SHARED_FILE` | `check`: a data file is kept in a workspace that does not say its data is synthetic, or a source profile or mapping holds a value shaped like a real National Insurance number. |
+| `APPROVAL_REFUSED` | The workbench: a run that did not pass, or a sample of a large extract, cannot be saved as the approved run. |
+| `YAML_INVALID`, `FILE_CHANGED`, `FILE_NOT_EDITABLE` | The workbench's YAML view: a save is not well-formed as its file, the file changed since it was opened, or it is not a file the onboarding reads. Nothing is written. |
 | `WORKSPACE_YAML_INVALID`, `FILE_UNREADABLE` | `check`: `workspace.yaml` is not well-formed YAML, or a file could not be read. |
 | `EXCHANGE_VERSION_MISSING`, `EXCHANGE_VERSION_MISMATCH` | Reading: `workspace.yaml` names no Exchange version, or names one other than the version running. |
 | `EXTRACT_PATH_OUTSIDE` | Reading: an extract file's path leads outside the extract folder. |

@@ -24,7 +24,73 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
     {
         lock (_gate)
         {
+            return Current();
+        }
+    }
+
+    /// <summary>The files the onboarding reads, as they are on disk, with the last run's problems on their lines.</summary>
+    public IReadOnlyList<WorkbenchFile> Files()
+    {
+        lock (_gate)
+        {
+            return Files(Current());
+        }
+    }
+
+    /// <summary>
+    /// Writes a file's new text and runs again, if it is a file the onboarding reads, unchanged since it was opened,
+    /// and well-formed as that file. A save that would make the onboarding not fit is still written, with its
+    /// problems on their lines: a larger change passes through such states on the way.
+    /// </summary>
+    public FileSaveResult Save(FileSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        lock (_gate)
+        {
+            var file = OnboardingFiles().FirstOrDefault(f => f.Path == save.Path);
+            if (WorkbenchFiles.Refusal(file, save) is { } refused)
+            {
+                return new FileSaveResult(null, Files(Current()), [refused]);
+            }
+
+            File.WriteAllText(file!.Location.FullName, save.Text);
+            var view = Current();
+            return new FileSaveResult(view, Files(view), []);
+        }
+    }
+
+    private IReadOnlyList<WorkbenchFile> Files(WorkbenchView view) => [.. OnboardingFiles().Select(file => WorkbenchFiles.Read(file, view.Problems))];
+
+    private IReadOnlyList<OnboardingFile> OnboardingFiles()
+    {
+        var onboarding = new FileInfo(settings.OnboardingPath);
+        return WorkbenchFiles.Of(onboarding, Root(onboarding));
+    }
+
+    /// <summary>The workspace's folder: the nearest above the onboarding holding <c>workspace.yaml</c>, or the onboarding's own.</summary>
+    private static DirectoryInfo Root(FileInfo onboarding)
+    {
+        for (var folder = onboarding.Directory; folder is not null; folder = folder.Parent)
+        {
+            if (File.Exists(Path.Combine(folder.FullName, Workspace.MarkerFile)))
+            {
+                return folder;
+            }
+        }
+
+        return onboarding.Directory!;
+    }
+
+    /// <summary>The view of the onboarding as it is now, or of the problem that stops its files being read at all.</summary>
+    private WorkbenchView Current()
+    {
+        try
+        {
             return Build(Read()).View;
+        }
+        catch (WorkspaceYamlException ex)
+        {
+            return WorkbenchViews.Invalid((string?)null, [WorkbenchFiles.Invalid(ex)]);
         }
     }
 
@@ -139,7 +205,10 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
         }
         catch (WorkspaceYamlException ex)
         {
-            return (WorkbenchViews.Invalid(inputs, [new BlueprintDiagnostic("YAML_INVALID", "", ex.Message)]), null);
+            return (WorkbenchViews.Invalid(inputs, [WorkbenchFiles.Invalid(ex)]), null);
         }
     }
 }
+
+/// <summary>What a save gave: the view after it ran, the files with their problems, and what refused it, if anything did.</summary>
+public sealed record FileSaveResult(WorkbenchView? View, IReadOnlyList<WorkbenchFile> Files, IReadOnlyList<BlueprintDiagnostic> Problems);

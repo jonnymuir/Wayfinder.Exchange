@@ -28,8 +28,10 @@ public static class WorkbenchEndpoints
     private static readonly Dictionary<string, string> Assets = new(StringComparer.Ordinal)
     {
         ["/app.js"] = "text/javascript",
+        ["/yaml.js"] = "text/javascript",
         ["/app.css"] = "text/css",
         ["/wayfinder-expression-editor.js"] = "text/javascript",
+        ["/wayfinder-yaml-editor.js"] = "text/javascript",
     };
 
     public static void MapWorkbench(this WebApplication app, WorkbenchSession session, string token)
@@ -37,7 +39,8 @@ public static class WorkbenchEndpoints
         ArgumentNullException.ThrowIfNull(app);
         app.Use(async (context, next) =>
         {
-            context.Response.Headers.ContentSecurityPolicy = "default-src 'self'; frame-ancestors 'none'";
+            // data: images only: the YAML editor draws its error and warning marks as inline SVG.
+            context.Response.Headers.ContentSecurityPolicy = "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'";
             context.Response.Headers.XContentTypeOptions = "nosniff";
             context.Response.Headers.CacheControl = "no-store";
             if (context.Request.Host.Host is not ("127.0.0.1" or "localhost"))
@@ -64,6 +67,8 @@ public static class WorkbenchEndpoints
         app.MapGet("/api/state", () => Results.Json(session.View(), Json));
         app.MapPost("/api/run", () => Results.Json(session.View(), Json));
         app.MapPost("/api/approve", () => Answer(session.Approve()));
+        app.MapGet("/api/files", () => Results.Json(session.Files(), Json));
+        app.MapPut("/api/files", (FileSave save) => Saved(session.Save(save)));
         app.MapPut("/api/tables/{table}/columns/{column}", (string table, string column, ColumnEdit edit) => Answer(session.SetColumn(new(table, column), edit.Expression)));
         app.MapPost("/api/tables/{table}/columns", (string table, NewColumn column) => Answer(session.AddColumn(new(table, column.Name), column.Expression)));
         app.MapDelete("/api/tables/{table}/columns/{column}", (string table, string column) => Answer(session.RemoveColumn(new(table, column))));
@@ -72,6 +77,14 @@ public static class WorkbenchEndpoints
 
     private static IResult Answer((WorkbenchView? View, IReadOnlyList<Wayfinder.Exchange.Blueprints.BlueprintDiagnostic> Problems) outcome) =>
         outcome.View is null ? Results.Json(new { problems = outcome.Problems }, Json, statusCode: StatusCodes.Status400BadRequest) : Results.Json(outcome.View, Json);
+
+    /// <summary>A save: written (200), refused because the file changed since it was opened (409), or refused as it is (400).</summary>
+    private static IResult Saved(FileSaveResult result) => Results.Json(result, Json, statusCode: result.Problems switch
+    {
+        [] => StatusCodes.Status200OK,
+        [{ Code: "FILE_CHANGED" }] => StatusCodes.Status409Conflict,
+        _ => StatusCodes.Status400BadRequest,
+    });
 
     private static bool Matches(string? given, string token) =>
         given is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(token));

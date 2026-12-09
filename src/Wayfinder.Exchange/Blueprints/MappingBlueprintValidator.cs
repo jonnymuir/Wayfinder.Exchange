@@ -3,9 +3,6 @@ using Wayfinder.Services;
 
 namespace Wayfinder.Exchange.Blueprints;
 
-/// <summary>One problem with a source profile, mapping or onboarding: a stable code, where it is, and what to do about it.</summary>
-public sealed record BlueprintDiagnostic(string Code, string Path, string Message);
-
 /// <summary>
 /// Checks a compiled source profile before it runs: every problem in one pass, so an author (person or
 /// agent) can fix them together. A profile with any diagnostic must not run.
