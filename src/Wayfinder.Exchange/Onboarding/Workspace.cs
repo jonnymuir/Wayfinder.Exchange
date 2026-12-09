@@ -27,13 +27,27 @@ public static class Workspace
     public static OnboardingInputs Load(string onboardingPath, string? extractFolder = null)
     {
         var (folder, onboardingFile) = WorkspaceFolder.Locate(onboardingPath);
+        var inputs = LoadFiles(folder, onboardingFile);
+        var onboarding = WorkspaceYaml.Deserialize<OnboardingDefinition>(inputs.OnboardingYaml, "onboarding");
+        return inputs with { Files = folder.Extract(onboardingFile, onboarding, extractFolder) };
+    }
+
+    /// <summary>An onboarding's three files without its extract, for checking them where the extract is not.</summary>
+    public static OnboardingInputs LoadFiles(string onboardingPath)
+    {
+        var (folder, onboardingFile) = WorkspaceFolder.Locate(onboardingPath);
+        return LoadFiles(folder, onboardingFile);
+    }
+
+    private static OnboardingInputs LoadFiles(WorkspaceFolder folder, FileInfo onboardingFile)
+    {
         var onboardingYaml = File.ReadAllText(onboardingFile.FullName);
         var onboarding = WorkspaceYaml.Deserialize<OnboardingDefinition>(onboardingYaml, "onboarding");
         var mappingFile = folder.Resolve(onboardingFile, onboarding.Mapping);
         var mappingYaml = File.ReadAllText(mappingFile.FullName);
         var mapping = WorkspaceYaml.Deserialize<OnboardingMapping>(mappingYaml, "mapping");
         var sourceYaml = File.ReadAllText(folder.Resolve(mappingFile, mapping.Source).FullName);
-        return new OnboardingInputs(onboardingYaml, mappingYaml, sourceYaml, folder.Extract(onboardingFile, onboarding, extractFolder)) { MappingPath = mappingFile.FullName };
+        return new OnboardingInputs(onboardingYaml, mappingYaml, sourceYaml, []) { MappingPath = mappingFile.FullName };
     }
 
     /// <summary>

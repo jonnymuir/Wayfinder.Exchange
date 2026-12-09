@@ -191,6 +191,34 @@ each file's name and hash, not its location, so the same files give the same rec
 The [mapping workbench](workbench.md) shows an onboarding column by column, with sample rows before and
 after each transform, its checks and its issues, and writes a changed column back to the mapping.
 
+## Checking a workspace
+
+`check` checks a workspace without its extract, so it can run on every pull request to the workspace's
+repository:
+
+```bash
+wayfinder-exchange check docs/examples/juggling-club
+```
+
+It checks that:
+
+- `workspace.yaml` pins this version of Exchange;
+- every onboarding (a file named `onboarding.yaml`) fits with the mapping and source profile it uses, as a
+  run checks them before it reads a row;
+- every source profile (a file named `source.yaml`) compiles;
+- no data file is kept in the workspace (`DATA_FILE_IN_WORKSPACE`): a `.csv`, `.tsv`, `.txt`, `.xlsx`,
+  `.xls`, `.bak`, `.mdf`, `.ldf`, `.dat` or a run's `result.json`. Keep the extract outside the workspace
+  and run with `--extract`. A worked example whose extract is made up says so with `data: synthetic` in
+  `workspace.yaml`;
+- no source profile or mapping holds a value shaped like a real National Insurance number
+  (`PERSONAL_DATA_IN_SHARED_FILE`). Those two are reused for every customer leaving an incumbent, so they
+  hold no one's data. An onboarding may: its overrides and worked examples quote real rows, so its
+  repository is classified like the extract.
+
+In a git repository it checks the files the repository holds or would hold, leaving out ignored ones, such
+as an extract kept beside an onboarding and listed in `.gitignore`. It prints each problem with its code
+and file, and exits 0 only when there are none.
+
 ## Runs
 
 A run writes nothing to the new system. `run --out <folder>` writes:
@@ -333,6 +361,8 @@ The mapping, the onboarding and a run:
 | `TARGET_REFERENCE_NOT_FOUND` | In a run: the referenced table made no row from that key. |
 | `TARGET_EXPRESSION_FAILED`, `TARGET_KEY_BLANK` | In a run: an expression failed on this row, or the row's key is blank. |
 | `WORKSPACE_NOT_FOUND`, `WORKSPACE_PATH_OUTSIDE` | Reading: no `workspace.yaml` above the onboarding, or a path leads outside the workspace. |
+| `DATA_FILE_IN_WORKSPACE`, `PERSONAL_DATA_IN_SHARED_FILE` | `check`: a data file is kept in a workspace that does not say its data is synthetic, or a source profile or mapping holds a value shaped like a real National Insurance number. |
+| `WORKSPACE_YAML_INVALID`, `FILE_UNREADABLE` | `check`: `workspace.yaml` is not well-formed YAML, or a file could not be read. |
 | `EXCHANGE_VERSION_MISSING`, `EXCHANGE_VERSION_MISMATCH` | Reading: `workspace.yaml` names no Exchange version, or names one other than the version running. |
 | `EXTRACT_PATH_OUTSIDE` | Reading: an extract file's path leads outside the extract folder. |
 | `EXTRACT_FILE_NOT_FLAT`, `UNSUPPORTED_FILE_TYPE` | Reading: an extract file is one flat CSV or TSV table. |

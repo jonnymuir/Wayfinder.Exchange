@@ -173,7 +173,7 @@ depend on `Wayfinder` or `Wayfinder.Engine`.
 | `Wayfinder.Exchange.SqlServer` | NuGet | The new system's schema, and loading an onboarding into SQL Server |
 | `Wayfinder.Exchange.Workbench` | NuGet | The mapping workbench |
 | `Wayfinder.Exchange.Mcp` | NuGet | MCP authoring tools |
-| `Wayfinder.Exchange.Cli` | dotnet tool | `run`, `compare`, `workbench` and `mcp` |
+| `Wayfinder.Exchange.Cli` | dotnet tool | `run`, `check`, `compare`, `workbench` and `mcp` |
 
 Projects are added when the phase that needs them starts.
 

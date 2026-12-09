@@ -55,4 +55,27 @@ public sealed class CliAppTests
         using var json = JsonDocument.Parse(File.ReadAllText(runRecord));
         return json.RootElement.GetProperty("extractHash").GetString()!;
     }
+
+    [Fact]
+    public void Check_leaves_out_what_the_workspace_repository_ignores()
+    {
+        var workspace = ExampleWorkspace.Copy("exchange-check-git");
+        var marker = Path.Combine(workspace, "workspace.yaml");
+        File.WriteAllText(marker, File.ReadAllText(marker).Replace("data: synthetic\n", "", StringComparison.Ordinal));
+        Git(workspace, "init", "--quiet");
+        using var stdout = new StringWriter();
+
+        CliApp.Run(["check", workspace], stdout, TextWriter.Null).Should().Be(CliApp.Failed);
+        File.WriteAllText(Path.Combine(workspace, ".gitignore"), "extract/\n");
+        CliApp.Run(["check", workspace], stdout, TextWriter.Null).Should().Be(CliApp.Ok, stdout.ToString());
+    }
+
+    private static void Git(string folder, params string[] args)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = folder };
+        args.ToList().ForEach(start.ArgumentList.Add);
+        using var git = System.Diagnostics.Process.Start(start)!;
+        git.WaitForExit();
+        git.ExitCode.Should().Be(0);
+    }
 }
