@@ -1,13 +1,13 @@
+using Wayfinder.Exchange.Onboarding;
+
 namespace Wayfinder.Exchange.Targets;
 
 /// <summary>Who and what a load came from: recorded with every row it writes.</summary>
-public sealed record BatchLineage(
-    string BatchId,
-    string BlueprintKey,
-    int BlueprintVersion,
-    string BlueprintHash,
-    string SourceFileHash,
-    DateTimeOffset CommittedAt);
+public sealed record BatchLineage(string BatchId, UsedFile Mapping, string SourceFileHash, DateTimeOffset CommittedAt)
+{
+    /// <summary>The run record of the run that loaded, as JSON: the Exchange version, the commit, every input's hash and every check.</summary>
+    public string? RunRecord { get; init; }
+}
 
 /// <summary>What a load would do, or did, to one table: rows inserted, updated and left unchanged.</summary>
 public sealed record RecordSetDiff(string RecordSet, int Inserts, int Updates, int Unchanged);

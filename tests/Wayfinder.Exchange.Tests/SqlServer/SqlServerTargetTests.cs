@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Wayfinder.Exchange.Onboarding;
 using Wayfinder.Exchange.SqlServer;
 using Wayfinder.Exchange.Targets;
 using static Wayfinder.Exchange.Tests.SqlServer.SqlServerContainer;
@@ -61,7 +62,7 @@ public class SqlServerTargetTests(SqlServerContainer sql)
     }
 
     private static BatchLineage Lineage(string batchId) =>
-        new(batchId, "scheme-to-new-system", 1, "mapping-hash", "extract-hash", new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
+        new(batchId, new UsedFile("scheme-to-new-system", 1, "mapping-hash"), "extract-hash", new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
 
     /// <summary>Writes the plan, committing under the lineage when there is one and the database found no problem.</summary>
     private static (TargetDiff Diff, CommitReceipt? Receipt) Load(SqlServerExchangeTarget target, CommitPlan plan, string? batchId)

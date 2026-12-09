@@ -50,6 +50,7 @@ internal static class RunCommand
     {
         var (stdout, clock) = (output.Out, output.Clock);
         var inputs = Workspace.Load(onboardingPath, options.Extract is { } extract ? Path.GetFullPath(extract) : null);
+        inputs = inputs with { Commit = GitRepository.Commit(inputs.Paths) };
         var schema = connection is null ? null : OnboardingLoad.ReadSchema(connection, WorkspaceYaml.Deserialize<OnboardingMapping>(inputs.MappingYaml, "mapping"));
         using var run = OnboardingRunner.RunOnDisk(inputs, clock, schema: schema);
         var record = connection is null ? run.Record : run.Record.WithTarget(OnboardingLoad.Apply(run, connection, options.Load, clock.GetUtcNow()));

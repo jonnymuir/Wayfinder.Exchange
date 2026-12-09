@@ -7,7 +7,19 @@ public sealed record OnboardingInputs(string OnboardingYaml, string MappingYaml,
 {
     /// <summary>Where the mapping was read from, so a tool that edits it can write it back.</summary>
     public string? MappingPath { get; init; }
+
+    /// <summary>The workspace's files a run reads besides the extract: <c>workspace.yaml</c>, the onboarding, the mapping and the source profile.</summary>
+    public IReadOnlyList<string> Paths { get; init; } = [];
+
+    /// <summary>The commit of the workspace's repository the files were read from, when they are in one; the run record names it.</summary>
+    public WorkspaceCommit? Commit { get; init; }
 }
+
+/// <summary>
+/// The commit a run's files were read from: its id, and whether every file the run read is exactly as
+/// committed. What was reviewed is a clean commit.
+/// </summary>
+public sealed record WorkspaceCommit(string Id, bool Clean);
 
 /// <summary>
 /// Reads an onboarding and everything it builds on from a workspace: the folder holding
@@ -46,8 +58,13 @@ public static class Workspace
         var mappingFile = folder.Resolve(onboardingFile, onboarding.Mapping);
         var mappingYaml = File.ReadAllText(mappingFile.FullName);
         var mapping = WorkspaceYaml.Deserialize<OnboardingMapping>(mappingYaml, "mapping");
-        var sourceYaml = File.ReadAllText(folder.Resolve(mappingFile, mapping.Source).FullName);
-        return new OnboardingInputs(onboardingYaml, mappingYaml, sourceYaml, []) { MappingPath = mappingFile.FullName };
+        var sourceFile = folder.Resolve(mappingFile, mapping.Source);
+        var sourceYaml = File.ReadAllText(sourceFile.FullName);
+        return new OnboardingInputs(onboardingYaml, mappingYaml, sourceYaml, [])
+        {
+            MappingPath = mappingFile.FullName,
+            Paths = [Path.Combine(folder.Root.FullName, MarkerFile), onboardingFile.FullName, mappingFile.FullName, sourceFile.FullName],
+        };
     }
 
     /// <summary>

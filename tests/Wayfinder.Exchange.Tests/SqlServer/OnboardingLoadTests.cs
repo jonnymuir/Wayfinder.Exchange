@@ -60,6 +60,7 @@ public class OnboardingLoadTests(SqlServerContainer sql)
         Scalar<DateTime>(db, "SELECT date_of_birth FROM people WHERE member_number = 'JC0004'").Should().Be(new DateTime(1987, 2, 14));
         Scalar<int>(db, "SELECT COUNT(*) FROM people WHERE created_at IS NOT NULL").Should().Be(10, "the database fills its own defaults");
         Count(db, "exchange.row_lineage").Should().Be(42);
+        Scalar<string>(db, "SELECT run_record FROM exchange.batch").Should().Contain($"\"exchange\": \"{ExchangeVersion.Current}\"").And.Contain("\"extractHash\"");
     }
 
     [Fact]

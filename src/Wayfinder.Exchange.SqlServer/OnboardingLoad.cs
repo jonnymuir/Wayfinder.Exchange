@@ -41,7 +41,7 @@ public static class OnboardingLoad
     {
         var target = new SqlServerExchangeTarget(new SqlServerTargetOptions { ConnectionString = connectionString, Bindings = Bindings(run.Mapping) });
         var record = run.Record;
-        var lineage = new BatchLineage(BatchId(record), record.Mapping.Key, record.Mapping.Version, record.Mapping.Hash, record.ExtractHash, at);
+        var lineage = new BatchLineage(BatchId(record), record.Mapping, record.ExtractHash, at) { RunRecord = record.ToJson() };
         var (diff, receipt, afterLoad) = target.Apply(
             new PlanToWrite(run.Plan, run.PlanHash),
             load ? lineage : null,
