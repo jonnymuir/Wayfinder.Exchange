@@ -15,6 +15,7 @@ public static class CliApp
 
     private const string UsageText = """
         Usage:
+          wayfinder-exchange init <folder> [--title <title>]
           wayfinder-exchange run <onboarding.yaml> [--extract <folder>] [--out <folder>] [--target-env <VARIABLE>] [--load]
           wayfinder-exchange check <workspace folder>
           wayfinder-exchange compare <run folder> <run folder> [--out <comparison.json>]
@@ -53,6 +54,8 @@ public static class CliApp
             ["workbench", var onboarding, ..] when WorkbenchCommand.Parse(rest) is { } options => WorkbenchCommand.Run(onboarding, options, stdout),
             ["run", var onboarding, ..] when RunOptions.Parse(rest) is { } parsed => RunCommand.Run(onboarding, parsed, stdout, clock),
             ["check", var workspace] => CheckCommand.Run(workspace, stdout),
+            ["init", var folder] => InitCommand.Run(folder, null, stdout),
+            ["init", var folder, "--title", var title] => InitCommand.Run(folder, title, stdout),
             ["mcp", var workspace, ..] when McpCommand.Parse(rest) is { } options => McpCommand.Run(workspace, options, streams.Error),
             _ => null,
         };

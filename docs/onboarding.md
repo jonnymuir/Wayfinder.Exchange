@@ -191,6 +191,24 @@ each file's name and hash, not its location, so the same files give the same rec
 The [mapping workbench](workbench.md) shows an onboarding column by column, with sample rows before and
 after each transform, its checks and its issues, and writes a changed column back to the mapping.
 
+## Starting a workspace
+
+`init` starts a workspace repository:
+
+```bash
+wayfinder-exchange init juggling-club --title "Onboarding clubs onto the new system"
+```
+
+| It writes | So that |
+|---|---|
+| `workspace.yaml` | the workspace pins this version of Exchange |
+| `.gitignore` | an `extract` folder beside an onboarding, and run results in `runs/`, are never committed |
+| `README.md` | the repository says how it is classified: like the extract, because onboardings quote real rows |
+| `.github/CODEOWNERS` | each folder names who approves a change to it, so nobody approves their own overrides. Fill it in |
+| `.github/workflows/check.yml` | every pull request runs `check` (below) in the Exchange container image, without data |
+
+It never writes over a file: a folder that already holds any of them is refused, and nothing is written.
+
 ## Checking a workspace
 
 `check` checks a workspace without its extract, so it can run on every pull request to the workspace's
