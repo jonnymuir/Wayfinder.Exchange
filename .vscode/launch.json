@@ -15,7 +15,10 @@
       "request": "launch",
       "preLaunchTask": "build",
       "program": "${workspaceFolder}/src/Wayfinder.Exchange.Cli/bin/Debug/net10.0/Wayfinder.Exchange.Cli.dll",
-      "args": ["workbench", "docs/examples/juggling-club/onboardings/juggling-club/onboarding.yaml"],
+      "args": [
+        "workbench",
+        "docs/examples/juggling-club/onboardings/juggling-club/onboarding.yaml"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "serverReadyAction": {
@@ -30,7 +33,10 @@
       "request": "launch",
       "preLaunchTask": "build",
       "program": "${workspaceFolder}/src/Wayfinder.Exchange.Cli/bin/Debug/net10.0/Wayfinder.Exchange.Cli.dll",
-      "args": ["workbench", "${input:onboarding}"],
+      "args": [
+        "workbench",
+        "${input:onboarding}"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "serverReadyAction": {
@@ -45,27 +51,12 @@
       "request": "launch",
       "preLaunchTask": "build",
       "program": "${workspaceFolder}/src/Wayfinder.Exchange.Cli/bin/Debug/net10.0/Wayfinder.Exchange.Cli.dll",
-      "args": ["run", "docs/examples/juggling-club/onboardings/juggling-club/onboarding.yaml"],
+      "args": [
+        "run",
+        "docs/examples/juggling-club/onboardings/juggling-club/onboarding.yaml"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal"
-    },
-    {
-      "name": "Reference app",
-      "type": "coreclr",
-      "request": "launch",
-      "preLaunchTask": "build",
-      "program": "${workspaceFolder}/samples/Wayfinder.Exchange.ReferenceApp/bin/Debug/net10.0/Wayfinder.Exchange.ReferenceApp.dll",
-      "cwd": "${workspaceFolder}/samples/Wayfinder.Exchange.ReferenceApp",
-      "env": {
-        "ASPNETCORE_ENVIRONMENT": "Development",
-        "ASPNETCORE_URLS": "http://127.0.0.1:5180"
-      },
-      "console": "integratedTerminal",
-      "serverReadyAction": {
-        "action": "openExternally",
-        "pattern": "Now listening on:\\s+(http://\\S+)",
-        "uriFormat": "%s"
-      }
     }
   ]
 }

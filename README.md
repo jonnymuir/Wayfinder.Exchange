@@ -1,27 +1,28 @@
 # Wayfinder Exchange
 
-Onboards data from an incumbent system into a host system, as part of the
-[Wayfinder](https://github.com/jonnymuir/Wayfinder) family. It takes the flat files an incumbent
-exports, maps them onto the host's schema through versioned mapping blueprints, validates every
-row and loads the result. An AI agent proposes the mapping; a deterministic engine runs it; people
-decide what to change. The work converges on an onboarding package: a reproducible script that
-turns the extract into the host's data the same way every time.
+Onboards a scheme, club or customer from an incumbent system into a new system, as part of the
+[Wayfinder](https://github.com/jonnymuir/Wayfinder) family. It takes the flat files the incumbent
+exports, maps them onto the new system's tables, checks every row and loads the result. An AI agent
+proposes the mapping; a deterministic engine runs it; people decide what to change. Every run is
+recorded, and the work converges on an onboarding package: three files and a fixed extract that give
+the new system's data the same way every time, proved by control totals, reconciliations and worked
+examples.
 
-Status: phases 1 to 4 of the [design brief](docs/design-brief.md) are built: mapping blueprints,
-CSV and `.xlsx` readers, record sets and aggregates, a deterministic simulator with a command line,
-MCP authoring tools for agents, a SQL Server target, and Exchange running inside Wayfinder as a
-support system (try it in the [reference app](docs/reference-app.md)), and
-[onboarding](docs/onboarding.md): a source profile, a mapping onto the new system's tables, and an
-onboarding with overrides, controls, reconciliations and worked examples, run from one command, loaded
-into SQL Server, compared run to run, and shown in a local [mapping workbench](docs/workbench.md).
+Built so far: [onboarding](docs/onboarding.md) workspaces (a source profile for the incumbent's export
+format, a mapping onto the new system's tables, and an onboarding with overrides, controls,
+reconciliations and worked examples), run from one command over extracts of any size, checked against
+and loaded into SQL Server, compared run to run, shown in a local [mapping workbench](docs/workbench.md),
+and authored by an agent through [MCP tools](docs/mcp-authoring.md).
 
 ```bash
 dotnet run --project src/Wayfinder.Exchange.Cli -- run \
   docs/examples/juggling-club/onboardings/juggling-club/onboarding.yaml
+dotnet run --project src/Wayfinder.Exchange.Cli -- workbench \
+  docs/examples/juggling-club/onboardings/juggling-club/onboarding.yaml
 ```
 
-That prints a [result](docs/examples/contributions/expected-result.json) in which every row is
-`Clean`, `Warning`, `Error` or `Held`, and every problem names its exact source cell. See
-[Mapping blueprints](docs/mapping-blueprints.md) for how to write one.
+The first prints the run: each table's rows and how many would load, issues by code, and whether every
+control, reconciliation and worked example holds. The second opens the workbench on the same onboarding.
+The [design brief](docs/design-brief.md) says what Exchange is for and how it is built.
 
 Built to the estate's [engineering standards](https://github.com/jonnymuir/engineering-standards/blob/main/STANDARDS.md).

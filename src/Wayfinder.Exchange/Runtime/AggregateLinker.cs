@@ -12,8 +12,8 @@ namespace Wayfinder.Exchange.Runtime;
 /// </summary>
 internal sealed class AggregateLinker(IReadOnlyList<RecordSetDefinition> recordSets, SpillFolder? folder)
 {
-    /// <summary>What a child needs from its parent: the aggregate, and the parent's scope for its expressions. A key held by more than one row is ambiguous.</summary>
-    private sealed record Parent(string? AggregateKey, IReadOnlyDictionary<string, object?> Scope)
+    /// <summary>What a child needs from its parent: its aggregate. A key held by more than one row is ambiguous.</summary>
+    private sealed record Parent(string? AggregateKey)
     {
         public bool Ambiguous { get; set; }
     }
@@ -33,38 +33,34 @@ internal sealed class AggregateLinker(IReadOnlyList<RecordSetDefinition> recordS
     }
 
     /// <summary>
-    /// Finds a child row's parent from its link column, sets its aggregate, and returns the parent's
-    /// scope for its expressions. A missing or ambiguous parent is an error on the child.
+    /// Finds a child row's parent from its link column and sets its aggregate. A missing or ambiguous parent
+    /// is an error on the child.
     /// </summary>
-    public IReadOnlyDictionary<string, object?>? ResolveParent(
-        RecordSetDefinition recordSet,
-        WorkingRow child,
-        IReadOnlyDictionary<string, object?> childValues,
-        List<SimulationIssue> issues)
+    public void ResolveParent(RecordSetDefinition recordSet, WorkingRow child)
     {
         if (recordSet.Parent is null)
         {
             child.AggregateKey = child.RowKey;
-            return null;
+            return;
         }
 
         var link = recordSet.Parent;
-        var key = BusinessKey.Text(childValues[link.On]);
+        var issues = child.Row.Issues;
+        var key = BusinessKey.Text(child.Row.Values[link.On]);
         var parent = key is null ? null : _indexes[link.RecordSet].GetValueOrDefault(key);
         if (parent is null)
         {
             issues.Add(child.ErrorAt(link.On, "ORPHAN_ROW", $"No {link.RecordSet} row has {link.On} '{key}'."));
-            return null;
+            return;
         }
 
         if (parent.Ambiguous)
         {
             issues.Add(child.ErrorAt(link.On, "AMBIGUOUS_PARENT", $"More than one {link.RecordSet} row has {link.On} '{key}'."));
-            return null;
+            return;
         }
 
         child.AggregateKey = parent.AggregateKey;
-        return parent.Scope;
     }
 
     /// <summary>
@@ -86,7 +82,7 @@ internal sealed class AggregateLinker(IReadOnlyList<RecordSetDefinition> recordS
         }
 
         _keys!.Add(key, new KeyedRow(row.RowKey, row.RowNumber, row.RawAt(rowKey)));
-        if (_indexes.TryGetValue(recordSet.Key, out var index) && !index.TryAdd(key, new Parent(row.AggregateKey, row.Row.Scope)))
+        if (_indexes.TryGetValue(recordSet.Key, out var index) && !index.TryAdd(key, new Parent(row.AggregateKey)))
         {
             index[key].Ambiguous = true;
         }

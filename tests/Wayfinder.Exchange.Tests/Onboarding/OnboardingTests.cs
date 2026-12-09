@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Wayfinder.Exchange.Cli;
 using Wayfinder.Exchange.Onboarding;
@@ -42,6 +43,26 @@ public class OnboardingTests
         exit.Should().Be(CliApp.Ok, stdout.ToString());
         File.ReadAllText(Path.Combine(output, "result.json")).Should().Be(File.ReadAllText(Path.Combine(Folder, "expected-result.json")));
         File.ReadAllText(Path.Combine(output, "run.json")).Should().Be(File.ReadAllText(Path.Combine(Folder, "expected-run.json")));
+    }
+
+    [Theory]
+    [InlineData("tr-TR")]
+    [InlineData("de-DE")]
+    [InlineData("ar-SA")]
+    public void The_result_does_not_depend_on_the_machine_culture(string culture)
+    {
+        var expected = Run().Result.ToJson();
+        var original = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = new CultureInfo(culture);
+
+            Run().Result.ToJson().Should().Be(expected);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = original;
+        }
     }
 
     [Fact]

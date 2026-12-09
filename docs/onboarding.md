@@ -47,10 +47,29 @@ lookups:
   grades: { B: Beginner, I: Intermediate, A: Advanced }
 ```
 
-Columns are read exactly as in a [mapping blueprint](mapping-blueprints.md#columns): types, exact date
-formats, patterns, lookups, no silent coercion, and every problem tied to its cell (`members!D5`). A
-value is required unless the column says `required: false`. A file belongs to at most one other file,
-and a member and everything belonging to it is an **aggregate**: it loads whole or not at all.
+| Field | Meaning |
+|---|---|
+| `key` | The column holding the file's business key. Blank or duplicate keys are errors. A file others belong to needs one. |
+| `belongsTo` | The file these rows belong to, declared earlier, and the column here holding that file's key. |
+| `headerRow` | The 1-based row holding the headers (default 1). Rows above it, such as title banners, are ignored, and fully blank rows are skipped. |
+| `header` | A column's exact header. Matching is ordinal after trimming surrounding spaces. A missing or repeated header rejects the run. |
+| `type` | `Text` (default), `Integer`, `Decimal`, `Boolean` or `Date`. |
+| `required` | A blank value (empty or only spaces) is an error unless the column says `required: false`; then it is null. |
+| `formats` | For `Date`: the exact formats accepted, in .NET custom format syntax with the invariant culture, such as `dd/MM/yyyy`. `excel-serial` accepts a spreadsheet's day number. |
+| `pattern` | A regular expression the raw value must match, checked before anything else. Anchor it (`^...$`) to match the whole value. |
+| `lookup` | Translates the raw value through a named lookup before typing. A code the lookup does not hold is an error on the row. |
+
+Typing never guesses. Integers are digits with an optional minus sign. Decimals use a full stop and no
+separators or symbols (`1,000` and `£12` are errors). Booleans are `true` or `false` in any case (map
+`Y`/`N` with a lookup). A date that reads differently under two declared formats, such as `03/04/2026`
+under `dd/MM/yyyy` and `MM/dd/yyyy`, is `AMBIGUOUS_DATE`. Surrounding spaces are ignored for every type
+except `Text`, which is kept exactly. Every problem is tied to its cell (`members!D5`), and every
+non-blank row after the header is data, so a total row at the bottom of a file is a row with errors.
+
+A file belongs to at most one other file, and a member and everything belonging to it is an
+**aggregate**: it loads whole or not at all. Any error in an aggregate holds every row in it: rows with
+no problem of their own are `Held`, and the member's row gets an `AGGREGATE_HELD` warning naming what is
+holding it. A row whose parent is not in the extract is `ORPHAN_ROW`, and belongs to no aggregate.
 
 Every row of a file is the same kind of record, with the same columns. One file can still fill
 several target tables (the worked example fills `people` and `memberships` from `members`). An
@@ -215,7 +234,7 @@ show the shape: `people` keyed by a GUID, the rest by identity columns with fore
    aggregate, instead of a database error or a silent truncation at load.
 3. **The load, staged.** Each table is the database table of the same name, found again by its key: new
    rows are inserted, changed rows updated, unchanged rows left alone, all in one transaction, with the
-   audit described in [the SQL Server target](sql-server-target.md#how-a-commit-is-written). A reference to
+   audit described in [the SQL Server target](sql-server-target.md#how-a-load-is-written). A reference to
    a table whose ids the database generates is looked up by that table's key; an allocated GUID is written
    as it is.
 4. **After-load checks** run against the tables as the load left them, inside its transaction. Each must
@@ -230,6 +249,39 @@ changes nothing. The run record gains a `target` section with the batch, the cha
 after-load checks and whether it loaded.
 
 ## Codes
+
+Reading the extract:
+
+| Code | Level | Meaning |
+|---|---|---|
+| `SHEET_MISSING`, `HEADER_NOT_FOUND`, `HEADER_REPEATED` | Run | A file is missing, or its headers do not match its source profile. Nothing is read. |
+| `REQUIRED_MISSING` | Row | A required value is blank. |
+| `PATTERN_MISMATCH` | Row | The raw value does not match the column's pattern. |
+| `UNMAPPED_CODE` | Row | The raw value is not in the column's lookup. |
+| `INVALID_INTEGER`, `INVALID_DECIMAL`, `INVALID_BOOLEAN`, `INVALID_DATE` | Row | The value does not fit its type exactly. |
+| `AMBIGUOUS_DATE` | Row | The value reads as different dates under the declared formats. |
+| `ROW_KEY_MISSING`, `DUPLICATE_KEY` | Row | The business key is blank, or shared with another row. |
+| `ORPHAN_ROW`, `AMBIGUOUS_PARENT` | Row | A row's parent is not in the extract, or more than one row has its key. |
+| `AGGREGATE_HELD` | Row, warning | Another row in this aggregate has an error. |
+
+Reading a file can also fail outright: `FILE_TOO_LARGE`, `TOO_MANY_ROWS`, `TOO_MANY_COLUMNS`,
+`CELL_TOO_LONG`, `INVALID_ENCODING`, `UNTERMINATED_QUOTE` and `TEXT_AFTER_QUOTE`.
+
+The source profile, checked before anything is read, each with the path to the part it concerns:
+
+| Code | Meaning |
+|---|---|
+| `KEY_MISSING`, `VERSION_INVALID`, `NO_RECORD_SETS` | A source profile needs a key, a version from 1, and a file. |
+| `RECORD_SET_KEY_MISSING`, `DUPLICATE_RECORD_SET`, `DUPLICATE_SOURCE_SHEET` | Each file needs its own name. |
+| `HEADER_ROW_INVALID` | `headerRow` must be 1 or more. |
+| `UNKNOWN_ROW_KEY` | A file's `key` names no column. |
+| `NO_COLUMNS`, `COLUMN_KEY_MISSING`, `DUPLICATE_COLUMN_KEY`, `COLUMN_HEADER_MISSING`, `DUPLICATE_COLUMN_HEADER` | Each column needs its own name and its own header. |
+| `DATE_FORMATS_MISSING` | A date column must list the formats it accepts. |
+| `INVALID_PATTERN` | A column's pattern is not a valid regular expression. |
+| `UNKNOWN_LOOKUP` | A column names no lookup. |
+| `UNKNOWN_PARENT`, `PARENT_DECLARED_LATER`, `PARENT_WITHOUT_ROW_KEY`, `UNKNOWN_PARENT_COLUMN` | `belongsTo` must name an earlier file with a `key`, and a column of this file. |
+
+The mapping, the onboarding and a run:
 
 | Code | Meaning |
 |---|---|

@@ -27,7 +27,6 @@
     <ProjectReference Include="../../src/Wayfinder.Exchange/Wayfinder.Exchange.csproj" />
     <ProjectReference Include="../../src/Wayfinder.Exchange.Excel/Wayfinder.Exchange.Excel.csproj" />
     <ProjectReference Include="../../src/Wayfinder.Exchange.Cli/Wayfinder.Exchange.Cli.csproj" />
-    <ProjectReference Include="../../src/Wayfinder.Exchange.SupportSystem/Wayfinder.Exchange.SupportSystem.csproj" />
     <ProjectReference Include="../../src/Wayfinder.Exchange.Mcp/Wayfinder.Exchange.Mcp.csproj" />
     <ProjectReference Include="../../src/Wayfinder.Exchange.SqlServer/Wayfinder.Exchange.SqlServer.csproj" />
     <ProjectReference Include="../../src/Wayfinder.Exchange.Workbench/Wayfinder.Exchange.Workbench.csproj" />

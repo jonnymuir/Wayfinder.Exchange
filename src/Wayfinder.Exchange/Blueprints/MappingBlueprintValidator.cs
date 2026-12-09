@@ -1,26 +1,24 @@
 using System.Text.RegularExpressions;
 using Wayfinder.Services;
-using Wayfinder.Services.Calculations;
 
 namespace Wayfinder.Exchange.Blueprints;
 
-/// <summary>One problem with a blueprint: a stable code, where it is, and what to do about it.</summary>
+/// <summary>One problem with a source profile, mapping or onboarding: a stable code, where it is, and what to do about it.</summary>
 public sealed record BlueprintDiagnostic(string Code, string Path, string Message);
 
 /// <summary>
-/// Checks a blueprint's structure before it runs: every problem in one pass, so an author (person
-/// or agent) can fix them together. A blueprint with any diagnostic must not be simulated.
+/// Checks a compiled source profile before it runs: every problem in one pass, so an author (person or
+/// agent) can fix them together. A profile with any diagnostic must not run.
 /// </summary>
-public static class MappingBlueprintValidator
+internal static class MappingBlueprintValidator
 {
-    /// <param name="functions">The function packs the host installed; the built-in functions only when null.</param>
-    public static IReadOnlyList<BlueprintDiagnostic> Validate(MappingBlueprint blueprint, CalculationFunctionRegistry? functions = null)
+    public static IReadOnlyList<BlueprintDiagnostic> Validate(MappingBlueprint blueprint)
     {
         ArgumentNullException.ThrowIfNull(blueprint);
-        return new ValidationPass(blueprint, functions ?? CalculationFunctionRegistry.Core).Run();
+        return new ValidationPass(blueprint).Run();
     }
 
-    private sealed class ValidationPass(MappingBlueprint blueprint, CalculationFunctionRegistry functions)
+    private sealed class ValidationPass(MappingBlueprint blueprint)
     {
         private readonly Diagnostics _diagnostics = new();
         private readonly HashSet<string> _recordSetKeys = new(StringComparer.Ordinal);
@@ -31,8 +29,6 @@ public static class MappingBlueprintValidator
             _diagnostics.Flag(string.IsNullOrWhiteSpace(blueprint.Key), new("KEY_MISSING", "key", "Give the blueprint a key."));
             _diagnostics.Flag(blueprint.Version < 1, new("VERSION_INVALID", "version", "The version must be a whole number of 1 or more."));
             _diagnostics.Flag(blueprint.RecordSets.Count == 0, new("NO_RECORD_SETS", "recordSets", "Declare at least one record set."));
-            ValidateRequires();
-            var expressions = new ExpressionValidator(blueprint, functions, _diagnostics);
             for (var i = 0; i < blueprint.RecordSets.Count; i++)
             {
                 var recordSet = blueprint.RecordSets[i];
@@ -40,22 +36,9 @@ public static class MappingBlueprintValidator
                 ValidateIdentity(recordSet, path);
                 ValidateColumns(recordSet, path);
                 ValidateParent(i, path);
-                expressions.Validate(recordSet, path);
             }
 
             return _diagnostics.All;
-        }
-
-        private void ValidateRequires()
-        {
-            for (var i = 0; i < blueprint.Requires.Count; i++)
-            {
-                var requirement = blueprint.Requires[i];
-                var available = functions.Packs.TryGetValue(requirement.Pack, out var pack) ? $"version {pack.Version}" : "no such pack";
-                _diagnostics.Flag(
-                    pack?.Version != requirement.Version,
-                    new("PACK_UNAVAILABLE", $"requires[{i}]", $"This blueprint requires version {requirement.Version} of the '{requirement.Pack}' function pack, but this host has {available}."));
-            }
         }
 
         private void ValidateIdentity(RecordSetDefinition recordSet, string path)
@@ -71,9 +54,6 @@ public static class MappingBlueprintValidator
             _diagnostics.Flag(
                 recordSet.Source.HeaderRow < 1,
                 new("HEADER_ROW_INVALID", $"{path}.source.headerRow", "The header row is 1-based, so it must be 1 or more."));
-            _diagnostics.Flag(
-                HasInvalidRowBounds(recordSet),
-                new("ROW_BOUNDS_INVALID", path, "minRows and maxRows must be 0 or more, and minRows no more than maxRows."));
             _diagnostics.Flag(
                 recordSet.RowKey is not null && !HasColumn(recordSet, recordSet.RowKey),
                 new("UNKNOWN_ROW_KEY", $"{path}.rowKey", $"No column is called '{recordSet.RowKey}'."));
@@ -113,9 +93,6 @@ public static class MappingBlueprintValidator
             _diagnostics.Flag(
                 column.Lookup is not null && !blueprint.Lookups.ContainsKey(column.Lookup),
                 new("UNKNOWN_LOOKUP", $"{columnPath}.lookup", $"No lookup is called '{column.Lookup}'."));
-            _diagnostics.Flag(
-                column.OnUnmapped == LookupFallback.Default && column.Default is null,
-                new("DEFAULT_MISSING", $"{columnPath}.default", "onUnmapped is Default, so the column needs a default."));
         }
 
         private void ValidateParent(int index, string path)
@@ -145,9 +122,6 @@ public static class MappingBlueprintValidator
         }
 
         private static bool HasColumn(RecordSetDefinition recordSet, string key) => recordSet.Columns.Exists(c => c.Key == key);
-
-        private static bool HasInvalidRowBounds(RecordSetDefinition recordSet) =>
-            recordSet.MinRows < 0 || recordSet.MaxRows < 0 || recordSet.MinRows > recordSet.MaxRows;
 
         private static bool IsValidPattern(string pattern)
         {

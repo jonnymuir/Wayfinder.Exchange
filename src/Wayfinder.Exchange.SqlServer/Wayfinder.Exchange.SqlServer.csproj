@@ -6,7 +6,7 @@
     <PackageId>Wayfinder.Exchange.SqlServer</PackageId>
     <Version>0.1.0</Version>
     <Authors>Jonny Muir</Authors>
-    <Description>SQL Server target for Wayfinder Exchange: stages rows, resolves foreign keys, merges in one transaction with effective dating, and writes an audit of every batch. Replaying a batch changes nothing.</Description>
+    <Description>SQL Server target for Wayfinder Exchange: stages rows, resolves foreign keys, merges in one transaction, runs the after-load checks, and writes an audit of every load. Loading the same run again changes nothing.</Description>
     <PackageTags>Wayfinder;DataExchange;SqlServer</PackageTags>
     <PackageProjectUrl>https://github.com/jonnymuir/Wayfinder.Exchange</PackageProjectUrl>
     <RepositoryUrl>https://github.com/jonnymuir/Wayfinder.Exchange</RepositoryUrl>

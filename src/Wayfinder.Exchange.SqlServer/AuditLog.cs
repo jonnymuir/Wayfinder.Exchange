@@ -9,7 +9,7 @@ namespace Wayfinder.Exchange.SqlServer;
 /// <summary>
 /// The audit tables: <c>batch</c>, one row per committed batch with its lineage, a hash of what it
 /// wrote and its receipt; and <c>row_lineage</c>, one row per record it inserted or updated, with the
-/// source row and any people's corrections. A batch id is committed once: committing it again returns
+/// source row and the overrides applied to it. A batch id is committed once: committing it again returns
 /// the first receipt and writes nothing, and committing different records under it is refused.
 /// </summary>
 internal sealed class AuditLog(string schema)

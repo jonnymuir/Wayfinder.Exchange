@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
 using Wayfinder.Exchange.Onboarding;
+using Wayfinder.Exchange.Targets;
 using Wayfinder.Services.Calculations;
 
 namespace Wayfinder.Exchange.Mcp;
@@ -23,12 +24,19 @@ public sealed record TargetTableDescription(
     string Language);
 
 /// <summary>
-/// What an agent needs to write a column without guessing: the same names and functions the mapping workbench
-/// offers a person as completions.
+/// What an agent needs to write a column without guessing: the new system's tables, and the same names and
+/// functions the mapping workbench offers a person as completions.
 /// </summary>
 [McpServerToolType]
 public static class TargetTableTools
 {
+    [McpServerTool(Name = "inspect_target_schema")]
+    [Description("List the new system's tables and columns, with each column's type and whether it must have a value, so a mapping's target tables and columns can fit them.")]
+    public static async Task<object> InspectTargetSchema(IServiceProvider services, CancellationToken ct) =>
+        services.GetService(typeof(ITargetSchemaProvider)) is ITargetSchemaProvider schema
+            ? await schema.GetTablesAsync(ct)
+            : new ToolProblem("NO_TARGET_SCHEMA", "This host has not described the new system's schema.");
+
     [McpServerTool(Name = "describe_target_table")]
     [Description("Describe one target table of an onboarding's mapping: what fills each column now, every name a column's expression can use (the source row's fields, fields of the file it belongs to as members.firstName, the onboarding's constants, and references to other tables' rows such as people(memberNo)), and every calculation function with its arguments. Call it before writing or changing a column.")]
     public static object DescribeTargetTable(

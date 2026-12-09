@@ -27,7 +27,7 @@ internal static class RunCommand
         {
             return Run(onboardingPath, options with { Connection = connection }, new Output(stdout, clock));
         }
-        catch (InvalidMappingBlueprintException ex)
+        catch (InvalidSourceProfileException ex)
         {
             ex.Diagnostics.ToList().ForEach(d => stdout.WriteLine($"{d.Code} at source profile {d.Path}: {d.Message}"));
         }

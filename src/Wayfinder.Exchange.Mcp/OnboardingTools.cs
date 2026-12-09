@@ -32,7 +32,7 @@ public static class OnboardingTools
         IOptions<ExchangeMcpOptions> options,
         [Description("The onboarding file, relative to the workspace, such as onboardings/juggling-club/onboarding.yaml.")] string onboarding,
         [Description("Ask for raw values instead of masked ones; the host may refuse.")] bool includeRawValues = false) =>
-        InWorkspace(options.Value, onboarding, path => ExtractProfiles.Of(path, mask: !SampleFiles.ShowRaw(includeRawValues, options.Value)));
+        InWorkspace(options.Value, onboarding, path => ExtractProfiles.Of(path, mask: !RawValues.Shown(includeRawValues, options.Value)));
 
     [McpServerTool(Name = "read_workspace_file")]
     [Description("Read a YAML file of the workspace: a source profile, a mapping or an onboarding.")]
@@ -66,7 +66,7 @@ public static class OnboardingTools
         IOptions<ExchangeMcpOptions> options,
         [Description("The onboarding file, relative to the workspace.")] string onboarding,
         [Description("Ask for raw values instead of masked ones; the host may refuse.")] bool includeRawValues = false) =>
-        InWorkspace(options.Value, onboarding, path => Run(Workspace.Load(path), SampleFiles.ShowRaw(includeRawValues, options.Value)));
+        InWorkspace(options.Value, onboarding, path => Run(Workspace.Load(path), RawValues.Shown(includeRawValues, options.Value)));
 
     /// <summary>Samples of large extracts, taken once for every tool call while the extract, source profile and onboarding are unchanged.</summary>
     private static readonly ExtractSampleCache Samples = new();
@@ -164,11 +164,11 @@ public static class OnboardingTools
         {
             return ex.Diagnostics;
         }
-        catch (InvalidMappingBlueprintException ex)
+        catch (InvalidSourceProfileException ex)
         {
             return ex.Diagnostics;
         }
-        catch (Exception ex) when (ex is MappingBlueprintYamlException or KeyNotFoundException or InvalidOperationException or IOException)
+        catch (Exception ex) when (ex is WorkspaceYamlException or KeyNotFoundException or InvalidOperationException or IOException)
         {
             return new ToolProblem(ex switch
             {

@@ -6,7 +6,7 @@
     <PackageId>Wayfinder.Exchange.Mcp</PackageId>
     <Version>0.1.0</Version>
     <Authors>Jonny Muir</Authors>
-    <Description>MCP tools for authoring Wayfinder Exchange mapping blueprints: profile a sample file, inspect the target, validate, simulate and save, with values masked by default.</Description>
+    <Description>MCP tools for authoring a Wayfinder Exchange onboarding: profile the extract and its joins, inspect the new system, read and write the workspace files, run the onboarding and change its columns, with values masked by default.</Description>
     <PackageTags>Wayfinder;DataExchange;Mapping;MCP</PackageTags>
     <PackageProjectUrl>https://github.com/jonnymuir/Wayfinder.Exchange</PackageProjectUrl>
     <RepositoryUrl>https://github.com/jonnymuir/Wayfinder.Exchange</RepositoryUrl>
@@ -26,7 +26,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="../../docs/mapping-blueprints.md" LogicalName="Wayfinder.Exchange.Mcp.docs.mapping-blueprints.md" />
     <EmbeddedResource Include="../../docs/onboarding.md" LogicalName="Wayfinder.Exchange.Mcp.docs.onboarding.md" />
   </ItemGroup>
 

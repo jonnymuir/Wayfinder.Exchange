@@ -54,6 +54,17 @@ public sealed class OnboardingToolsTests
     }
 
     [Fact]
+    public async Task Raw_values_are_refused_unless_the_host_allows_them()
+    {
+        await using var refused = await ConnectAsync();
+        await using var allowed = await McpHost.ConnectAsync(McpHost.Start(options => (options.WorkspaceRoot, options.AllowRawValues) = (_workspace, true)));
+        var arguments = new Dictionary<string, object?> { ["onboarding"] = Onboarding, ["includeRawValues"] = true };
+
+        (await CallAsync(refused, "profile_extract", arguments)).Should().NotContain("JC0001");
+        (await CallAsync(allowed, "profile_extract", arguments)).Should().Contain("JC0001");
+    }
+
+    [Fact]
     public async Task Running_the_onboarding_returns_its_record_and_nothing_that_would_not_load()
     {
         await using var mcp = await ConnectAsync();

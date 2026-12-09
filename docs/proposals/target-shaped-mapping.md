@@ -2,6 +2,10 @@
 
 Status: agreed design, built. Every step of [the plan](#how-we-get-there-from-today) is done and documented in [onboarding](../onboarding.md); the calculation language is the `Wayfinder.Calculations` package (Wayfinder 0.30). Decisions are in [Decisions](#decisions).
 
+Since then, the optional Wayfinder adapter this proposal kept (`Wayfinder.Exchange.SupportSystem` and the
+reference app), and the single-file mapping blueprints before it, have been removed: Exchange onboards a
+scheme into a new system once, and is not a recurring data feed. That also answers open question 2.
+
 ## The story
 
 The old club sends a pile of files. We know the new system's database tables, and not much else. We

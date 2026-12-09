@@ -15,7 +15,7 @@ public interface ITargetSchemaProvider
     Task<IReadOnlyList<TargetTable>> GetTablesAsync(CancellationToken ct = default);
 }
 
-/// <summary>A target schema the host declares in code, such as the reference app's.</summary>
+/// <summary>A target schema the host declares in code.</summary>
 public sealed class FixedTargetSchema(IReadOnlyList<TargetTable> tables) : ITargetSchemaProvider
 {
     public Task<IReadOnlyList<TargetTable>> GetTablesAsync(CancellationToken ct = default) => Task.FromResult(tables);
