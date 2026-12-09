@@ -1,0 +1,5 @@
+# An extract is personal data and stays out of this repository: keep it outside the workspace and run with
+# --extract, or beside an onboarding in a folder named extract, which is ignored here.
+extract/
+# A run's result holds every row's values.
+runs/

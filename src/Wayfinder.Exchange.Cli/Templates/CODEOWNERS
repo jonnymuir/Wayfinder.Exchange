@@ -1,0 +1,6 @@
+# Who approves a change, so nobody approves their own overrides. Name a team for the shared files and one
+# for each onboarding, for example:
+#
+#   /incumbents/                @your-org/onboarding-leads
+#   /onboardings/juggling-club/ @your-org/juggling-club-data-officers
+#   /workspace.yaml             @your-org/onboarding-leads

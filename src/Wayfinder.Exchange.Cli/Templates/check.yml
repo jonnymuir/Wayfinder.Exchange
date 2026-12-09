@@ -1,0 +1,27 @@
+name: Check the workspace
+
+# Every pull request is checked without data: the workspace pins this version of Wayfinder Exchange, every
+# onboarding fits its mapping and source profile, and no data file or real National Insurance number is
+# committed where it should not be.
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check
+        run: >-
+          docker run --rm --read-only -v "$PWD:/workspace:ro"
+          ghcr.io/jonnymuir/wayfinder-exchange:{{version}} check /workspace
