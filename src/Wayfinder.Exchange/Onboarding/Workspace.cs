@@ -13,13 +13,18 @@ public sealed record OnboardingInputs(string OnboardingYaml, string MappingYaml,
 /// Reads an onboarding and everything it builds on from a workspace: the folder holding
 /// <c>workspace.yaml</c>, found by walking up from the onboarding. The mapping is relative to the
 /// onboarding, the source profile to the mapping, and every path must stay inside the workspace, so an
-/// onboarding cannot read files it does not hold. Extract files are CSV or TSV.
+/// onboarding cannot read files it does not hold. Extract files are CSV or TSV, and are relative to the
+/// extract folder: the one given, so the extract can be kept outside the workspace and its repository, or
+/// else the <c>extract</c> folder beside the onboarding. They must stay inside that folder.
 /// </summary>
 public static class Workspace
 {
     public const string MarkerFile = "workspace.yaml";
 
-    public static OnboardingInputs Load(string onboardingPath)
+    /// <summary>The extract folder beside an onboarding, when none is given.</summary>
+    public const string DefaultExtractFolder = "extract";
+
+    public static OnboardingInputs Load(string onboardingPath, string? extractFolder = null)
     {
         var (folder, onboardingFile) = WorkspaceFolder.Locate(onboardingPath);
         var onboardingYaml = File.ReadAllText(onboardingFile.FullName);
@@ -28,13 +33,13 @@ public static class Workspace
         var mappingYaml = File.ReadAllText(mappingFile.FullName);
         var mapping = WorkspaceYaml.Deserialize<OnboardingMapping>(mappingYaml, "mapping");
         var sourceYaml = File.ReadAllText(folder.Resolve(mappingFile, mapping.Source).FullName);
-        return new OnboardingInputs(onboardingYaml, mappingYaml, sourceYaml, folder.Extract(onboardingFile, onboarding)) { MappingPath = mappingFile.FullName };
+        return new OnboardingInputs(onboardingYaml, mappingYaml, sourceYaml, folder.Extract(onboardingFile, onboarding, extractFolder)) { MappingPath = mappingFile.FullName };
     }
 
     /// <summary>Only an onboarding's extract files, for profiling before a mapping exists.</summary>
-    public static IReadOnlyList<ExtractFile> LoadExtract(string onboardingPath)
+    public static IReadOnlyList<ExtractFile> LoadExtract(string onboardingPath, string? extractFolder = null)
     {
         var (folder, onboardingFile) = WorkspaceFolder.Locate(onboardingPath);
-        return folder.Extract(onboardingFile, WorkspaceYaml.Deserialize<OnboardingDefinition>(File.ReadAllText(onboardingFile.FullName), "onboarding"));
+        return folder.Extract(onboardingFile, WorkspaceYaml.Deserialize<OnboardingDefinition>(File.ReadAllText(onboardingFile.FullName), "onboarding"), extractFolder);
     }
 }

@@ -9,7 +9,7 @@ namespace Wayfinder.Exchange.Cli;
 /// <c>wayfinder-exchange run onboarding.yaml</c>: runs an onboarding over its extract. With a target, it
 /// first checks the mapping against the new system's schema and every value against its column, then
 /// stages the load in the database, runs the after-load checks and rolls back; with <c>--load</c> it commits
-/// instead, if everything passed. <c>--out</c> writes <c>result.json</c> and <c>run.json</c>. Exits 0 only
+/// instead, if everything passed. <c>--extract</c> reads the extract from another folder. <c>--out</c> writes <c>result.json</c> and <c>run.json</c>. Exits 0 only
 /// when the run passed.
 /// </summary>
 internal static class RunCommand
@@ -25,7 +25,7 @@ internal static class RunCommand
 
         try
         {
-            return Run(onboardingPath, options with { Connection = connection }, new Output(stdout, clock));
+            return Run(onboardingPath, options, connection, new Output(stdout, clock));
         }
         catch (InvalidSourceProfileException ex)
         {
@@ -46,10 +46,10 @@ internal static class RunCommand
     /// <summary>Where a run reports, and the clock it records.</summary>
     private sealed record Output(TextWriter Out, TimeProvider Clock);
 
-    private static int Run(string onboardingPath, RunOptions options, Output output)
+    private static int Run(string onboardingPath, RunOptions options, string? connection, Output output)
     {
-        var (connection, stdout, clock) = (options.Connection, output.Out, output.Clock);
-        var inputs = Workspace.Load(onboardingPath);
+        var (stdout, clock) = (output.Out, output.Clock);
+        var inputs = Workspace.Load(onboardingPath, options.Extract is { } extract ? Path.GetFullPath(extract) : null);
         var schema = connection is null ? null : OnboardingLoad.ReadSchema(connection, WorkspaceYaml.Deserialize<OnboardingMapping>(inputs.MappingYaml, "mapping"));
         using var run = OnboardingRunner.RunOnDisk(inputs, clock, schema: schema);
         var record = connection is null ? run.Record : run.Record.WithTarget(OnboardingLoad.Apply(run, connection, options.Load, clock.GetUtcNow()));

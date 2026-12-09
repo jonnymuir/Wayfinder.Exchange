@@ -3,9 +3,9 @@ version: 1
 title: Onboarding the juggling club from OldClub
 mapping: ../../incumbents/oldclub/mapping.yaml
 files:
-  members:   extract/members.csv
-  addresses: extract/addresses.csv
-  payments:  extract/payments.csv
+  members: members.csv
+  addresses: addresses.csv
+  payments: payments.csv
 constants:
   clubId: 42
 overrides:

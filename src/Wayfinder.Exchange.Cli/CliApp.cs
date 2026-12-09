@@ -15,9 +15,9 @@ public static class CliApp
 
     private const string UsageText = """
         Usage:
-          wayfinder-exchange run <onboarding.yaml> [--out <folder>] [--target-env <VARIABLE>] [--load]
+          wayfinder-exchange run <onboarding.yaml> [--extract <folder>] [--out <folder>] [--target-env <VARIABLE>] [--load]
           wayfinder-exchange compare <run folder> <run folder> [--out <comparison.json>]
-          wayfinder-exchange workbench <onboarding.yaml> [--port <port>] [--target-env <VARIABLE>]
+          wayfinder-exchange workbench <onboarding.yaml> [--extract <folder>] [--port <port>] [--target-env <VARIABLE>]
         """;
 
     public static int Run(IReadOnlyList<string> args, TextWriter stdout, TextWriter stderr, TimeProvider? clock = null)

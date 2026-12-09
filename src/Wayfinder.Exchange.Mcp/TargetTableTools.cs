@@ -43,7 +43,7 @@ public static class TargetTableTools
         IOptions<ExchangeMcpOptions> options,
         [Description("The onboarding file, relative to the workspace.")] string onboarding,
         [Description("The target table, as the mapping names it.")] string table) =>
-        OnboardingTools.InWorkspace(options.Value, onboarding, path => Describe(Workspace.Load(path), table));
+        OnboardingTools.InWorkspace(options.Value, onboarding, path => Describe(Workspace.Load(path, options.Value.ExtractFolder), table));
 
     private static object Describe(OnboardingInputs inputs, string table)
     {

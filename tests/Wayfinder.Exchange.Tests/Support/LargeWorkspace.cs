@@ -68,8 +68,8 @@ public static class LargeWorkspace
             version: 1
             mapping: ../../mapping.yaml
             files:
-              members: extract/members.csv
-              payments: extract/payments.csv
+              members: members.csv
+              payments: payments.csv
             overrides:
               - {"{"} file: payments, key: R{Members * PaymentsEach}, column: amount, value: '1.00', reason: A test override., by: tester, on: 2026-12-07 {"}"}
             controls:

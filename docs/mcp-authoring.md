@@ -8,6 +8,7 @@ model; agents only edit the files.
 builder.Services.AddExchangeMcp(options =>
 {
     options.WorkspaceRoot = "/srv/onboarding";   // the folder holding workspace.yaml
+    options.ExtractFolder = "/secure/extract";   // optional: the extract, when it is kept outside the workspace
     options.AllowRawValues = false;
 });
 builder.Services.AddSingleton<ITargetSchemaProvider>(new SqlServerTargetSchema(connectionString, ["people", "memberships"]));

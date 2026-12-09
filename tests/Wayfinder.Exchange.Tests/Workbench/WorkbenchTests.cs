@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Wayfinder.Exchange.Workbench;
+using Wayfinder.Exchange.Tests.Support;
 
 namespace Wayfinder.Exchange.Tests.Workbench;
 
@@ -17,7 +18,7 @@ namespace Wayfinder.Exchange.Tests.Workbench;
 public sealed class WorkbenchTests : IAsyncDisposable
 {
     private const string Token = "test-token";
-    private readonly string _workspace = CopyWorkspace();
+    private readonly string _workspace = ExampleWorkspace.Copy("exchange-workbench");
     private readonly WebApplication _app;
     private readonly HttpClient _client;
 
@@ -35,20 +36,6 @@ public sealed class WorkbenchTests : IAsyncDisposable
     public async ValueTask DisposeAsync() => await _app.DisposeAsync();
 
     private string MappingFile => Path.Combine(_workspace, "incumbents", "oldclub", "mapping.yaml");
-
-    private static string CopyWorkspace()
-    {
-        var source = Path.Combine("examples", "juggling-club");
-        var target = Directory.CreateTempSubdirectory("exchange-workbench").FullName;
-        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
-        {
-            var to = Path.Combine(target, Path.GetRelativePath(source, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-            File.Copy(file, to);
-        }
-
-        return target;
-    }
 
     private async Task<JsonElement> StateAsync() => await _client.GetFromJsonAsync<JsonElement>("/api/state");
 

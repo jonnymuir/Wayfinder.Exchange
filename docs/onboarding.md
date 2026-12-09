@@ -18,7 +18,7 @@ juggling-club/
   incumbents/oldclub/mapping.yaml        OldClub onto the new system
   onboardings/juggling-club/
     onboarding.yaml                      this club
-    extract/                             its files
+    extract/                             its files, unless --extract names another folder
 ```
 
 ```bash
@@ -129,7 +129,7 @@ rules:
 key: juggling-club
 version: 1
 mapping: ../../incumbents/oldclub/mapping.yaml
-files: { members: extract/members.csv, addresses: extract/addresses.csv, payments: extract/payments.csv }
+files: { members: members.csv, addresses: addresses.csv, payments: payments.csv }
 constants: { clubId: 42 }
 overrides:
   - { file: members, key: JC0004, column: dateOfBirth, value: 14/02/1987, by: data.officer, on: 2026-11-30,
@@ -152,6 +152,17 @@ examples:
 afterLoad:
   - { name: Every person has an address, sql: "SELECT COUNT(*) FROM people p WHERE NOT EXISTS (...)", expect: 0 }
 ```
+
+**Where the extract is.** `files` names each file relative to the extract folder: the `extract` folder
+beside the onboarding, or the folder `--extract` gives. Keeping the extract outside the workspace keeps
+personal data out of the workspace's repository, and lets each place it runs keep it where it belongs:
+
+```bash
+wayfinder-exchange run onboarding.yaml --extract /secure/juggling-club/extract-2026-12-01
+```
+
+A file must stay inside the extract folder (`EXTRACT_PATH_OUTSIDE`). The run record names the extract by
+each file's name and hash, not its location, so the same files give the same record wherever they are.
 
 - **Constants** are values the mapping reads by name. One that reads as a number is a number.
 - **Overrides** fix a value the incumbent holds wrongly, by decision. Keyed by business key, so they
@@ -195,7 +206,7 @@ wayfinder-exchange compare runs/6 runs/7 [--out comparison.json]
 ```
 
 ```text
-  onboarding: juggling-club v1 (5639eabf7483) → juggling-club v1 (c9f201a81082)
+  onboarding: juggling-club v1 (5639eabf7483) → juggling-club v1 (2effb4a0957a)
   people would load: 7 → 10
   issue BORN_BEFORE_1900: 1 → 0
   control Members in OldClub: 7, off by -3 → 10, reconciled
@@ -310,5 +321,6 @@ The mapping, the onboarding and a run:
 | `TARGET_REFERENCE_NOT_FOUND` | In a run: the referenced table made no row from that key. |
 | `TARGET_EXPRESSION_FAILED`, `TARGET_KEY_BLANK` | In a run: an expression failed on this row, or the row's key is blank. |
 | `WORKSPACE_NOT_FOUND`, `WORKSPACE_PATH_OUTSIDE` | Reading: no `workspace.yaml` above the onboarding, or a path leads outside the workspace. |
+| `EXTRACT_PATH_OUTSIDE` | Reading: an extract file's path leads outside the extract folder. |
 | `EXTRACT_FILE_NOT_FLAT`, `UNSUPPORTED_FILE_TYPE` | Reading: an extract file is one flat CSV or TSV table. |
 | `EXTRACT_CHANGED` | Reading: an extract file changed while the onboarding was running, so it no longer has the hash the run records. |

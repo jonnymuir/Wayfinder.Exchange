@@ -32,7 +32,7 @@ public static class OnboardingTools
         IOptions<ExchangeMcpOptions> options,
         [Description("The onboarding file, relative to the workspace, such as onboardings/juggling-club/onboarding.yaml.")] string onboarding,
         [Description("Ask for raw values instead of masked ones; the host may refuse.")] bool includeRawValues = false) =>
-        InWorkspace(options.Value, onboarding, path => ExtractProfiles.Of(path, mask: !RawValues.Shown(includeRawValues, options.Value)));
+        InWorkspace(options.Value, onboarding, path => ExtractProfiles.Of(path, options.Value.ExtractFolder, mask: !RawValues.Shown(includeRawValues, options.Value)));
 
     [McpServerTool(Name = "read_workspace_file")]
     [Description("Read a YAML file of the workspace: a source profile, a mapping or an onboarding.")]
@@ -66,7 +66,7 @@ public static class OnboardingTools
         IOptions<ExchangeMcpOptions> options,
         [Description("The onboarding file, relative to the workspace.")] string onboarding,
         [Description("Ask for raw values instead of masked ones; the host may refuse.")] bool includeRawValues = false) =>
-        InWorkspace(options.Value, onboarding, path => Run(Workspace.Load(path), RawValues.Shown(includeRawValues, options.Value)));
+        InWorkspace(options.Value, onboarding, path => Run(Workspace.Load(path, options.Value.ExtractFolder), RawValues.Shown(includeRawValues, options.Value)));
 
     /// <summary>Samples of large extracts, taken once for every tool call while the extract, source profile and onboarding are unchanged.</summary>
     private static readonly ExtractSampleCache Samples = new();
@@ -86,7 +86,7 @@ public static class OnboardingTools
         [Description("The target table.")] string table,
         [Description("The column, which must already be in the mapping.")] string column,
         [Description("The calculation expression, or a reference such as people(memberNo).")] string expression) =>
-        InWorkspace(options.Value, onboarding, path => Edit(path, yaml => YamlText.ReplaceValue(yaml, ["targets", table, "columns", column], expression)));
+        InWorkspace(options.Value, onboarding, path => Edit(path, options.Value.ExtractFolder, yaml => YamlText.ReplaceValue(yaml, ["targets", table, "columns", column], expression)));
 
     [McpServerTool(Name = "add_target_column")]
     [Description("Add a column to a target table in the onboarding's mapping, after its last column, and run it again. Written only if the onboarding still fits.")]
@@ -96,7 +96,7 @@ public static class OnboardingTools
         [Description("The target table.")] string table,
         [Description("The new column, as the new system names it.")] string column,
         [Description("The calculation expression, or a reference such as people(memberNo).")] string expression) =>
-        InWorkspace(options.Value, onboarding, path => Edit(path, yaml => YamlText.AddValue(yaml, ["targets", table, "columns"], column, expression)));
+        InWorkspace(options.Value, onboarding, path => Edit(path, options.Value.ExtractFolder, yaml => YamlText.AddValue(yaml, ["targets", table, "columns"], column, expression)));
 
     [McpServerTool(Name = "remove_target_column")]
     [Description("Remove a column from a target table in the onboarding's mapping, and run it again. Written only if the onboarding still fits.")]
@@ -105,12 +105,12 @@ public static class OnboardingTools
         [Description("The onboarding file, relative to the workspace.")] string onboarding,
         [Description("The target table.")] string table,
         [Description("The column to remove.")] string column) =>
-        InWorkspace(options.Value, onboarding, path => Edit(path, yaml => YamlText.RemoveValue(yaml, ["targets", table, "columns", column])));
+        InWorkspace(options.Value, onboarding, path => Edit(path, options.Value.ExtractFolder, yaml => YamlText.RemoveValue(yaml, ["targets", table, "columns", column])));
 
     /// <summary>Applies an edit to the mapping's text, runs it, and writes it only if it still fits (a run that does not fit throws before the write).</summary>
-    private static object Edit(string path, Func<string, string> edit)
+    private static object Edit(string path, string? extractFolder, Func<string, string> edit)
     {
-        var inputs = Workspace.Load(path);
+        var inputs = Workspace.Load(path, extractFolder);
         var changed = edit(inputs.MappingYaml);
         var report = Run(inputs with { MappingYaml = changed }, raw: false);
         File.WriteAllText(inputs.MappingPath!, changed);

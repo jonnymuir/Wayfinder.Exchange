@@ -5,10 +5,11 @@ change visible straight away.
 
 ```bash
 dotnet run --project src/Wayfinder.Exchange.Cli -- workbench \
-  docs/examples/juggling-club/onboardings/juggling-club/onboarding.yaml [--port 5190] [--target-env CLUB_TARGET]
+  docs/examples/juggling-club/onboardings/juggling-club/onboarding.yaml [--extract <folder>] [--port 5190] [--target-env CLUB_TARGET]
 ```
 
-It prints the address to open, with a token in it. Each view re-reads the workspace from disk, so changes
+`--extract` reads the extract from another folder, as `run` does
+([where the extract is](onboarding.md#onboarding)). It prints the address to open, with a token in it. Each view re-reads the workspace from disk, so changes
 made in an editor, by an agent through MCP, or by git show up when you choose **Run again**.
 
 ## What it shows
