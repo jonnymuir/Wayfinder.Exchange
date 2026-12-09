@@ -17,7 +17,7 @@ public class WorkbenchSchemaTests(SqlServerContainer sql)
         var workspace = ExampleWorkspace.Copy("exchange-workbench-schema");
         var schema = File.ReadAllText(Path.Combine(workspace, "new-system", "schema.sql"))
             .Replace("phone         nvarchar(30)     NULL", "phone         nvarchar(30)     NOT NULL", StringComparison.Ordinal);
-        var session = new WorkbenchSession(Path.Combine(workspace, "onboardings", "juggling-club", "onboarding.yaml"), sql.NewDatabase(schema), TimeProvider.System);
+        var session = new WorkbenchSession(new WorkbenchSettings(Path.Combine(workspace, "onboardings", "juggling-club", "onboarding.yaml"), 0, sql.NewDatabase(schema)), TimeProvider.System);
 
         var before = session.View();
 

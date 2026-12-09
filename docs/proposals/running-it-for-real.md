@@ -1,9 +1,9 @@
 # Proposal: running an onboarding for real
 
-Status: agreed, and steps 1 to 3 of [the plan](#how-we-get-there) are built: the tool apart from the data
-([installing](../installing.md)), the workspace repository and approved loads
-([onboarding](../onboarding.md#starting-a-workspace)). Step 4, the workbench, is next. It is phase 6 of the
-[design brief](../design-brief.md#5-phases).
+Status: agreed and built, as phase 6 of the [design brief](../design-brief.md#5-phases): the tool apart
+from the data ([installing](../installing.md)), the workspace repository and approved loads
+([onboarding](../onboarding.md#starting-a-workspace)), and approving a run in the
+[workbench](../workbench.md#approval).
 
 ## The question
 

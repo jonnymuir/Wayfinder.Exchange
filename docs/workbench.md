@@ -75,6 +75,19 @@ The sample is taken once, in two passes over the extract, and kept until the ext
 profile or the onboarding changes; editing the mapping keeps it. For a 10,200,000-row extract the first
 view took 7s, later views 1s, and a live preview 0.6s.
 
+## Approval
+
+**Approval** shows the run as a reviewer approves it: the version of Exchange that ran it, the commit its
+files came from (and whether they are exactly as committed), and every input by SHA-256: the onboarding,
+the mapping, the source profile and each extract file. **Save this run as the approved run** writes its run
+record beside the onboarding as `approved-run.json`, which a load loads exactly
+([loading what was approved](onboarding.md#loading-what-was-approved)). Commit it in the same pull request
+as the files it ran, so reviewers approve the numbers and the rules together.
+
+Once a run is approved, the view says whether the files have moved on from it, input by input, because a
+load expecting it would then be refused. Only a run that passed can be approved, and not a sample of a
+large extract: approve a full run instead, with `wayfinder-exchange run --out`.
+
 ## A walkthrough
 
 [tests/e2e/demo](../tests/e2e/demo/README.md) records a narrated walkthrough of the workbench fixing an

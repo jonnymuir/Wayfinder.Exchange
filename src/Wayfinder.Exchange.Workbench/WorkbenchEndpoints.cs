@@ -63,6 +63,7 @@ public static class WorkbenchEndpoints
 
         app.MapGet("/api/state", () => Results.Json(session.View(), Json));
         app.MapPost("/api/run", () => Results.Json(session.View(), Json));
+        app.MapPost("/api/approve", () => Answer(session.Approve()));
         app.MapPut("/api/tables/{table}/columns/{column}", (string table, string column, ColumnEdit edit) => Answer(session.SetColumn(new(table, column), edit.Expression)));
         app.MapPost("/api/tables/{table}/columns", (string table, NewColumn column) => Answer(session.AddColumn(new(table, column.Name), column.Expression)));
         app.MapDelete("/api/tables/{table}/columns/{column}", (string table, string column) => Answer(session.RemoveColumn(new(table, column))));

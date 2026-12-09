@@ -15,6 +15,9 @@ public sealed record WorkbenchView(
 {
     /// <summary>When the extract is large: the run shown is of a sample of its members, and this says how many of how many.</summary>
     public SampleView? Sample { get; init; }
+
+    /// <summary>The run as a reviewer approves it, and whether it is still the approved run; none when it could not run.</summary>
+    public ApprovalView? Approval { get; init; }
 }
 
 /// <summary>A run of a sample: how many members it holds, of how many the extract has.</summary>

@@ -92,3 +92,18 @@ test('the sample rows show what an expression gives as it is typed, and leaving 
   await expect(page.getByText('Changed addresses.town. Saved to incumbents/oldclub/mapping.yaml and ran again.')).toBeVisible();
   expect(readFileSync(mappingFile(), 'utf8')).toContain('      town:      upper(town)\n');
 });
+
+test('a reviewer sees every input by hash, and saving the run makes it the approved run a load expects', async ({ page }) => {
+  const approved = path.join(workspace, 'onboardings', 'juggling-club', 'approved-run.json');
+  await page.locator('nav').getByRole('button', { name: /^Approval/ }).click();
+  await expect(page.getByRole('heading', { name: 'Approval' })).toBeVisible();
+  await expect(page.getByText('No run is approved yet')).toBeVisible();
+  await expect(page.locator('table.inputs').getByRole('rowheader', { name: 'extract payments' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Save this run as the approved run' }).click();
+
+  await expect(page.getByText('Saved approved-run.json beside the onboarding.')).toBeVisible();
+  await expect(page.getByText('This run reads exactly what approved-run.json approved.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /approved run/ })).toHaveCount(0);
+  expect(JSON.parse(readFileSync(approved, 'utf8')).passed).toBe(true);
+});
