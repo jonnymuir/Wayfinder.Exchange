@@ -22,7 +22,10 @@ internal static class WorkbenchViews
             record.Checks,
             record.IssuesByCode,
             new WorkbenchExceptions(run, profile, inputs).Groups(),
-            record.Problems);
+            record.Problems)
+        {
+            Examples = WorkbenchExamples.Of(run, profile, record.Checks.Examples),
+        };
     }
 
     public static WorkbenchView Invalid(OnboardingInputs inputs, IReadOnlyList<BlueprintDiagnostic> problems) => Invalid(inputs.MappingPath, problems);

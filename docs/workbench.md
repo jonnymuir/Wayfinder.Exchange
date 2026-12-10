@@ -24,7 +24,8 @@ made in an editor, by an agent through MCP, or by git show up when you choose **
   strategy), then every column with what fills it and three sample rows. Each sample shows the source
   values the column read and the value it produced, such as `firstName "Ada"` becoming `ADA`. With
   `--target-env`, each column also shows its type in the database and whether it is required.
-- **Checks:** control totals, reconciliations group by group, and worked examples, with what differed.
+- **Checks:** control totals, reconciliations group by group, and each worked example with every value it
+  expects beside the value the run gave, those that differ marked, and a link to the member it follows.
 - **Changes:** what the last change did ([below](#changes)).
 - **Exceptions:** every problem, grouped by code, with how to fix each row ([below](#exceptions)).
 - **Member:** one member by business key, everywhere they appear ([below](#a-member)).
@@ -49,7 +50,7 @@ editor uses:
 - **A live preview:** while you type, the expression runs over the sample rows without saving, and the
   column's cells show what it would give. If it cannot run yet, the box says why.
 
-Leave the box to save the change. You can also **Remove** a column, or **Add a column** under a table (its
+Leave the box to save the change. You can also **Remove** a column (it asks first), or **Add a column** under a table (its
 name field suggests the columns the new system needs that nothing fills yet). The workbench applies the
 change to the mapping's text and runs the onboarding again:
 
