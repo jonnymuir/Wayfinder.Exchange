@@ -8,31 +8,31 @@ namespace Wayfinder.Exchange.Tests.Runtime;
 public class AggregateTests
 {
     private const string Source = """
-        key: scheme
+        key: oldclub
         version: 1
         files:
           members:
             key: memberRef
             columns:
               memberRef: { header: Member Ref }
-              salary:    { header: Salary, type: Decimal }
-          salaries:
+              fee:    { header: Fee, type: Decimal }
+          payments:
             belongsTo: { members: memberRef }
             columns:
               memberRef: { header: Member Ref }
               amount:    { header: Amount, type: Decimal }
         """;
 
-    private static SimulationResult Run(string members, string salaries) =>
-        Onboard.Read(Source, ("members", $"Member Ref,Salary\n{members}"), ("salaries", $"Member Ref,Amount\n{salaries}"));
+    private static SimulationResult Run(string members, string payments) =>
+        Onboard.Read(Source, ("members", $"Member Ref,Fee\n{members}"), ("payments", $"Member Ref,Amount\n{payments}"));
 
     [Fact]
     public void Each_root_row_and_its_children_form_one_aggregate()
     {
         var result = Run("M1,30000\nM2,40000\n", "M2,100\nM1,200\n");
 
-        result.Row("salaries!R2").AggregateKey.Should().Be("members!R3");
-        result.Row("salaries!R3").AggregateKey.Should().Be("members!R2");
+        result.Row("payments!R2").AggregateKey.Should().Be("members!R3");
+        result.Row("payments!R3").AggregateKey.Should().Be("members!R2");
         result.Summary.CommittableAggregates.Should().Be(2);
     }
 
@@ -41,11 +41,11 @@ public class AggregateTests
     {
         var result = Run("M1,30000\nM2,40000\n", "M1,100\nM1,lots\nM2,100\n");
 
-        result.Row("salaries!R3").Status.Should().Be(RowStatus.Error);
-        result.Row("salaries!R2").Status.Should().Be(RowStatus.Held);
+        result.Row("payments!R3").Status.Should().Be(RowStatus.Error);
+        result.Row("payments!R2").Status.Should().Be(RowStatus.Held);
         var root = result.Row("members!R2");
         root.Status.Should().Be(RowStatus.Held);
-        root.Issues.Single().Should().BeEquivalentTo(new { Code = "AGGREGATE_HELD", Message = "Held until these rows are fixed: 1 salaries." });
+        root.Issues.Single().Should().BeEquivalentTo(new { Code = "AGGREGATE_HELD", Message = "Held until these rows are fixed: 1 payments." });
         result.Row("members!R3").Status.Should().Be(RowStatus.Clean);
         result.Summary.Should().BeEquivalentTo(new { CommittableAggregates = 1, HeldAggregates = 1, HeldRows = 2, ErrorRows = 1 });
     }
@@ -55,8 +55,8 @@ public class AggregateTests
     {
         var result = Run("M1,30000\n", "M9,100\n");
 
-        var orphan = result.Row("salaries!R2");
-        orphan.Issues.Single().Should().BeEquivalentTo(new { Code = "ORPHAN_ROW", Cell = "salaries!A2", RawValue = "M9" });
+        var orphan = result.Row("payments!R2");
+        orphan.Issues.Single().Should().BeEquivalentTo(new { Code = "ORPHAN_ROW", Cell = "payments!A2", RawValue = "M9" });
         orphan.AggregateKey.Should().BeNull();
         result.Row("members!R2").Status.Should().Be(RowStatus.Clean);
     }
@@ -68,7 +68,7 @@ public class AggregateTests
 
         result.Row("members!R2").Issues.Single().Should().BeEquivalentTo(new { Code = "DUPLICATE_KEY", Cell = "members!A2", RawValue = "M1" });
         result.Row("members!R3").Issues.Single().Should().BeEquivalentTo(new { Code = "DUPLICATE_KEY", Cell = "members!A3", RawValue = "M1" });
-        result.Row("salaries!R2").Issues.Single().Should().BeEquivalentTo(new { Code = "AMBIGUOUS_PARENT", Cell = "salaries!A2", RawValue = "M1" });
+        result.Row("payments!R2").Issues.Single().Should().BeEquivalentTo(new { Code = "AMBIGUOUS_PARENT", Cell = "payments!A2", RawValue = "M1" });
     }
 
     [Fact]

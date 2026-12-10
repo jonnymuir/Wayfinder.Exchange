@@ -4,14 +4,14 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
 /**
- * Everything the agent-run walkthrough needs, made off camera. A real agent run of the Acorn scenario
+ * Everything the agent-run walkthrough needs, made off camera. A real agent run of the juggling licences scenario
  * (scripts/agent-run/run.sh: Claude with only the Exchange MCP server, then graded), or, to rehearse without
  * spending anything, an earlier run's folder named by AGENT_RUN_DIR. Then a throwaway SQL Server holding the
  * new system's tables, and the mapping workbench opened on the workspace the agent wrote.
  */
 const repo = path.resolve(process.cwd(), '../..');
 export const outputDir = path.join(process.cwd(), 'demo-output');
-const scenario = path.join(repo, 'tests', 'agent-run', 'acorn');
+const scenario = path.join(repo, 'tests', 'agent-run', 'juggling-licences');
 const container = 'exchange-agent-demo-sql';
 const port = 14335;
 const password = `Demo-${randomBytes(12).toString('hex')}!a1`;
@@ -49,7 +49,7 @@ function runAgent(): string {
   const folder = path.join(outputDir, 'agent-run');
   rmSync(folder, { recursive: true, force: true });
   // run.sh exits 1 when a grading check fails; the walkthrough then stops before recording anything.
-  execFileSync(path.join(repo, 'scripts', 'agent-run', 'run.sh'), ['acorn', folder], { stdio: 'inherit' });
+  execFileSync(path.join(repo, 'scripts', 'agent-run', 'run.sh'), ['juggling-licences', folder], { stdio: 'inherit' });
   return folder;
 }
 
@@ -118,7 +118,7 @@ async function startDatabase(): Promise<void> {
 }
 
 async function startWorkbench(run: AgentRun): Promise<string> {
-  const onboarding = path.join(run.workspace, 'onboardings', 'acorn', 'onboarding.yaml');
+  const onboarding = path.join(run.workspace, 'onboardings', 'juggling-licences', 'onboarding.yaml');
   workbench = spawn('dotnet', ['run', '--project', path.join(repo, 'src', 'Wayfinder.Exchange.Cli'), '-c', 'Release', '--no-build', '--',
     'workbench', onboarding, '--extract', path.join(run.folder, 'extract'), '--port', '5194', '--target-env', 'EXCHANGE_DEMO_TARGET'],
     { env: { ...process.env, EXCHANGE_DEMO_TARGET: connection } });
@@ -137,7 +137,7 @@ async function startWorkbench(run: AgentRun): Promise<string> {
 export async function startAgentRunStack(): Promise<{ run: AgentRun; url: string }> {
   execFileSync('dotnet', ['build', path.join(repo, 'src', 'Wayfinder.Exchange.Cli'), '-c', 'Release'], { stdio: 'ignore' });
   const folder = process.env.AGENT_RUN_DIR ? rehearsal(process.env.AGENT_RUN_DIR) : runAgent();
-  if (!existsSync(path.join(folder, 'workspace', 'onboardings', 'acorn', 'onboarding.yaml'))) throw new Error(`${folder} holds no agent run.`);
+  if (!existsSync(path.join(folder, 'workspace', 'onboardings', 'juggling-licences', 'onboarding.yaml'))) throw new Error(`${folder} holds no agent run.`);
   const run = readAgentRun(folder);
   await startDatabase();
   return { run, url: await startWorkbench(run) };

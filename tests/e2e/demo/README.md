@@ -8,8 +8,8 @@ narrated-single-take-demo-recording method (one shared Playwright page, so one c
 stitching) and uses the shared [wayfinder-demo-recording-kit](https://github.com/jonnymuir/wayfinder-demo-recording-kit)
 for captions, slates and a visible cursor.
 
-`agent-run-demo.spec.ts` records the [agent run](../../../docs/agent-run.md): Claude onboarding the Acorn
-pension scheme using only Exchange's MCP tools, then a person reviewing its work in the workbench and
+`agent-run-demo.spec.ts` records the [agent run](../../../docs/agent-run.md): Claude moving a juggling
+licence office's licence holders using only Exchange's MCP tools, then a person reviewing its work in the workbench and
 approving it. The agent runs off camera first (`scripts/agent-run/run.sh`, model pinned, graded). Rather than
 film its terminal, which streams JSON too fast to read, the walkthrough shows a card built from the run's
 transcript: what we asked, each tool call in order (learn, look, write, prove), the time and cost, and the

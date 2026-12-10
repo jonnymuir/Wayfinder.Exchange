@@ -1,0 +1,54 @@
+key: jugglebase-to-licensing
+version: 1
+title: JuggleBase onto the new licensing service
+source: source.yaml
+targets:
+  licence_holder:
+    from: holders
+    key: holder_ref
+    id: { column: id, allocate: guid }
+    columns:
+      office_code:    officeCode
+      holder_ref:     holderRef
+      licence_number: "if(isBlank(licenceNo), licenceNo, upper(replace(licenceNo, ' ', '')))"
+      title:          title
+      first_names:    trim(forenames)
+      surname:        trim(surname)
+      discipline:     discipline
+      date_of_birth:  dob
+      first_licensed: firstLicensed
+      status:         status
+      status_since:   statusDate
+      email:          "if(isBlank(email), email, lower(trim(email)))"
+  holder_address:
+    from: addresses
+    key: holder_id
+    id: { column: id, generated: true }
+    columns:
+      holder_id: licence_holder(holderRef)
+      line_1:    trim(line1)
+      line_2:    line2
+      line_3:    line3
+      town:      trim(town)
+      county:    county
+      postcode:  "concat(left(upper(replace(postcode, ' ', '')), len(replace(postcode, ' ', '')) - 3), ' ', right(upper(replace(postcode, ' ', '')), 3))"
+  skill_assessment:
+    from: assessments
+    key: legacy_ref
+    id: { column: id, generated: true }
+    columns:
+      holder_id:   licence_holder(holderRef)
+      assessed_on: assessedOn
+      props:       trim(props)
+      longest_run: "number(replace(replace(longestRun, ' catches', ''), ',', ''))"
+      legacy_ref:  "concat(holderRef, '/', text(year(assessedOn), 0), '-', padLeft(text(month(assessedOn), 0), 2, '0'), '-', padLeft(text(day(assessedOn), 0), 2, '0'))"
+  fee_payment:
+    from: fees
+    key: legacy_ref
+    id: { column: id, generated: true }
+    columns:
+      holder_id:   licence_holder(holderRef)
+      paid_on:     paid
+      licence_fee: licenceFee
+      late_fee:    lateFee
+      legacy_ref:  receiptId

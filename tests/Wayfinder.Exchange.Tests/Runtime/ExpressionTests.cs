@@ -8,7 +8,7 @@ namespace Wayfinder.Exchange.Tests.Runtime;
 public class ExpressionTests
 {
     private const string Source = """
-        key: scheme
+        key: oldclub
         version: 1
         files:
           members:

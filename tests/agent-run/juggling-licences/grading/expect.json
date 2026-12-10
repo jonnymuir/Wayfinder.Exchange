@@ -1,0 +1,19 @@
+{
+  "comment": "What a correct onboarding of the juggling licences extract gives. The agent never sees this: grade.mjs checks the agent's run against it.",
+  "passed": true,
+  "wouldLoad": { "licence_holder": 300, "holder_address": 295, "skill_assessment": 1231, "fee_payment": 1703 },
+  "notLoaded": [{ "table": "fee_payment", "where": { "legacy_ref": "R001704" } }],
+  "rows": [
+    { "table": "licence_holder", "where": { "holder_ref": "H00004" }, "values": { "first_names": "Fatima", "surname": "Doyle", "discipline": "Clubs", "status": "Active", "date_of_birth": "2003-03-05", "office_code": "NORTH" } },
+    { "table": "licence_holder", "where": { "holder_ref": "H00005" }, "values": { "licence_number": "JG315565A" } },
+    { "table": "licence_holder", "where": { "holder_ref": "H00031" }, "values": { "licence_number": null, "date_of_birth": "1971-02-13" } },
+    { "table": "licence_holder", "where": { "holder_ref": "H00051" }, "values": { "discipline": "Unknown", "title": null } },
+    { "table": "licence_holder", "where": { "holder_ref": "H00007" }, "values": { "status": "Lapsed", "first_licensed": "2019-02-10" } },
+    { "table": "licence_holder", "where": { "holder_ref": "H00077" }, "values": { "status": "Lapsed", "licence_number": "JG541982B" } },
+    { "table": "licence_holder", "where": { "holder_ref": "H00105" }, "values": { "date_of_birth": "1980-04-03" } },
+    { "table": "holder_address", "where": { "postcode": "YO7 8DF" }, "values": { "line_1": "84 Oak Grove", "town": "York" } },
+    { "table": "holder_address", "where": { "postcode": "DE7 7AB" }, "values": { "line_1": "135 Oak Grove" } },
+    { "table": "skill_assessment", "where": { "assessed_on": "2021-08-27", "longest_run": 1275 }, "values": { "props": "7 balls" } },
+    { "table": "fee_payment", "where": { "legacy_ref": "R000009" }, "values": { "paid_on": "2019-07-01", "licence_fee": 45, "late_fee": 0 } }
+  ]
+}

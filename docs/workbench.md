@@ -159,7 +159,7 @@ leaving the YAML view asks first.
 An extract over 20MB is shown as a sample, so that every view and every preview takes a moment. The
 sample is the first 1,000 members, every member an override or a worked example names, and every row
 that belongs to them, however deep. Members are the rows of a file other files belong to. A small file
-nothing belongs to, such as a list of schemes, is kept whole. A note at the top of the page says how
+nothing belongs to, such as a list of clubs, is kept whole. A note at the top of the page says how
 many members of how many the sample holds.
 
 Control totals and reconciliations count the whole extract, so they are not shown for a sample, and a
