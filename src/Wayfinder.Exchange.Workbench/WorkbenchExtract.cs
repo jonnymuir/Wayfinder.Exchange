@@ -30,9 +30,23 @@ internal static class WorkbenchExtract
         }
     }
 
-    public static ExtractView Of(ExtractProfile extract, Onboarding.SourceProfile profile) => new(
-        extract.Files,
-        [.. extract.Joins.Select(j => new JoinView(j.File, j.Column, j.KeyFile, j.KeyColumn, j.Matched, j.Filled, Declared(j, profile)))]);
+    /// <summary>
+    /// The extract's files and joins. A suggestion the source profile already settles another way is left out: the
+    /// reverse of a declared join (two files keyed one to one each look like the other's parent), or a column already
+    /// declared to belong to another file.
+    /// </summary>
+    public static ExtractView Of(ExtractProfile extract, Onboarding.SourceProfile profile)
+    {
+        var declared = extract.Joins.Where(j => Declared(j, profile)).ToList();
+        return new(
+            extract.Files,
+            [.. extract.Joins.Where(j => declared.Contains(j) || !Settled(j, declared))
+                .Select(j => new JoinView(j.File, j.Column, j.KeyFile, j.KeyColumn, j.Matched, j.Filled, declared.Contains(j)))]);
+    }
+
+    private static bool Settled(JoinSuggestion join, List<JoinSuggestion> declared) =>
+        declared.Exists(d => (d.File == join.KeyFile && d.Column == join.KeyColumn && d.KeyFile == join.File && d.KeyColumn == join.Column)
+            || (d.File == join.File && d.Column == join.Column));
 
     /// <summary>Declared when the file belongs to the key's file through this column, and the key's file is keyed by the key column; both named by header.</summary>
     private static bool Declared(JoinSuggestion join, Onboarding.SourceProfile profile) =>

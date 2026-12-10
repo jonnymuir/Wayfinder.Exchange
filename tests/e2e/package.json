@@ -4,7 +4,9 @@
   "description": "Playwright tests of the mapping workbench, and the recorded walkthrough.",
   "scripts": {
     "test": "playwright test",
-    "demo:record": "playwright test -c playwright.demo.config.ts --reporter=line"
+    "demo:record": "playwright test -c playwright.demo.config.ts --reporter=line",
+    "demo:record:club": "playwright test -c playwright.demo.config.ts --reporter=line onboarding-workbench-demo",
+    "demo:record:agent": "playwright test -c playwright.demo.config.ts --reporter=line agent-run-demo"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

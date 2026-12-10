@@ -372,3 +372,17 @@ test('a column or a table on the canvas opens at its line in the YAML view', asy
   await expect(page.getByRole('heading', { name: 'incumbents/oldclub/source.yaml' })).toBeVisible();
   await expect(page.locator('wayfinder-definition-editor .cm-activeLine')).toContainText('amount:    { header: Amount, type: Decimal }');
 });
+
+test('a row that belongs to no member is left as one that will not load, not one holding a member back', async ({ page }) => {
+  const payments = path.join(workspace, 'onboardings', 'juggling-club', 'extract', 'payments.csv');
+  const extract = readFileSync(payments, 'utf8');
+  writeFileSync(payments, `${extract.trimEnd()}\nR9999,JC9999,2026-02-01,10.00,C\n`);
+  try {
+    await page.getByRole('button', { name: 'Run again' }).click();
+    await page.locator('nav').getByRole('button', { name: /^Overview/ }).click();
+
+    await expect(page.locator('ol.left').getByRole('button', { name: /^ORPHAN_ROW 1 row will not load, belonging to no member\.$/ })).toBeVisible();
+  } finally {
+    writeFileSync(payments, extract);
+  }
+});

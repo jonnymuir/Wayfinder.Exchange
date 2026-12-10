@@ -49,7 +49,8 @@ async function startDatabase(): Promise<void> {
 
 /** The juggling club as an agent's first draft might have it: no source_system, a lower-case status, untidied postcodes. */
 function prepareDraftWorkspace(): void {
-  rmSync(outputDir, { recursive: true, force: true });
+  // Only this walkthrough's own files: demo-output also holds the agent-run walkthrough's.
+  rmSync(workspace, { recursive: true, force: true });
   mkdirSync(outputDir, { recursive: true });
   cpSync(path.join(repo, 'docs', 'examples', 'juggling-club'), workspace, { recursive: true });
   replace(mappingFile, `      source_system: "'OldClub'"\n`, '');

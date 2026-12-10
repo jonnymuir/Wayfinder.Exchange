@@ -9,8 +9,8 @@ what a correct one gives. What the runs found, and what changed because of them,
 scripts/agent-run/run.sh acorn [output folder]
 ```
 
-It needs Docker, the .NET SDK, Node and the Claude Code CLI (`claude`), signed in. `AGENT_RUN_MODEL` picks
-the model; otherwise the CLI's default is used. One run takes a couple of minutes and a few US dollars at most.
+It needs Docker, the .NET SDK, Node and the Claude Code CLI (`claude`), signed in. The model is pinned to
+Opus 5.5, so a run never depends on the operator's own default; `AGENT_RUN_MODEL` picks another. One run takes a couple of minutes and a few US dollars at most.
 
 Each scenario folder holds:
 

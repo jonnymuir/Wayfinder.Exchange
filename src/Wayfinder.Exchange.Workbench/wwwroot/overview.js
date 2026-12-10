@@ -24,10 +24,16 @@ function problemList() {
 function leftItems() {
   return [
     ...view.tables.flatMap(t => t.unfilledRequired.map(c => ({ text: `${t.table}.${c} is required and nothing fills it.`, to: `table:${t.table}` }))),
-    ...view.exceptions.filter(g => g.severity !== 'warning').map(g => ({ code: g.code, text: `${g.rows} ${g.rows === 1 ? 'row stops' : 'rows stop'} members loading.`, to: 'exceptions' })),
+    ...view.exceptions.filter(g => g.severity !== 'warning').map(g => ({ code: g.code, text: blockingText(g), to: 'exceptions' })),
     ...failingChecks().map(text => ({ text, to: 'checks' })),
     approvalItem(),
   ].filter(Boolean);
+}
+
+// A row that belongs to no member, such as one whose parent is missing, holds nobody back: it just will not load.
+function blockingText(g) {
+  const rows = `${g.rows} ${g.rows === 1 ? 'row' : 'rows'}`;
+  return g.shown.every(row => !row.member) ? `${rows} will not load, belonging to no member.` : `${rows} ${g.rows === 1 ? 'stops' : 'stop'} members loading.`;
 }
 
 function failingChecks() {

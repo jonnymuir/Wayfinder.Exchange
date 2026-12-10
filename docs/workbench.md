@@ -33,7 +33,8 @@ not saved is kept, and saving it is then refused rather than overwrite the chang
 - **Exceptions:** every problem, grouped by code, with how to fix each row ([below](#exceptions)).
 - **Member:** one member by business key, everywhere they appear ([below](#a-member)).
 - **Extract:** how the files appear to join (a column of one file whose values are found in another file's
-  key column), each join marked when the source profile already declares it with `belongsTo`; then each
+  key column), each join marked when the source profile already declares it with `belongsTo`, and any the source
+  profile already settles another way left out (two files keyed one to one each look like the other's parent); then each
   file's columns as the source profile reads them, with whether the mapping reads them, and as the extract
   holds them: how many cells are filled, what kinds they read as, how many distinct values, the longest,
   and a few values. Values are shown as they are, since the workbench runs on your machine; the MCP tools,
