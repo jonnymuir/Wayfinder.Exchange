@@ -27,12 +27,29 @@ public static class OnboardingTools
     private const int MaxNotLoading = 50;
 
     [McpServerTool(Name = "profile_extract")]
-    [Description("Profile every file of an onboarding's extract (each column's kinds of value, fill, distinct count and masked samples) and suggest how the files join: a column whose values are found in another file's unique, complete column is very likely a reference to it. A file over 20MB is profiled from its first 100,000 rows, given as firstRowsOnly. Works before a mapping exists. Read exchange-docs://onboarding first.")]
+    [Description("Profile every file of an extract (each column's kinds of value, fill, distinct count and masked samples) and suggest how the files join: a column whose values are found in another file's unique, complete column is very likely a reference to it. Works before any onboarding exists: name the onboarding you will write, and every .csv and .tsv in its extract folder is profiled, each named as the onboarding's files should name it. A file over 20MB is profiled from its first 100,000 rows, given as firstRowsOnly. Read exchange-docs://onboarding first.")]
     public static object ProfileExtract(
         IOptions<ExchangeMcpOptions> options,
-        [Description("The onboarding file, relative to the workspace, such as onboardings/juggling-club/onboarding.yaml.")] string onboarding,
-        [Description("Ask for raw values instead of masked ones; the host may refuse.")] bool includeRawValues = false) =>
-        InWorkspace(options.Value, onboarding, path => ExtractProfiles.Of(path, options.Value.ExtractFolder, mask: !RawValues.Shown(includeRawValues, options.Value)));
+        [Description("The onboarding file, relative to the workspace, such as onboardings/juggling-club/onboarding.yaml, whether or not it exists yet. Leave it out when the server was started with an extract folder.")] string? onboarding = null,
+        [Description("Ask for raw values instead of masked ones; the host may refuse.")] bool includeRawValues = false)
+    {
+        var mask = !RawValues.Shown(includeRawValues, options.Value);
+        if (onboarding is null)
+        {
+            return options.Value.ExtractFolder is { } folder
+                ? ExtractProfiles.OfFolder(new DirectoryInfo(folder), mask)
+                : new ToolProblem("NO_EXTRACT_FOLDER", "Name the onboarding you will write, such as onboardings/acme/onboarding.yaml: its extract is the extract folder beside it.");
+        }
+
+        return InWorkspace(options.Value, onboarding, path => File.Exists(path)
+            ? ExtractProfiles.Of(path, options.Value.ExtractFolder, mask)
+            : ProfileFolder(options.Value.ExtractFolder ?? Path.Combine(Path.GetDirectoryName(path)!, Workspace.DefaultExtractFolder), onboarding, mask));
+    }
+
+    /// <summary>Every file of an extract folder, for an onboarding not written yet.</summary>
+    private static object ProfileFolder(string folder, string onboarding, bool mask) => Directory.Exists(folder)
+        ? ExtractProfiles.OfFolder(new DirectoryInfo(folder), mask)
+        : new ToolProblem("NO_EXTRACT", $"There is no extract folder for {onboarding}: put the extract in {Workspace.DefaultExtractFolder}/ beside it, or start the server with --extract.");
 
     [McpServerTool(Name = "read_workspace_file")]
     [Description("Read a YAML file of the workspace: a source profile, a mapping or an onboarding.")]
@@ -158,7 +175,7 @@ public static class OnboardingTools
         }
         catch (SourceReadException ex)
         {
-            return new ToolProblem(ex.Code, ex.Message);
+            return new ToolProblem(ex.Code, Relative(ex.Message, options));
         }
         catch (InvalidOnboardingException ex)
         {
@@ -176,7 +193,13 @@ public static class OnboardingTools
                 InvalidOperationException => "COLUMN_EDIT_REFUSED",
                 IOException => "NOT_FOUND",
                 _ => "INVALID_YAML",
-            }, ex.Message);
+            }, Relative(ex.Message, options));
         }
     }
+
+    /// <summary>A message with the host's folders left out, so an agent learns where a file is in the workspace and nothing about the machine.</summary>
+    private static string Relative(string message, ExchangeMcpOptions options) =>
+        new[] { options.ExtractFolder, options.WorkspaceRoot }.OfType<string>()
+            .Select(folder => Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar)
+            .Aggregate(message, (text, folder) => text.Replace(folder, "", StringComparison.Ordinal));
 }

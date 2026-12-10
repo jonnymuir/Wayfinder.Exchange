@@ -40,6 +40,45 @@ public sealed class OnboardingToolsTests
         profile.Should().NotContain("JC0001").And.NotContain("Fenwick").And.Contain("AA9999");
     }
 
+    private static IEnumerable<string> FileNames(string profile)
+    {
+        using var json = JsonDocument.Parse(profile);
+        return [.. json.RootElement.GetProperty("files").EnumerateArray().Select(f => f.GetProperty("name").GetString()!)];
+    }
+
+    [Fact]
+    public async Task An_extract_is_profiled_before_its_onboarding_is_written_each_file_named_as_the_onboarding_will_name_it()
+    {
+        File.Delete(Path.Combine(_workspace, Onboarding));
+        await using var mcp = await ConnectAsync();
+
+        var profile = await CallAsync(mcp, "profile_extract", new() { ["onboarding"] = Onboarding });
+
+        FileNames(profile).Should().Equal("addresses.csv", "members.csv", "payments.csv");
+        profile.Should().Contain("Member No").And.NotContain("Fenwick");
+    }
+
+    [Fact]
+    public async Task With_an_extract_folder_the_extract_is_profiled_without_naming_any_onboarding()
+    {
+        var extract = ExampleWorkspace.MoveExtractOut(_workspace);
+        await using var withFolder = await McpHost.ConnectAsync(McpHost.Start(options => (options.WorkspaceRoot, options.ExtractFolder) = (_workspace, extract)));
+        await using var without = await ConnectAsync();
+
+        FileNames(await CallAsync(withFolder, "profile_extract", [])).Should().Equal("addresses.csv", "members.csv", "payments.csv");
+        (await CallAsync(without, "profile_extract", [])).Should().Contain("NO_EXTRACT_FOLDER");
+    }
+
+    [Fact]
+    public async Task A_file_that_is_not_there_is_named_within_the_workspace_and_says_nothing_of_the_machine()
+    {
+        await using var mcp = await ConnectAsync();
+
+        var problem = await CallAsync(mcp, "run_onboarding", new() { ["onboarding"] = "onboardings/acme/onboarding.yaml" });
+
+        problem.Should().Contain("NOT_FOUND").And.Contain("onboardings/acme/onboarding.yaml").And.NotContain(Path.GetFullPath(_workspace));
+    }
+
     [Fact]
     public async Task Raw_values_are_refused_unless_the_host_allows_them()
     {

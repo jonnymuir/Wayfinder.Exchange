@@ -191,8 +191,8 @@ Projects are added when the phase that needs them starts.
 | 4. Workbench and agent | The mapping workbench, and MCP tools for an agent to go from an extract and a schema to an onboarding that runs | Done |
 | 5. Large extracts | Runs, loads and comparisons of extracts of any size in bounded memory, and samples in the workbench and MCP tools | Done |
 | 6. Running it for real | The tool apart from the data, the workspace as a git repository with checks that need no data, and loads of exactly the approved run from a runner inside the target's network, and approving a run in the workbench ([proposal](proposals/running-it-for-real.md)) | Done |
-| 7. A real agent run | An agent onboarding a realistic synthetic extract end to end, using only the tools | Next |
-| 8. Prism | Onboarding a new Prism tenant from an incumbent's extract | Shaped once phase 7 has run against a real extract |
+| 7. A real agent run | An agent onboarding a realistic synthetic extract end to end, using only the tools, graded against what a correct onboarding gives ([report](agent-run.md)) | Done |
+| 8. Prism | Onboarding a new Prism tenant from an incumbent's extract | Next; shaped by a real incumbent extract |
 
 ## 6. Guardrails
 

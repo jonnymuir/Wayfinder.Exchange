@@ -1,0 +1,47 @@
+key: pensionspro
+version: 1
+title: PensionsPro's member export
+files:
+  members:
+    key: mbrRef
+    headerRow: 3
+    columns:
+      mbrRef:     { header: Mbr Ref, pattern: '^AC[0-9]{5}$' }
+      niNo:       { header: NI No, required: false }
+      title:      { header: Title, required: false }
+      forenames:  { header: Forenames }
+      surname:    { header: Surname }
+      sex:        { header: Sex, lookup: genders }
+      dob:        { header: DOB, type: Date, formats: [dd/MM/yyyy] }
+      joined:     { header: Date Joined Scheme, type: Date, formats: [dd/MM/yyyy] }
+      status:     { header: Status, lookup: statuses }
+      statusDate: { header: Status Date, type: Date, formats: [dd/MM/yyyy] }
+      email:      { header: Email Address, required: false }
+  addresses:
+    belongsTo: { members: mbrRef }
+    columns:
+      mbrRef:   { header: Mbr Ref }
+      line1:    { header: Address 1 }
+      line2:    { header: Address 2, required: false }
+      line3:    { header: Address 3, required: false }
+      town:     { header: Town }
+      county:   { header: County, required: false }
+      postcode: { header: Post Code }
+  salary:
+    belongsTo: { members: mbrRef }
+    columns:
+      mbrRef:    { header: Mbr Ref }
+      effective: { header: Effective Date, type: Date, formats: [yyyy-MM-dd] }
+      salary:    { header: Pensionable Salary }
+  contributions:
+    key: txnId
+    belongsTo: { members: mbrRef }
+    columns:
+      txnId:  { header: Txn Id }
+      mbrRef: { header: Mbr Ref }
+      paid:   { header: Date Paid, type: Date, formats: [dd/MM/yyyy] }
+      ee:     { header: EE Amount, type: Decimal }
+      er:     { header: ER Amount, type: Decimal }
+lookups:
+  statuses: { ACT: Active, DEF: Deferred, PEN: Pensioner, XXX: Deferred }
+  genders:  { M: M, F: F, U: X }

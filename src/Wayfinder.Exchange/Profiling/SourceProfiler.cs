@@ -20,7 +20,7 @@ public sealed record SheetProfile(
 
 /// <summary>
 /// One column under the suggested header row: how many cells hold a value, how many of those read as
-/// each kind, how many distinct values there are (up to a cap), the longest value, and a few samples.
+/// each kind, how many distinct values there are, the longest value, and a few samples.
 /// </summary>
 public sealed record ColumnProfile(
     string Column,
@@ -40,7 +40,6 @@ public static partial class SourceProfiler
 {
     private const int FirstRowCount = 8;
     private const int SampleCount = 5;
-    private const int DistinctCap = 1000;
 
     public static SourceProfile Profile(RawBatchSnapshot snapshot, bool maskValues = true)
     {
@@ -89,7 +88,7 @@ public static partial class SourceProfiler
             header?.Cells.FirstOrDefault(cell => cell.Column == column)?.Value ?? "",
             values.Count,
             kinds,
-            values.Distinct(StringComparer.Ordinal).Take(DistinctCap).Count(),
+            values.Distinct(StringComparer.Ordinal).Count(),
             values.Count == 0 ? 0 : values.Max(value => value.Length),
             [.. values.Distinct(StringComparer.Ordinal).Take(SampleCount).Select(show)]);
     }

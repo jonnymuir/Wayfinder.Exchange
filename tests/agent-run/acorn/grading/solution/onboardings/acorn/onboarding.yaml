@@ -1,0 +1,21 @@
+key: acorn
+version: 1
+title: Acorn Engineering Pension Scheme from PensionsPro
+mapping: ../../incumbents/pensionspro/mapping.yaml
+files:
+  members: members.csv
+  addresses: addresses.csv
+  salary: salary.tsv
+  contributions: contributions.csv
+constants:
+  schemeCode: ACORN
+overrides:
+  - { file: members, key: AC00031, column: dob, value: 13/02/1971, reason: "PensionsPro holds 31/02/1971, which is not a date. Confirmed by the employer's HR team.", by: S. Rahman, on: 2026-11-28 }
+  - { file: members, key: AC00105, column: dob, value: 03/04/1980, reason: "PensionsPro holds 1880. Confirmed by the employer's HR team.", by: S. Rahman, on: 2026-11-28 }
+controls:
+  - { name: Members, rows: member, expect: 300 }
+  - { name: Addresses, rows: member_address, expect: 295 }
+  - { name: Salary records, rows: salary_history, expect: 1211 }
+  - { name: Contributions, rows: contribution, expect: 2420 }
+  - { name: Member contributions, sum: contribution.employee_amount, expect: 90659.47 }
+  - { name: Employer contributions, sum: contribution.employer_amount, expect: 181318.94 }

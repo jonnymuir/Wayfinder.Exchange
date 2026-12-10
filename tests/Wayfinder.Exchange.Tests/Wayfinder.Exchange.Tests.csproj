@@ -34,6 +34,7 @@
 
   <ItemGroup>
     <None Include="../../docs/examples/**" LinkBase="examples" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../agent-run/**" Exclude="../agent-run/**/*.md" LinkBase="agent-run" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

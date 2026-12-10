@@ -59,4 +59,15 @@ public class ProfilingTests
     {
         SourceProfiler.Profile(Members, maskValues: false).Sheets.Single().FirstRows[2].Should().StartWith(["Member Ref", "NI Number"]);
     }
+
+    [Fact]
+    public void A_column_of_more_than_a_thousand_different_values_says_how_many_there_are()
+    {
+        var csv = "Txn Id\n" + string.Concat(Enumerable.Range(1, 2421).Select(n => $"T{n:D6}\n"));
+        var snapshot = CsvSourceReader.Read(new MemoryStream(Encoding.UTF8.GetBytes(csv)), limits: SourceLimits.Default with { MaxRows = 10_000 });
+
+        var column = SourceProfiler.Profile(snapshot).Sheets[0].Columns.Single();
+
+        (column.Filled, column.Distinct).Should().Be((2421, 2421), "a key column whose distinct count stops short looks as if it repeats");
+    }
 }

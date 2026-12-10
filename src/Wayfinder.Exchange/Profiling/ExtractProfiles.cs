@@ -14,9 +14,26 @@ public static class ExtractProfiles
     /// <summary>A file over this size is profiled from its first rows.</summary>
     private const int ProfiledRows = 100_000;
 
-    public static ExtractProfile Of(string path, string? extractFolder, bool mask)
+    public static ExtractProfile Of(string path, string? extractFolder, bool mask) => Of(Workspace.LoadExtract(path, extractFolder), mask);
+
+    /// <summary>
+    /// Every <c>.csv</c> and <c>.tsv</c> file in an extract folder and its folders, each named by its path from the
+    /// folder, as an onboarding's <c>files</c> names it: for profiling an extract before any onboarding exists.
+    /// </summary>
+    public static ExtractProfile OfFolder(DirectoryInfo folder, bool mask)
     {
-        var read = Workspace.LoadExtract(path, extractFolder).Select(f => (Large: f.Length > ExtractSample.LargeBytes, File: f)).ToList();
+        ArgumentNullException.ThrowIfNull(folder);
+        var files = folder.EnumerateFiles("*", SearchOption.AllDirectories)
+            .Where(f => f.Extension.Equals(".csv", StringComparison.OrdinalIgnoreCase) || f.Extension.Equals(".tsv", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(f => f.FullName, StringComparer.Ordinal)
+            .Select(f => WorkspaceFolder.Read(Path.GetRelativePath(folder.FullName, f.FullName).Replace('\\', '/'), f))
+            .ToList();
+        return Of(files, mask);
+    }
+
+    private static ExtractProfile Of(IReadOnlyList<ExtractFile> extract, bool mask)
+    {
+        var read = extract.Select(f => (Large: f.Length > ExtractSample.LargeBytes, File: f)).ToList();
         var files = read.Select(f => f.Large ? f.File.Head(ProfiledRows) : f.File).ToList();
         return new ExtractProfile(
             [.. files.Zip(read, (f, r) => new ExtractFileProfile(f.Name, SourceProfiler.Profile(f.Snapshot, mask).Sheets[0], r.Large ? ProfiledRows : null))],
