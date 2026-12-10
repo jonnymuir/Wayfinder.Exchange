@@ -30,6 +30,7 @@ async function api(path, method = 'GET', body) {
   });
   // An unexpected failure has no JSON body; say so rather than leave the page waiting.
   const answer = await response.json().catch(() => ({ problems: [{ code: 'WORKBENCH_FAILED', message: `The workbench could not do that (${response.status}).` }] }));
+  seenIn(answer);
   return { ok: response.ok, body: answer };
 }
 

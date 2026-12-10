@@ -33,6 +33,7 @@ public static class WorkbenchEndpoints
         ["/member.js"] = "text/javascript",
         ["/overview.js"] = "text/javascript",
         ["/changes.js"] = "text/javascript",
+        ["/reload.js"] = "text/javascript",
         ["/app.css"] = "text/css",
         ["/wayfinder-expression-editor.js"] = "text/javascript",
         ["/wayfinder-yaml-editor.js"] = "text/javascript",
@@ -78,6 +79,7 @@ public static class WorkbenchEndpoints
         app.MapPost("/api/run", () => Results.Json(session.View(), Json));
         app.MapPost("/api/approve", () => Answer(session.Approve()));
         app.MapGet("/api/files", () => Results.Json(session.Files(), Json));
+        app.MapGet("/api/fingerprint", () => Results.Json(new { fingerprint = session.Fingerprint() }, Json));
         app.MapPost("/api/overrides", (OverrideRequest request) => Answer(session.AddOverride(request)));
         app.MapGet("/api/members/{key}", (string key) => session.Member(key) is { } member
             ? Results.Json(member, Json)

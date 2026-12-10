@@ -24,6 +24,9 @@ public sealed record WorkbenchView(
 
     /// <summary>Each worked example with every value it expects beside what the run gave.</summary>
     public IReadOnlyList<ExampleView> Examples { get; init; } = [];
+
+    /// <summary>The fingerprint of the files this view shows, which the page compares with the workbench's to see a change on disk; none for a preview.</summary>
+    public string? Fingerprint { get; init; }
 }
 
 /// <summary>A run of a sample: how many members it holds, of how many the extract has.</summary>
