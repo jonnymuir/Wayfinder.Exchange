@@ -4,7 +4,7 @@ Status: agreed design, built. Every step of [the plan](#how-we-get-there-from-to
 
 Since then, the optional Wayfinder adapter this proposal kept (`Wayfinder.Exchange.SupportSystem` and the
 reference app), and the single-file mapping blueprints before it, have been removed: Exchange onboards a
-scheme into a new system once, and is not a recurring data feed. That also answers open question 2.
+customer into a new system once, and is not a recurring data feed. That also answers open question 2.
 
 ## The story
 

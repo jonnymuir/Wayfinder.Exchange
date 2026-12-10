@@ -1,6 +1,6 @@
 # Design brief: Wayfinder Exchange
 
-Wayfinder Exchange onboards a scheme, club or customer from an incumbent system into a new system. It
+Wayfinder Exchange onboards a club, service or customer from an incumbent system into a new system. It
 takes the flat files the incumbent exports, reads them through a **source profile**, fills the new
 system's tables through a **mapping**, checks every row, and loads the result. An AI agent proposes the
 profile and the mapping; a deterministic engine runs them; people decide what to change. Each run is
@@ -17,10 +17,11 @@ review queue for one.
 ## 1. Who it is for and how we will know it worked
 
 **Who:** the people who move a customer from an incumbent system onto a new one: onboarding analysts
-and data stewards. The first domain is UK pensions administration (bringing a scheme and all its
-members' history across from an incumbent administrator), but nothing in the engine is pensions
-specific: a juggling club moving its members, addresses and subscription history off an old membership
-system is the same problem, and is the worked example.
+and data stewards. Its examples come from the juggling world of the GOV.UK Design System's own examples:
+a juggling club moving its members, addresses and subscription history off an old membership system (the
+worked example), and a juggling licence office moving its licence holders onto a new licensing service (the
+agent run). Nothing in the engine is specific to either; the examples are illustrations, not a claim that
+Exchange is proven in any particular industry.
 
 **The problem:** a migration is a pile of extract files in the incumbent's shape, a new system's schema
 in another shape, and weeks of hand-written import scripts in between. Bad rows are fixed by hand in

@@ -67,16 +67,16 @@ const escape = (text: string) => text.replace(/[&<>"]/g, c => ({ '&': '&amp;', '
 /** The card with what we asked on the left and an empty list of calls on the right, ready to fill. */
 export async function showAgentCard(page: Page, run: AgentRun): Promise<void> {
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>
-    <header><h1>Onboarding Acorn with Claude</h1><span class="who">Claude Code, ${escape(run.model)}, with only the Exchange MCP server</span></header>
+    <header><h1>Moving juggling licences with Claude</h1><span class="who">Claude Code, ${escape(run.model)}, with only the Exchange MCP server</span></header>
     <main>
       <div class="bubble" id="asked">
         <h2>What we asked</h2>
-        <p>“Onboard the Acorn Engineering Pension Scheme from PensionsPro into the new system, using only the Wayfinder Exchange tools.
+        <p>“Move the Juggling Licence Office’s licence holders from JuggleBase into the new licensing service, using only the Wayfinder Exchange tools.
         Write the source profile, the mapping and the onboarding. You’re done when it runs, its control totals hold, and every row that should load does.
         Then tell us what you decided and why.”</p>
-        <p>With it, the incumbent’s handover note: the counts and money totals, what the codes mean, two corrected dates of birth, and how the new system wants values written.</p>
+        <p>With it, the office’s handover note: the counts and fee totals, what the codes mean, two corrected dates of birth, and how the new service wants values written.</p>
         <h2>What it could use</h2>
-        <ul><li>Exchange’s MCP tools and their guides</li><li>No files, no shell, no database of its own</li><li>Values masked: shapes, never the members’ data</li></ul>
+        <ul><li>Exchange’s MCP tools and their guides</li><li>No files, no shell, no database of its own</li><li>Values masked: shapes, never the licence holders’ data</li></ul>
       </div>
       <section id="did"><h2>What it did</h2><div class="stats" id="stats"></div><ol class="calls" id="calls"></ol></section>
     </main></body></html>`);

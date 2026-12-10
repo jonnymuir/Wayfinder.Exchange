@@ -17,13 +17,13 @@ public class XlsxSourceReaderTests
     {
         var workbook = Workbooks.Build(
             ("Members", [["Member Ref", "Joined"], ["M000001", new TestCell { Number = "45382" }]]),
-            ("Salary history", [["Member Ref"], [null, null], ["M000001"]]));
+            ("Payment history", [["Member Ref"], [null, null], ["M000001"]]));
 
         var snapshot = Read(workbook);
 
-        snapshot.Sheets.Select(s => s.Name).Should().Equal("Members", "Salary history");
+        snapshot.Sheets.Select(s => s.Name).Should().Equal("Members", "Payment history");
         snapshot.FindSheet("Members")!.Rows[1].Cells.Should().Equal(new RawCell(1, "M000001"), new RawCell(2, "45382"));
-        snapshot.FindSheet("Salary history")!.Rows.Select(r => r.RowNumber).Should().Equal(1, 3);
+        snapshot.FindSheet("Payment history")!.Rows.Select(r => r.RowNumber).Should().Equal(1, 3);
     }
 
     [Fact]

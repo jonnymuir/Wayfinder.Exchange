@@ -16,8 +16,8 @@ public class SqlServerTargetTests(SqlServerContainer sql)
 {
     private const string Tables = """
         CREATE TABLE dbo.members (id int IDENTITY PRIMARY KEY, member_ref nvarchar(7) NOT NULL UNIQUE, status nvarchar(20) NOT NULL);
-        CREATE TABLE dbo.salaries (id int IDENTITY PRIMARY KEY, ref nvarchar(10) NOT NULL UNIQUE, member_id int NOT NULL REFERENCES dbo.members(id),
-            salary decimal(12,2) NOT NULL);
+        CREATE TABLE dbo.payments (id int IDENTITY PRIMARY KEY, ref nvarchar(10) NOT NULL UNIQUE, member_id int NOT NULL REFERENCES dbo.members(id),
+            fee decimal(12,2) NOT NULL);
         """;
 
     private static readonly SqlTableBinding Members = new()
@@ -28,12 +28,12 @@ public class SqlServerTargetTests(SqlServerContainer sql)
         Columns = new Dictionary<string, string> { ["member_ref"] = "member_ref", ["status"] = "status" },
     };
 
-    private static readonly SqlTableBinding Salaries = new()
+    private static readonly SqlTableBinding Payments = new()
     {
-        RecordSet = "salaries",
-        Table = "dbo.salaries",
+        RecordSet = "payments",
+        Table = "dbo.payments",
         KeyColumn = "ref",
-        Columns = new Dictionary<string, string> { ["ref"] = "ref", ["member_id"] = "member_id", ["salary"] = "salary" },
+        Columns = new Dictionary<string, string> { ["ref"] = "ref", ["member_id"] = "member_id", ["fee"] = "fee" },
         ForeignKeys = new Dictionary<string, SqlForeignKey> { ["member_id"] = new("dbo.members", "member_ref", "id") },
     };
 
@@ -42,10 +42,10 @@ public class SqlServerTargetTests(SqlServerContainer sql)
         Row("members", 2, ("member_ref", "M000001"), ("status", "Active")),
         Row("members", 3, ("member_ref", "M000002"), ("status", "Deferred")),
         Row("members", 4, ("member_ref", "M000003"), ("status", "Active")),
-        Row("salaries", 2, ("ref", "S1"), ("member_id", "M000001"), ("salary", 30000m)),
-        Row("salaries", 3, ("ref", "S2"), ("member_id", "M000001"), ("salary", 31000m)),
-        Row("salaries", 4, ("ref", "S3"), ("member_id", "M000002"), ("salary", 25000m)),
-        Row("salaries", 5, ("ref", "S4"), ("member_id", "M000003"), ("salary", 40000m)),
+        Row("payments", 2, ("ref", "S1"), ("member_id", "M000001"), ("fee", 30000m)),
+        Row("payments", 3, ("ref", "S2"), ("member_id", "M000001"), ("fee", 31000m)),
+        Row("payments", 4, ("ref", "S3"), ("member_id", "M000002"), ("fee", 25000m)),
+        Row("payments", 5, ("ref", "S4"), ("member_id", "M000003"), ("fee", 40000m)),
     ], HeldAggregates: 0);
 
     /// <summary>A record of a table, keyed by its first value, from the given row of its file.</summary>
@@ -58,11 +58,11 @@ public class SqlServerTargetTests(SqlServerContainer sql)
     private (SqlServerExchangeTarget Target, string Db) NewTarget()
     {
         var db = sql.NewDatabase(Tables);
-        return (new SqlServerExchangeTarget(new SqlServerTargetOptions { ConnectionString = db, Bindings = [Members, Salaries] }), db);
+        return (new SqlServerExchangeTarget(new SqlServerTargetOptions { ConnectionString = db, Bindings = [Members, Payments] }), db);
     }
 
     private static BatchLineage Lineage(string batchId) =>
-        new(batchId, new UsedFile("scheme-to-new-system", 1, "mapping-hash"), "extract-hash", new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
+        new(batchId, new UsedFile("oldclub-to-new-system", 1, "mapping-hash"), "extract-hash", new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
 
     /// <summary>Writes the plan, committing under the lineage when there is one and the database found no problem.</summary>
     private static (TargetDiff Diff, CommitReceipt? Receipt) Load(SqlServerExchangeTarget target, CommitPlan plan, string? batchId)
@@ -78,17 +78,17 @@ public class SqlServerTargetTests(SqlServerContainer sql)
     private static int Count(string db, string table) => Scalar<int>(db, $"SELECT COUNT(*) FROM {table}");
 
     [Fact]
-    public void A_first_load_inserts_every_record_looks_up_each_salarys_member_and_audits_the_batch()
+    public void A_first_load_inserts_every_record_looks_up_each_payment_member_and_audits_the_batch()
     {
         var (target, db) = NewTarget();
 
         var receipt = Load(target, Plan, "batch-1").Receipt!;
 
-        receipt.Diff.RecordSets.Should().BeEquivalentTo([new RecordSetDiff("members", 3, 0, 0), new RecordSetDiff("salaries", 4, 0, 0)]);
-        Scalar<int>(db, "SELECT COUNT(*) FROM dbo.salaries s JOIN dbo.members m ON m.id = s.member_id WHERE m.member_ref = 'M000001'").Should().Be(2);
+        receipt.Diff.RecordSets.Should().BeEquivalentTo([new RecordSetDiff("members", 3, 0, 0), new RecordSetDiff("payments", 4, 0, 0)]);
+        Scalar<int>(db, "SELECT COUNT(*) FROM dbo.payments s JOIN dbo.members m ON m.id = s.member_id WHERE m.member_ref = 'M000001'").Should().Be(2);
         Scalar<string>(db, "SELECT source_row FROM exchange.row_lineage WHERE row_key = 'M000003'").Should().Be("members!R4");
         Count(db, "exchange.row_lineage").Should().Be(7);
-        Scalar<string>(db, "SELECT blueprint_key FROM exchange.batch WHERE batch_id = 'batch-1'").Should().Be("scheme-to-new-system");
+        Scalar<string>(db, "SELECT blueprint_key FROM exchange.batch WHERE batch_id = 'batch-1'").Should().Be("oldclub-to-new-system");
     }
 
     [Fact]
@@ -100,8 +100,8 @@ public class SqlServerTargetTests(SqlServerContainer sql)
         var again = Load(target, Plan, "batch-1").Receipt;
 
         again.Should().BeEquivalentTo(first);
-        (Count(db, "dbo.members"), Count(db, "dbo.salaries"), Count(db, "exchange.row_lineage"), Count(db, "exchange.batch")).Should().Be((3, 4, 7, 1));
-        Load(target, Plan, null).Diff.RecordSets.Should().BeEquivalentTo([new RecordSetDiff("members", 0, 0, 3), new RecordSetDiff("salaries", 0, 0, 4)]);
+        (Count(db, "dbo.members"), Count(db, "dbo.payments"), Count(db, "exchange.row_lineage"), Count(db, "exchange.batch")).Should().Be((3, 4, 7, 1));
+        Load(target, Plan, null).Diff.RecordSets.Should().BeEquivalentTo([new RecordSetDiff("members", 0, 0, 3), new RecordSetDiff("payments", 0, 0, 4)]);
     }
 
     [Fact]
@@ -120,33 +120,33 @@ public class SqlServerTargetTests(SqlServerContainer sql)
     {
         var (target, db) = NewTarget();
         Load(target, Plan, "batch-1");
-        var later = With(Row("salaries", 5, ("ref", "S4"), ("member_id", "M000003"), ("salary", 41000m)));
+        var later = With(Row("payments", 5, ("ref", "S4"), ("member_id", "M000003"), ("fee", 41000m)));
 
         var receipt = Load(target, later, "batch-2").Receipt!;
 
-        receipt.Diff.RecordSets.Should().BeEquivalentTo([new RecordSetDiff("members", 0, 0, 3), new RecordSetDiff("salaries", 0, 1, 3)]);
-        Scalar<decimal>(db, "SELECT salary FROM dbo.salaries WHERE ref = 'S4'").Should().Be(41000m);
+        receipt.Diff.RecordSets.Should().BeEquivalentTo([new RecordSetDiff("members", 0, 0, 3), new RecordSetDiff("payments", 0, 1, 3)]);
+        Scalar<decimal>(db, "SELECT fee FROM dbo.payments WHERE ref = 'S4'").Should().Be(41000m);
         Scalar<string>(db, "SELECT change FROM exchange.row_lineage WHERE batch_id = 'batch-2'").Should().Be("U");
     }
 
     [Fact]
-    public void A_salary_for_a_member_the_database_cannot_find_is_a_problem_and_the_whole_load_writes_nothing()
+    public void A_fee_for_a_member_the_database_cannot_find_is_a_problem_and_the_whole_load_writes_nothing()
     {
         var (target, db) = NewTarget();
-        var plan = With(Row("salaries", 6, ("ref", "S9"), ("member_id", "M999999"), ("salary", 1m)));
+        var plan = With(Row("payments", 6, ("ref", "S9"), ("member_id", "M999999"), ("fee", 1m)));
 
         var (diff, receipt) = Load(target, plan, "batch-1");
 
         diff.Problems.Should().ContainSingle().Which.Code.Should().Be("TARGET_FOREIGN_KEY_NOT_FOUND");
         receipt.Should().BeNull();
-        (Count(db, "dbo.members"), Count(db, "dbo.salaries"), Count(db, "exchange.batch")).Should().Be((0, 0, 0));
+        (Count(db, "dbo.members"), Count(db, "dbo.payments"), Count(db, "exchange.batch")).Should().Be((0, 0, 0));
     }
 
     [Fact]
     public void A_foreign_key_matches_only_the_exact_text_of_its_key()
     {
         var (target, _) = NewTarget();
-        var plan = With(Row("salaries", 6, ("ref", "S9"), ("member_id", "m000001"), ("salary", 1m)));
+        var plan = With(Row("payments", 6, ("ref", "S9"), ("member_id", "m000001"), ("fee", 1m)));
 
         Load(target, plan, null).Diff.Problems.Should().ContainSingle().Which.Message.Should().Be("'m000001' in member_id matches no member_ref in dbo.members.");
     }
@@ -161,8 +161,8 @@ public class SqlServerTargetTests(SqlServerContainer sql)
         {
             var receipt = Load(target, Plan, "batch-1").Receipt!;
 
-            receipt.Diff.RecordSets.Should().BeEquivalentTo([new RecordSetDiff("members", 3, 0, 0), new RecordSetDiff("salaries", 4, 0, 0)]);
-            (Count(db, "dbo.members"), Count(db, "dbo.salaries"), Count(db, "exchange.row_lineage")).Should().Be((3, 4, 7));
+            receipt.Diff.RecordSets.Should().BeEquivalentTo([new RecordSetDiff("members", 3, 0, 0), new RecordSetDiff("payments", 4, 0, 0)]);
+            (Count(db, "dbo.members"), Count(db, "dbo.payments"), Count(db, "exchange.row_lineage")).Should().Be((3, 4, 7));
         }
         finally
         {
@@ -191,11 +191,11 @@ public class SqlServerTargetTests(SqlServerContainer sql)
     {
         var (_, db) = NewTarget();
 
-        var tables = await new SqlServerTargetSchema(db, ["dbo.members", "dbo.salaries"]).GetTablesAsync();
+        var tables = await new SqlServerTargetSchema(db, ["dbo.members", "dbo.payments"]).GetTablesAsync();
 
         var members = tables.Single(t => t.Name == "dbo.members").Columns;
         members.Single(c => c.Name == "member_ref").Should().Be(new TargetColumn("member_ref", "nvarchar(7)", true));
         members.Single(c => c.Name == "id").Required.Should().BeFalse();
-        tables.Single(t => t.Name == "dbo.salaries").Columns.Single(c => c.Name == "salary").Type.Should().Be("decimal(12,2)");
+        tables.Single(t => t.Name == "dbo.payments").Columns.Single(c => c.Name == "fee").Type.Should().Be("decimal(12,2)");
     }
 }

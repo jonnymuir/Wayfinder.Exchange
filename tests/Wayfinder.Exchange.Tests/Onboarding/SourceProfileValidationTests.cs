@@ -10,15 +10,15 @@ namespace Wayfinder.Exchange.Tests.Onboarding;
 public class SourceProfileValidationTests
 {
     private const string Valid = """
-        key: scheme
+        key: oldclub
         version: 1
         files:
           members:
             key: memberRef
             columns:
               memberRef: { header: Member Ref }
-              salary:    { header: Salary, type: Decimal }
-          salaries:
+              fee:    { header: Fee, type: Decimal }
+          payments:
             belongsTo: { members: memberRef }
             columns:
               memberRef: { header: Member Ref }
@@ -38,10 +38,10 @@ public class SourceProfileValidationTests
     [InlineData("key: memberRef", "key: nope", "UNKNOWN_ROW_KEY")]
     [InlineData("belongsTo: { members: memberRef }", "belongsTo: { nobody: memberRef }", "UNKNOWN_PARENT")]
     [InlineData("belongsTo: { members: memberRef }", "belongsTo: { members: nope }", "UNKNOWN_PARENT_COLUMN")]
-    [InlineData("salary:    { header: Salary, type: Decimal }", "salary:    { header: Member Ref, type: Decimal }", "DUPLICATE_COLUMN_HEADER")]
-    [InlineData("salary:    { header: Salary, type: Decimal }", "salary:    { header: Salary, type: Date }", "DATE_FORMATS_MISSING")]
-    [InlineData("salary:    { header: Salary, type: Decimal }", "salary:    { header: Salary, pattern: '(' }", "INVALID_PATTERN")]
-    [InlineData("salary:    { header: Salary, type: Decimal }", "salary:    { header: Salary, lookup: nope }", "UNKNOWN_LOOKUP")]
+    [InlineData("fee:    { header: Fee, type: Decimal }", "fee:    { header: Member Ref, type: Decimal }", "DUPLICATE_COLUMN_HEADER")]
+    [InlineData("fee:    { header: Fee, type: Decimal }", "fee:    { header: Fee, type: Date }", "DATE_FORMATS_MISSING")]
+    [InlineData("fee:    { header: Fee, type: Decimal }", "fee:    { header: Fee, pattern: '(' }", "INVALID_PATTERN")]
+    [InlineData("fee:    { header: Fee, type: Decimal }", "fee:    { header: Fee, lookup: nope }", "UNKNOWN_LOOKUP")]
     [InlineData("  members:\n    key: memberRef", "  members:\n    headerRow: 0\n    key: memberRef", "HEADER_ROW_INVALID")]
     [InlineData("version: 1", "version: 0", "VERSION_INVALID")]
     public void Each_structural_problem_has_a_stable_code(string find, string replace, string code)
@@ -69,7 +69,7 @@ public class SourceProfileValidationTests
     [Fact]
     public void A_run_with_an_invalid_profile_reads_nothing_and_lists_every_problem()
     {
-        var act = () => Onboard.Run(Valid.Replace("key: memberRef", "key: nope", StringComparison.Ordinal), [("members", "Member Ref,Salary\n"), ("salaries", "Member Ref,Amount\n")]);
+        var act = () => Onboard.Run(Valid.Replace("key: memberRef", "key: nope", StringComparison.Ordinal), [("members", "Member Ref,Fee\n"), ("payments", "Member Ref,Amount\n")]);
 
         act.Should().Throw<InvalidSourceProfileException>().Which.Diagnostics.Select(d => d.Code).Should().Contain("UNKNOWN_ROW_KEY");
     }

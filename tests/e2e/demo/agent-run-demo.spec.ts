@@ -6,7 +6,7 @@ import { showAgentCard, revealCalls, showHandback, phaseOf } from './support/age
 import { outputDir, startAgentRunStack, stopAgentRunStack, type AgentRun } from './support/agent-run-stack';
 
 /**
- * A narrated, single-take walkthrough of a real agent run: Claude onboards the Acorn pension scheme using only
+ * A narrated, single-take walkthrough of a real agent run: Claude moves a juggling licence office's licence holders using only
  * Exchange's MCP tools (run off camera, before recording), shown as what we asked, the calls it made and what
  * it handed back, read from its transcript; then a person reviews its work in the mapping workbench, against
  * the new system's real database, and approves it. Every beat narrates something just checked, against the
@@ -82,13 +82,13 @@ test.describe('A real agent run, narrated walkthrough', () => {
     stopAgentRunStack();
   });
 
-  test('Act 1: a pension scheme moving to a new system', async () => {
+  test('Act 1: a licence office moving to a new service', async () => {
     await page.goto('about:blank');
     await showSlate(page, {
       eyebrow: 'WAYFINDER EXCHANGE',
-      title: 'Can an agent move a scheme’s data, and can we trust it?',
-      body: 'The Acorn Engineering Pension Scheme is leaving its administration system, PensionsPro. It has sent four files: ' +
-        '300 members, their addresses, salary history and contributions, as messy as real extracts are. The new system has ' +
+      title: 'Can an agent move a service’s records, and can we trust it?',
+      body: 'The Juggling Licence Office is moving its licence holders off its old case system, JuggleBase. It has sent four files: ' +
+        '300 licence holders, their addresses, skill assessments and fees, as messy as real extracts are. The new licensing service has ' +
         'four tables of its own. We asked Claude to do the onboarding, using only Wayfinder Exchange’s tools. Then a person checks its work.',
     });
     await clearSlate(page);
@@ -97,8 +97,8 @@ test.describe('A real agent run, narrated walkthrough', () => {
   test('Act 2: what we asked, and what it did', async () => {
     await showAgentCard(page, run);
     await expect(page.getByText('What we asked')).toBeVisible();
-    await beat(page, 'setup', 'This is what we asked, with the incumbent’s handover note: the totals, what the codes mean, and two corrections from the employer.');
-    await beat(page, 'note', 'Claude could use Exchange’s tools and nothing else: no files, no shell, no database. The tools show it the data’s shapes, never the members’ values.');
+    await beat(page, 'setup', 'This is what we asked, with the office’s handover note: the totals, what the codes mean, and two corrections from the licensing team.');
+    await beat(page, 'note', 'Claude could use Exchange’s tools and nothing else: no files, no shell, no database. The tools show it the data’s shapes, never the licence holders’ values.');
 
     await revealCalls(page, run);
     await expect(page.locator('ol.calls li')).toHaveCount(run.calls.length);
@@ -122,39 +122,39 @@ test.describe('A real agent run, narrated walkthrough', () => {
     await expect(page.locator('ol.left li')).toHaveCount(2);
     await expect(page.locator('ol.left li').first()).toContainText('ORPHAN_ROW 1 row will not load, belonging to no member.');
     await expect(page.locator('ol.left li').last()).toContainText('Approve this run');
-    await beat(page, 'setup', 'The same files, in the mapping workbench, against the new system’s real database. Two things are left: one row that will not load, and a person’s approval.');
+    await beat(page, 'setup', 'The same files, in the mapping workbench, against the new service’s real database. Two things are left: one row that will not load, and a person’s approval.');
 
     await open(/^Extract/);
     await expect(page.locator('ul.joins li').first()).toBeVisible();
     await expect(page.locator('ul.joins li', { hasText: 'does not say so' })).toHaveCount(0);
     await beat(page, 'note', 'Every way the files join is one the agent declared. Here, on our own machine, the values are shown as they are.');
 
-    await showMember('AC00005');
-    const ni = memberValue('member', 'ni_number');
-    await expect(ni).toContainText('qq 10 59 30 a');
-    await expect(ni).toContainText('QQ105930A');
-    await showRow(ni);
-    await beat(page, 'note', 'One member, everywhere. PensionsPro held this NI number in lower case with spaces; the new system gets it as the note asked.', { position: 'top' });
+    await showMember('H00005');
+    const licence = memberValue('licence_holder', 'licence_number');
+    await expect(licence).toContainText('jg 31 55 65 a');
+    await expect(licence).toContainText('JG315565A');
+    await showRow(licence);
+    await beat(page, 'note', 'One licence holder, everywhere. JuggleBase held this licence number in lower case with spaces; the new service gets it as the note asked.', { position: 'top' });
 
-    await showMember('AC00007');
-    const postcode = memberValue('member_address', 'postcode');
-    await expect(postcode).toContainText('ls212df');
-    await expect(postcode).toContainText('LS21 2DF');
+    await showMember('H00007');
+    const postcode = memberValue('holder_address', 'postcode');
+    await expect(postcode).toContainText('yo78df');
+    await expect(postcode).toContainText('YO7 8DF');
     await showRow(postcode);
     await beat(page, 'note', 'And this postcode, which had no space at all.', { position: 'top' });
 
-    await showMember('AC00031');
+    await showMember('H00031');
     await expect(page.locator('table.member td.overridden')).toHaveCount(1);
     await expect(page.getByText(/overridden, .*decided by/)).toBeVisible();
-    await expect(memberValue('member', 'date_of_birth')).toContainText('1971-02-13');
+    await expect(memberValue('licence_holder', 'date_of_birth')).toContainText('1971-02-13');
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
-    await beat(page, 'note', 'PensionsPro holds 31 February. The agent overrode it with the employer’s correction, and the workbench shows who decided.');
+    await beat(page, 'note', 'JuggleBase holds 31 February. The agent overrode it with the licensing team’s correction, and the workbench shows who decided.');
 
     await open(/^Exceptions/);
     const held = page.locator('details.group', { hasText: 'ORPHAN_ROW' });
     await expect(held).toContainText('1 row');
     await expect(page.locator('details.group')).toHaveCount(1);
-    await beat(page, 'note', 'One row will not load: the suspense-account item the handover note said to leave behind. It belongs to no member.');
+    await beat(page, 'note', 'One row will not load: the suspense-account fee the handover note said to leave behind. It belongs to no licence holder.');
 
     await open(/^Checks/);
     await expect(page.locator('.pill.bad')).toHaveCount(0);
@@ -163,9 +163,9 @@ test.describe('A real agent run, narrated walkthrough', () => {
 
     await humanClick(page, page.getByRole('button', { name: 'YAML', exact: true }));
     await humanClick(page, page.locator('nav').getByRole('button', { name: /^Onboarding/ }));
-    const yaml = page.getByRole('textbox', { name: 'onboardings/acorn/onboarding.yaml' });
+    const yaml = page.getByRole('textbox', { name: 'onboardings/juggling-licences/onboarding.yaml' });
     await expect(yaml).toContainText('overrides:');
-    await expect(yaml).toContainText('AC00031');
+    await expect(yaml).toContainText('H00031');
     await beat(page, 'note', 'Everything it decided is in three YAML files: its overrides with their reasons, its controls and examples. A pull request reviews them like code.');
 
     await humanClick(page, page.getByRole('button', { name: 'Canvas', exact: true }));
@@ -180,12 +180,12 @@ test.describe('A real agent run, narrated walkthrough', () => {
       eyebrow: 'CHECKED INDEPENDENTLY',
       title: `${run.grade.held} of ${run.grade.of} checks hold`,
       body: 'Afterwards, the agent’s onboarding was run and compared with what a correct one gives, written beforehand and never shown to it: ' +
-        'how many rows each table loads, the row that must stay out, and the cleaned values of chosen members.',
+        'how many rows each table loads, the row that must stay out, and the cleaned values of chosen licence holders.',
     });
     await showSlate(page, {
       eyebrow: 'NEXT',
       title: 'From approval to the new system',
-      body: 'The files and the approved run go into a pull request. CI checks them without any data. Then a runner inside the new system’s network loads ' +
+      body: 'The files and the approved run go into a pull request. CI checks them without any data. Then a runner inside the new service’s network loads ' +
         'exactly the approved run, after a dry run whose after-load checks must hold. No AI runs at load time: the agent only wrote the files.',
     });
   });

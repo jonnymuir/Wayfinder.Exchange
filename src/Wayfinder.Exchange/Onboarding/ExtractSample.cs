@@ -60,7 +60,7 @@ public sealed class ExtractSampleCache
 /// <summary>
 /// Cuts a large extract down to a sample that runs in a moment, for the workbench and the MCP tools: the first
 /// members, every member an override or a worked example names, and every row that belongs to them, however
-/// deep. A file nothing belongs to is kept whole when it is small, as a lookup file such as a list of schemes
+/// deep. A file nothing belongs to is kept whole when it is small, as a lookup file such as a list of clubs
 /// is, and otherwise cut to its first rows. Members are the rows of a file other files belong to. The sample is
 /// taken in two passes over the files, without holding them: one to find which member each row belongs to,
 /// one to keep the rows of the members sampled.
@@ -158,7 +158,7 @@ public static class ExtractSample
 
         private bool IsMemberFile(RecordSetDefinition set) => set.Parent is null && (_parents.Contains(set.Key) || _parents.Count == 0);
 
-        /// <summary>A small file nothing belongs to, such as a list of schemes, is kept whole.</summary>
+        /// <summary>A small file nothing belongs to, such as a list of clubs, is kept whole.</summary>
         private bool KeptWhole(RecordSetDefinition set) =>
             set.Parent is null && !_parents.Contains(set.Key) && _parents.Count > 0 && _sizes.GetValueOrDefault(set.Key) <= WholeFileRows;
 

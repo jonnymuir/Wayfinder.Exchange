@@ -1,6 +1,6 @@
 # Wayfinder Exchange
 
-Onboards a scheme, club or customer from an incumbent system into a new system, as part of the
+Onboards a club, service or customer from an incumbent system into a new system, as part of the
 [Wayfinder](https://github.com/jonnymuir/Wayfinder) family. It takes the flat files the incumbent
 exports, maps them onto the new system's tables, checks every row and loads the result. An AI agent
 proposes the mapping; a deterministic engine runs it; people decide what to change. Every run is

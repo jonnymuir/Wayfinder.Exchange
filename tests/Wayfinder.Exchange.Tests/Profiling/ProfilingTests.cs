@@ -9,18 +9,18 @@ namespace Wayfinder.Exchange.Tests.Profiling;
 public class ProfilingTests
 {
     private static readonly RawBatchSnapshot Members = CsvSourceReader.Read(new MemoryStream(Encoding.UTF8.GetBytes("""
-        Old Scheme Ltd: members at transfer,,,
-        Extracted: March 2026,,,
-        Member Ref,NI Number,Date of Birth,Salary
-        M000001,QQ123456A,31/03/1961,2500.00
-        M000002,QQ123457B,14/02/1972,3100.50
+        OldClub: membership export,,,
+        Exported: March 2026,,,
+        Member Ref,Licence No,Date of Birth,Fee
+        M000001,JG123456A,31/03/1961,2500.00
+        M000002,JG123457B,14/02/1972,3100.50
         M000003,,01/09/1980,"2,750.00"
-        M000004,QQ123459D,22/11/1958,1800.00
+        M000004,JG123459D,22/11/1958,1800.00
 
         """)));
 
     [Theory]
-    [InlineData("QQ123456A", "AA999999A")]
+    [InlineData("JG123456A", "AA999999A")]
     [InlineData("31/03/2026", "99/99/9999")]
     [InlineData("Ada Lovelace", "Aaa Aaaaaaaa")]
     [InlineData("2,750.00", "9,999.99")]
@@ -36,11 +36,11 @@ public class ProfilingTests
 
         sheet.SuggestedHeaderRow.Should().Be(3);
         sheet.RowCount.Should().Be(7);
-        var nino = sheet.Columns.Single(column => column.Header == "NI Number");
-        nino.Filled.Should().Be(3);
-        nino.Samples.Should().OnlyContain(sample => sample.StartsWith("AA99999", StringComparison.Ordinal));
+        var licence = sheet.Columns.Single(column => column.Header == "Licence No");
+        licence.Filled.Should().Be(3);
+        licence.Samples.Should().OnlyContain(sample => sample.StartsWith("AA99999", StringComparison.Ordinal));
         sheet.Columns.Single(column => column.Header == "Date of Birth").Kinds.Should().ContainKey("date (99/99/9999)").WhoseValue.Should().Be(4);
-        sheet.Columns.Single(column => column.Header == "Salary").Kinds
+        sheet.Columns.Single(column => column.Header == "Fee").Kinds
             .Should().Contain(new KeyValuePair<string, int>("decimal", 3)).And.Contain(new KeyValuePair<string, int>("text", 1));
     }
 
@@ -50,14 +50,14 @@ public class ProfilingTests
         var profile = SourceProfiler.Profile(Members);
         var everything = string.Join("|", profile.Sheets.SelectMany(s => s.FirstRows.SelectMany(r => r)).Concat(profile.Sheets.SelectMany(s => s.Columns.SelectMany(c => c.Samples))));
 
-        everything.Should().NotContain("QQ123456A").And.NotContain("M000001").And.NotContain("Old Scheme");
+        everything.Should().NotContain("JG123456A").And.NotContain("M000001").And.NotContain("OldClub");
         profile.ValuesMasked.Should().BeTrue();
     }
 
     [Fact]
     public void A_raw_profile_shows_values_as_they_are()
     {
-        SourceProfiler.Profile(Members, maskValues: false).Sheets.Single().FirstRows[2].Should().StartWith(["Member Ref", "NI Number"]);
+        SourceProfiler.Profile(Members, maskValues: false).Sheets.Single().FirstRows[2].Should().StartWith(["Member Ref", "Licence No"]);
     }
 
     [Fact]

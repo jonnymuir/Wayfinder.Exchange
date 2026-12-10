@@ -1,0 +1,48 @@
+key: jugglebase
+version: 1
+title: JuggleBase's licence holder export
+files:
+  holders:
+    key: holderRef
+    headerRow: 3
+    columns:
+      holderRef:     { header: Holder Ref, pattern: '^H[0-9]{5}$' }
+      licenceNo:     { header: Licence No, required: false }
+      title:         { header: Title, required: false }
+      forenames:     { header: Forenames }
+      surname:       { header: Surname }
+      discipline:    { header: Discipline, lookup: disciplines }
+      dob:           { header: DOB, type: Date, formats: [dd/MM/yyyy] }
+      firstLicensed: { header: First Licensed, type: Date, formats: [dd/MM/yyyy] }
+      status:        { header: Status, lookup: statuses }
+      statusDate:    { header: Status Date, type: Date, formats: [dd/MM/yyyy] }
+      email:         { header: Email Address, required: false }
+  addresses:
+    belongsTo: { holders: holderRef }
+    columns:
+      holderRef: { header: Holder Ref }
+      line1:     { header: Address 1 }
+      line2:     { header: Address 2, required: false }
+      line3:     { header: Address 3, required: false }
+      town:      { header: Town }
+      county:    { header: County, required: false }
+      postcode:  { header: Post Code }
+  assessments:
+    belongsTo: { holders: holderRef }
+    columns:
+      holderRef:  { header: Holder Ref }
+      assessedOn: { header: Assessed On, type: Date, formats: [yyyy-MM-dd] }
+      props:      { header: Props }
+      longestRun: { header: Longest Run }
+  fees:
+    key: receiptId
+    belongsTo: { holders: holderRef }
+    columns:
+      receiptId:  { header: Receipt Id }
+      holderRef:  { header: Holder Ref }
+      paid:       { header: Date Paid, type: Date, formats: [dd/MM/yyyy] }
+      licenceFee: { header: Licence Fee, type: Decimal }
+      lateFee:    { header: Late Fee, type: Decimal }
+lookups:
+  statuses:    { ACT: Active, LAP: Lapsed, SUS: Suspended, XXX: Lapsed }
+  disciplines: { BAL: Balls, CLB: Clubs, RNG: Rings, DIA: Diabolo, U: Unknown }

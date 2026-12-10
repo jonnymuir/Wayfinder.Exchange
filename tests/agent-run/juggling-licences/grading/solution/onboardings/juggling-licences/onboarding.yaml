@@ -1,0 +1,21 @@
+key: juggling-licences
+version: 1
+title: The Juggling Licence Office's licence holders from JuggleBase
+mapping: ../../incumbents/jugglebase/mapping.yaml
+files:
+  holders: holders.csv
+  addresses: addresses.csv
+  assessments: assessments.tsv
+  fees: fees.csv
+constants:
+  officeCode: NORTH
+overrides:
+  - { file: holders, key: H00031, column: dob, value: 13/02/1971, reason: "JuggleBase holds 31/02/1971, which is not a date. Confirmed by the licensing team.", by: S. Rahman, on: 2026-11-28 }
+  - { file: holders, key: H00105, column: dob, value: 03/04/1980, reason: "JuggleBase holds 1880. Confirmed by the licensing team.", by: S. Rahman, on: 2026-11-28 }
+controls:
+  - { name: Licence holders, rows: licence_holder, expect: 300 }
+  - { name: Addresses, rows: holder_address, expect: 295 }
+  - { name: Skill assessments, rows: skill_assessment, expect: 1231 }
+  - { name: Fee payments, rows: fee_payment, expect: 1703 }
+  - { name: Licence fees, sum: fee_payment.licence_fee, expect: 90210.00 }
+  - { name: Late fees, sum: fee_payment.late_fee, expect: 1730.00 }

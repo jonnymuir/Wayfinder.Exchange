@@ -2,7 +2,7 @@
 
 ## What this is
 
-Wayfinder Exchange onboards a scheme, club or customer from an incumbent system into a new system,
+Wayfinder Exchange onboards a club, service or customer from an incumbent system into a new system,
 once. It reads the incumbent's flat files (CSV or TSV) through a **source profile**, fills the new
 system's tables through a **mapping**, checks every row, and loads the result into SQL Server. One
 customer's job is an **onboarding**, with its overrides, control totals, reconciliations and worked

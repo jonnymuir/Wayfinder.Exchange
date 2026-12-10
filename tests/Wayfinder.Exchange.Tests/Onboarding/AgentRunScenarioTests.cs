@@ -5,17 +5,17 @@ using Wayfinder.Exchange.Onboarding;
 namespace Wayfinder.Exchange.Tests.Onboarding;
 
 /// <summary>
-/// The agent run's Acorn scenario stays one an agent can do with the tools as they are: its reference solution
+/// The agent run's juggling licences scenario stays one an agent can do with the tools as they are: its reference solution
 /// passes, and loads exactly what the grading expects.
 /// </summary>
 public sealed class AgentRunScenarioTests
 {
-    private static readonly string Scenario = Path.Combine("agent-run", "acorn");
+    private static readonly string Scenario = Path.Combine("agent-run", "juggling-licences");
 
     [Fact]
     public void The_reference_solution_passes_and_loads_what_the_grading_expects()
     {
-        var onboarding = Path.Combine(Scenario, "grading", "solution", "onboardings", "acorn", "onboarding.yaml");
+        var onboarding = Path.Combine(Scenario, "grading", "solution", "onboardings", "juggling-licences", "onboarding.yaml");
         var run = OnboardingRunner.Run(Workspace.Load(onboarding, Path.GetFullPath(Path.Combine(Scenario, "extract"))), TimeProvider.System);
         using var expect = JsonDocument.Parse(File.ReadAllText(Path.Combine(Scenario, "grading", "expect.json")));
 

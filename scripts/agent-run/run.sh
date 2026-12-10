@@ -11,7 +11,7 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
-scenario="${1:-acorn}"
+scenario="${1:-juggling-licences}"
 here="$repo/tests/agent-run/$scenario"
 out="${2:-$(mktemp -d "${TMPDIR:-/tmp}/exchange-agent-run.XXXXXX")}"
 mkdir -p "$out"
