@@ -14,14 +14,18 @@ made in an editor, by an agent through MCP, or by git show up when you choose **
 
 ## What it shows
 
-- **Overview:** the extract's files and their rows flowing into the new system's tables, with how many
-  rows of each would load; the columns the new system needs that nothing fills; and the extract columns
-  nothing reads, which are often a missed mapping.
+- **Overview:** what is left before the onboarding can load, in the order it is best fixed, each item going
+  to where it is fixed: required columns nothing fills, each kind of exception stopping members loading,
+  each check that fails, and approving the run once it passes. When nothing is left, it says so. Below
+  that, what is worth a look without stopping a load (extract columns nothing reads, which are often a
+  missed mapping, and rows that load with a warning), then the extract's files flowing into the new
+  system's tables, with how many rows of each would load.
 - **Each table:** how its rows are made (one per row of which file, found again by which key, which id
   strategy), then every column with what fills it and three sample rows. Each sample shows the source
   values the column read and the value it produced, such as `firstName "Ada"` becoming `ADA`. With
   `--target-env`, each column also shows its type in the database and whether it is required.
 - **Checks:** control totals, reconciliations group by group, and worked examples, with what differed.
+- **Changes:** what the last change did ([below](#changes)).
 - **Exceptions:** every problem, grouped by code, with how to fix each row ([below](#exceptions)).
 - **Member:** one member by business key, everywhere they appear ([below](#a-member)).
 - **Extract:** each file's columns, how they are read, and whether the mapping reads them.
@@ -59,6 +63,20 @@ change to the mapping's text and runs the onboarding again:
 A change that makes a check fail is still written: seeing that is the point. Commit the mapping when you
 are happy with it. A table whose columns are written in flow style (`columns: { a: x, b: y }`) is changed
 in the file instead (`COLUMN_EDIT_REFUSED`), as is a column that is not there (`COLUMN_NOT_FOUND`).
+
+## Changes
+
+After a change is saved, the notice says how many rows it changed and how many checks moved, and
+**Changes** lists it all, against two runs:
+
+- **Since the run before:** every input, table count, issue count and check that moved, and every row
+  added, removed, or changed in status or value, from what to what (such as `last_name: Fenwick →
+  FENWICK`). The run before is the last one the workbench showed whose files were different, so running
+  the same files again keeps the comparison. Previews and changes that were refused are not runs, so
+  they are never compared with. The workbench remembers runs only while it is open.
+- **Since the approved run:** every input, count and check that moved from `approved-run.json`. The
+  approved run keeps only its record, so rows are not compared with it, and a sample of a large extract
+  is not compared at all, since its counts are not the whole extract's.
 
 ## Exceptions
 

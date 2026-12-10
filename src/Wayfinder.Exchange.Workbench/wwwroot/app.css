@@ -23,7 +23,8 @@ main { padding: 20px 28px; overflow-x: auto; }
 .column { display: flex; flex-direction: column; gap: 8px; min-width: 260px; }
 .arrow { font-size: 2rem; color: var(--quiet); align-self: center; }
 .box { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); padding: 10px 12px; background: #fff; margin-bottom: 10px; text-align: left; }
-.box.link:hover { border-color: var(--accent); }
+.box.go { font: inherit; cursor: pointer; }
+.box.go:hover { border-color: var(--accent); }
 .warning { border-left: 5px solid var(--bad); padding: 6px 12px; background: #fdf0ee; }
 .note { color: var(--quiet); font-size: .9rem; display: block; }
 .saved { border-left: 5px solid var(--good); padding: 6px 12px; background: #eef7f2; }
@@ -80,3 +81,7 @@ form.find button { background: var(--good); color: #fff; border: 0; padding: 6px
 table.member th[scope="row"] { white-space: nowrap; }
 button.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; font: inherit; }
 td.overridden { background: #fff4d3; box-shadow: inset 3px 0 0 #594d00; }
+ol.left li, ul.advice li { margin-bottom: 6px; }
+table.changes { margin-bottom: 16px; }
+table.changes caption { text-align: left; font-weight: 600; padding: 4px 0; }
+table.changes th[scope="row"] { white-space: nowrap; }

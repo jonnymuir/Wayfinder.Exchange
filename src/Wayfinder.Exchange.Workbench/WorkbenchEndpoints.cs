@@ -31,6 +31,8 @@ public static class WorkbenchEndpoints
         ["/yaml.js"] = "text/javascript",
         ["/triage.js"] = "text/javascript",
         ["/member.js"] = "text/javascript",
+        ["/overview.js"] = "text/javascript",
+        ["/changes.js"] = "text/javascript",
         ["/app.css"] = "text/css",
         ["/wayfinder-expression-editor.js"] = "text/javascript",
         ["/wayfinder-yaml-editor.js"] = "text/javascript",

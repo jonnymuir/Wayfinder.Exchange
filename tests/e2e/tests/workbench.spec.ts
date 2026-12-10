@@ -89,7 +89,7 @@ test('the sample rows show what an expression gives as it is typed, and leaving 
   expect(readFileSync(mappingFile(), 'utf8')).toContain('      town:      town\n');
 
   await page.getByRole('heading', { name: 'addresses' }).click();
-  await expect(page.getByText('Changed addresses.town. Saved to incumbents/oldclub/mapping.yaml and ran again.')).toBeVisible();
+  await expect(page.getByText(/^Changed addresses\.town\. Saved to incumbents\/oldclub\/mapping\.yaml and ran again: \d+ rows changed\.$/)).toBeVisible();
   expect(readFileSync(mappingFile(), 'utf8')).toContain('      town:      upper(town)\n');
 });
 
@@ -171,7 +171,7 @@ test('exceptions are grouped by code, and an override decided there is written i
     await page.getByRole('textbox', { name: 'Decided by' }).fill('data.officer');
     await page.getByRole('button', { name: 'Add the override' }).click();
 
-    await expect(page.getByText('Overrode members JC0007 grade. Saved to the onboarding and ran again.')).toBeVisible();
+    await expect(page.getByText(/^Overrode members JC0007 grade\. Saved to the onboarding and ran again: \d+ rows changed, \d+ checks moved\.$/)).toBeVisible();
     await expect(page.locator('details.group', { hasText: 'UNMAPPED_CODE' }).getByRole('row', { name: /JC0007/ })).toHaveCount(0);
     expect(readFileSync(onboardingFile, 'utf8')).toContain('    key: JC0007\n    column: grade\n    value: I\n');
 
@@ -212,5 +212,43 @@ test('a member opens from an exception, shows their rows everywhere, and one who
     expect(readFileSync(onboardingFile, 'utf8')).toContain('  - name: Cleo loads as she is\n    source:\n      members: JC0003\n');
   } finally {
     writeFileSync(onboardingFile, onboarding);
+  }
+});
+
+test('the overview lists what is left before a load, each item going to where it is fixed', async ({ page }) => {
+  const onboardingFile = path.join(workspace, 'onboardings', 'juggling-club', 'onboarding.yaml');
+  const onboarding = readFileSync(onboardingFile, 'utf8');
+  writeFileSync(onboardingFile, onboarding.slice(0, onboarding.indexOf('overrides:')) + onboarding.slice(onboarding.indexOf('controls:')));
+  try {
+    await page.getByRole('button', { name: 'Run again' }).click();
+    await page.locator('nav').getByRole('button', { name: /^Overview/ }).click();
+    const left = page.locator('ol.left');
+    await expect(left.getByRole('button', { name: /^UNMAPPED_CODE 1 row stops members loading\.$/ })).toBeVisible();
+    await expect(left.getByRole('button', { name: /^Worked example .* does not hold\.$/ }).first()).toBeVisible();
+    await expect(left.getByRole('button', { name: /approv/i }), 'only a run that passes can be approved').toHaveCount(0);
+
+    await left.getByRole('button', { name: /^UNMAPPED_CODE/ }).click();
+    await expect(page.getByRole('heading', { name: 'Exceptions' })).toBeVisible();
+  } finally {
+    writeFileSync(onboardingFile, onboarding);
+  }
+});
+
+test('after a change, Changes lists every row it moved, from what to what', async ({ page }) => {
+  const mapping = readFileSync(mappingFile(), 'utf8');
+  try {
+    await page.locator('nav').getByRole('button', { name: /^people/ }).click();
+    const lastName = editor(page, 'What fills people.last_name');
+    await lastName.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('upper(trim(surname))');
+    await page.getByRole('heading', { name: 'people' }).click();
+    await expect(page.getByText(/and ran again: \d+ rows changed/)).toBeVisible();
+
+    await page.locator('nav').getByRole('button', { name: /^Changes\s*moved/ }).click();
+    await expect(page.locator('table.changes').first().getByRole('rowheader', { name: 'mapping' })).toBeVisible();
+    await expect(page.locator('table.changes.rows').getByRole('row', { name: /JC0001/ })).toContainText('last_name: Fenwick → FENWICK');
+  } finally {
+    writeFileSync(mappingFile(), mapping);
   }
 });
