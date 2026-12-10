@@ -17,8 +17,8 @@ internal static class WorkbenchViews
         return new WorkbenchView(
             new Summary(record.Onboarding.Key, record.Onboarding.Version, run.Onboarding.Title, $"{record.Mapping.Key} v{record.Mapping.Version}",
                 $"{record.Source.Key} v{record.Source.Version}", InWorkspace(inputs.MappingPath), record.Passed),
-            [.. profile.Files.Select(f => Source(f.Key, f.Value, run.Result.Sources, used))],
-            [.. run.Result.Targets.Select(t => Table(run, profile, t, schema?.Table(t.Table)))],
+            [.. profile.Files.Select(f => OnLines(Source(f.Key, f.Value, run.Result.Sources, used), inputs.SourceYaml))],
+            [.. run.Result.Targets.Select(t => OnLines(Table(run, profile, t, schema?.Table(t.Table)), inputs.MappingYaml))],
             record.Checks,
             record.IssuesByCode,
             new WorkbenchExceptions(run, profile, inputs).Groups(),
@@ -46,6 +46,19 @@ internal static class WorkbenchViews
 
         return path ?? "";
     }
+
+    /// <summary>A table and its columns with their lines in the mapping.</summary>
+    private static TableView OnLines(TableView table, string mapping) => table with
+    {
+        Line = WorkspaceFile.LineOf(mapping, $"targets.{table.Table}"),
+        Columns = [.. table.Columns.Select(c => c with { Line = WorkspaceFile.LineOf(mapping, $"targets.{table.Table}.columns.{c.Name}") })],
+    };
+
+    /// <summary>A file's columns with their lines in the source profile.</summary>
+    private static SourceView OnLines(SourceView file, string source) => file with
+    {
+        Columns = [.. file.Columns.Select(c => c with { Line = WorkspaceFile.LineOf(source, $"files.{file.File}.columns.{c.Name}") })],
+    };
 
     private static SourceView Source(string name, SourceFile file, SimulationResult sources, HashSet<string> used) => new(
         name,

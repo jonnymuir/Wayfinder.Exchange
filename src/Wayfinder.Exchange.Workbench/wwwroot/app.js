@@ -164,7 +164,7 @@ function countFailing(checks) {
 
 function table(t) {
   return [
-    el('h2', {}, t.table),
+    el('h2', {}, t.table, ' ', yamlLink(`${t.table} in the mapping`, 'mapping', t.line)),
     el('p', { class: 'quiet' }, `One row per ${t.from} row. Found again by ${t.key}. Id: ${t.id}. ${t.wouldLoad} of ${t.rows} rows would load.`),
     notice ? el('p', { class: notice.kind }, notice.text) : null,
     t.unfilledRequired.length ? el('p', { class: 'warning' }, `The new system needs values nothing fills: ${t.unfilledRequired.join(', ')}.`) : null,
@@ -249,9 +249,16 @@ function columnRow(t, column) {
   return el('tr', {},
     el('th', { scope: 'row' }, column.name,
       column.databaseType ? el('span', { class: 'type' }, `${column.databaseType}${column.required ? ', required' : ''}`) : null,
-      el('button', { type: 'button', class: 'remove', onclick: remove, 'aria-label': `Remove ${t.table}.${column.name}` }, 'Remove')),
+      el('button', { type: 'button', class: 'remove', onclick: remove, 'aria-label': `Remove ${t.table}.${column.name}` }, 'Remove'),
+      yamlLink(`${t.table}.${column.name} in the mapping`, 'mapping', column.line)),
     el('td', {}, editor, note, column.reference ? el('span', { class: 'note' }, 'a reference to another table\'s row') : null),
     cells);
+}
+
+// A link from the canvas to the same thing in the YAML view, at its line.
+function yamlLink(what, role, line) {
+  if (!line) return null;
+  return el('button', { type: 'button', class: 'to-yaml', 'aria-label': `Show ${what} in the YAML`, onclick: () => showInYaml(role, line) }, 'YAML');
 }
 
 function sample(row, column) {
