@@ -46,6 +46,9 @@ public sealed record SourceColumnView(string Name, string Header, string Type, s
     public string? Pattern { get; init; }
 
     public bool Required { get; init; } = true;
+
+    /// <summary>The column's line in the source profile, for going to it in the YAML view.</summary>
+    public int? Line { get; init; }
 }
 
 /// <summary>
@@ -62,10 +65,18 @@ public sealed record TableView(
     IReadOnlyList<ColumnView> Columns,
     IReadOnlyList<string> UnfilledRequired,
     IReadOnlyList<SampleRow> Samples,
-    IReadOnlyList<ColumnChoice> Choices);
+    IReadOnlyList<ColumnChoice> Choices)
+{
+    /// <summary>The table's line in the mapping, for going to it in the YAML view.</summary>
+    public int? Line { get; init; }
+}
 
 /// <summary>One target column: its expression, what it reads, and the database column it goes in when the schema is known.</summary>
-public sealed record ColumnView(string Name, string Expression, bool Reference, IReadOnlyList<string> Reads, string? DatabaseType, bool? Required);
+public sealed record ColumnView(string Name, string Expression, bool Reference, IReadOnlyList<string> Reads, string? DatabaseType, bool? Required)
+{
+    /// <summary>The column's line in the mapping, for going to it in the YAML view.</summary>
+    public int? Line { get; init; }
+}
 
 /// <summary>A sample target row: its source row, status, values, and for each column the source values it read.</summary>
 public sealed record SampleRow(

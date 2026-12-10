@@ -128,3 +128,14 @@ function revertFile() {
   document.getElementById('yaml-page')?.remove();
   render();
 }
+
+// Goes from the canvas to the YAML view: opens the file with this role at this line, cursor there and in view.
+async function showInYaml(role, line, text) {
+  await switchMode('yaml');
+  if (mode !== 'yaml') return;
+  yaml.path = yaml.files.find(f => f.role === role)?.path ?? yaml.path;
+  notice = text ? { kind: 'saved', text } : null;
+  document.getElementById('yaml-page')?.remove();
+  render();
+  if (line) yaml.editor?.revealLine(line);
+}

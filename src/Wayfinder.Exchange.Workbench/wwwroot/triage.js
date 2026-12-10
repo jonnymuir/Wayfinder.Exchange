@@ -71,11 +71,7 @@ async function addOverride(request) {
   render();
 }
 
-// The rule is in a file: open it in the YAML view and say where.
-async function openRule(rule) {
-  await switchMode('yaml');
-  yaml.path = yaml.files.find(f => f.role === rule.role)?.path ?? yaml.path;
-  notice = { kind: 'saved', text: `The rule is ${rule.line ? `at line ${rule.line}: ` : 'at '}${rule.path}.` };
-  document.getElementById('yaml-page')?.remove();
-  render();
+// The rule is in a file: open it in the YAML view at its line, and say where.
+function openRule(rule) {
+  return showInYaml(rule.role, rule.line, `The rule is ${rule.line ? `at line ${rule.line}: ` : 'at '}${rule.path}.`);
 }

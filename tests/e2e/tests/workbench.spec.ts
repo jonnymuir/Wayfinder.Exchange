@@ -179,6 +179,7 @@ test('exceptions are grouped by code, and an override decided there is written i
     await expect(page.getByRole('button', { name: 'YAML', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('heading', { name: 'incumbents/oldclub/source.yaml' })).toBeVisible();
     await expect(page.getByText(/^The rule is at line \d+: files\.payments\.columns\.amount\.$/)).toBeVisible();
+    await expect(page.locator('wayfinder-definition-editor .cm-activeLine')).toContainText('amount:');
   } finally {
     writeFileSync(onboardingFile, onboarding);
   }
@@ -354,4 +355,20 @@ test('how a source column is read can be changed from the extract view, and is w
   } finally {
     writeFileSync(sourceFile, source);
   }
+});
+
+test('a column or a table on the canvas opens at its line in the YAML view', async ({ page }) => {
+  await page.locator('nav').getByRole('button', { name: /^people/ }).click();
+  await page.getByRole('button', { name: 'Show people.last_name in the mapping in the YAML' }).click();
+
+  await expect(page.getByRole('button', { name: 'YAML', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'incumbents/oldclub/mapping.yaml' })).toBeVisible();
+  await expect(page.locator('wayfinder-definition-editor .cm-activeLine')).toHaveText(/^\s*last_name:\s+trim\(surname\)$/);
+  await expect(page.getByRole('textbox', { name: 'incumbents/oldclub/mapping.yaml' })).toBeFocused();
+
+  await page.getByRole('button', { name: 'Canvas', exact: true }).click();
+  await page.locator('nav').getByRole('button', { name: /^Extract/ }).click();
+  await page.getByRole('button', { name: 'Show payments.amount in the source profile in the YAML' }).click();
+  await expect(page.getByRole('heading', { name: 'incumbents/oldclub/source.yaml' })).toBeVisible();
+  await expect(page.locator('wayfinder-definition-editor .cm-activeLine')).toContainText('amount:    { header: Amount, type: Decimal }');
 });

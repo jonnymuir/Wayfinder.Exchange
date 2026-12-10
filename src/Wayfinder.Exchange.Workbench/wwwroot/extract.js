@@ -56,7 +56,8 @@ function sourceColumn(s, c) {
   const row = el('tr', { class: c.used ? '' : 'unused' },
     el('th', { scope: 'row' }, c.name), el('td', {}, c.header), el('td', {}, reads),
     el('td', {}, c.used ? 'read by the mapping' : 'not read'),
-    el('td', {}, el('button', { type: 'button', class: 'link', 'aria-label': `Edit ${id}`, onclick: () => editColumn(id) }, 'Edit')));
+    el('td', {}, el('button', { type: 'button', class: 'link', 'aria-label': `Edit ${id}`, onclick: () => editColumn(id) }, 'Edit'),
+      ' ', yamlLink(`${id} in the source profile`, 'source', c.line)));
   return extractProfile.editing === id ? [row, columnForm(s, c)] : [row];
 }
 

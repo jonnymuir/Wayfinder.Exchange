@@ -133,6 +133,10 @@ members in the sample can be found.
 lists the files the onboarding reads (`workspace.yaml`, the onboarding, the mapping and the source
 profile), each in Wayfinder's own YAML editor, with the last run's problems marked on their lines.
 
+**YAML** beside a table or column on the canvas, or beside a source column on the Extract page, opens its
+file in the YAML view with the cursor on its line, and **Fix the rule** on an exception does the same for
+the rule behind it.
+
 The file on disk is the only copy, and neither view keeps its own. A canvas edit changes only the lines it
 touches, and the YAML view saves exactly the text typed, so switching between them never reformats a file
 and a pull request shows only what changed. **Save** (Ctrl+S or Cmd+S) writes the file and runs again. A
