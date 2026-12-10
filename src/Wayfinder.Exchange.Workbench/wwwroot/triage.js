@@ -64,7 +64,7 @@ async function addOverride(request) {
   if (result.ok) {
     view = result.body;
     triage.open = null;
-    notice = { kind: 'saved', text: `Overrode ${request.file} ${request.key} ${request.column}. Saved to the onboarding and ran again.` };
+    notice = { kind: 'saved', text: `Overrode ${request.file} ${request.key} ${request.column}. Saved to the onboarding and ran again:${changeSummary(view.changes?.sincePrevious)}` };
   } else {
     notice = { kind: 'warning', text: `Not saved: ${result.body.problems.map(p => p.message).join(' ')}` };
   }

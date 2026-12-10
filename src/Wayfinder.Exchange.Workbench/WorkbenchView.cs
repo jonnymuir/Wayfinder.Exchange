@@ -18,6 +18,9 @@ public sealed record WorkbenchView(
 
     /// <summary>The run as a reviewer approves it, and whether it is still the approved run; none when it could not run.</summary>
     public ApprovalView? Approval { get; init; }
+
+    /// <summary>What changed since the run before the files last changed, and since the approved run; none when it could not run.</summary>
+    public ChangesView? Changes { get; init; }
 }
 
 /// <summary>A run of a sample: how many members it holds, of how many the extract has.</summary>

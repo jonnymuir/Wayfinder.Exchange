@@ -145,12 +145,13 @@ always make the same batch, so loading again changes nothing
 
 ### 3.7 The mapping workbench
 
-A local page the CLI serves: the onboarding column by column, with sample rows before and after each
+A local page the CLI serves: what is left before a load, the onboarding column by column, with sample rows before and after each
 transform, its checks, its exceptions by code with an override or the rule to fix each, each member in
 every file and table (made into a worked example in one step), and Wayfinder's own expression editor with
 completions and a live preview. A changed column is written back to the mapping as one line, and a YAML view shows each file in
 Wayfinder's YAML editor, saved as typed and never over a change made since. A large extract is shown as a
-sample of its members. The Approval view shows the run as a reviewer approves it, and saves it as the
+sample of its members. After each change it lists what moved since the run before and since the approved
+run. The Approval view shows the run as a reviewer approves it, and saves it as the
 approved run a load loads ([workbench](workbench.md)).
 
 ### 3.8 MCP authoring

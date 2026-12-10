@@ -1,7 +1,5 @@
 using Wayfinder.Exchange.Blueprints;
 using Wayfinder.Exchange.Onboarding;
-using Wayfinder.Exchange.Runtime;
-using Wayfinder.Exchange.SqlServer;
 
 namespace Wayfinder.Exchange.Workbench;
 
@@ -15,10 +13,9 @@ namespace Wayfinder.Exchange.Workbench;
 /// </summary>
 public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider clock)
 {
-    private string? Connection => settings.Connection;
-
     private readonly Lock _gate = new();
-    private readonly ExtractSampleCache _samples = new();
+    private readonly WorkbenchRuns _runs = new(settings, clock);
+    private readonly WorkbenchChanges _changes = new();
 
     public WorkbenchView View()
     {
@@ -44,7 +41,8 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
                 return (null, [refused]);
             }
 
-            var view = Build(inputs with { OnboardingYaml = yaml! }).View;
+            var built = _runs.Build(inputs with { OnboardingYaml = yaml! });
+            var view = built.View;
             var index = WorkspaceYaml.Deserialize<OnboardingDefinition>(yaml!, "onboarding").Overrides.Count - 1;
             var problems = view.Problems.Where(p => view.Tables.Count == 0 || p.Path == $"overrides[{index}]").ToList();
             if (problems.Count > 0)
@@ -53,7 +51,7 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
             }
 
             File.WriteAllText(settings.OnboardingPath, yaml);
-            return (view, []);
+            return (Show(built), []);
         }
     }
 
@@ -66,7 +64,7 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
         lock (_gate)
         {
             var inputs = Read();
-            return RunOf(inputs) is { } run ? new WorkbenchMember(run, Profile(inputs)).Find(key) : null;
+            return _runs.RunOf(inputs) is { } run ? new WorkbenchMember(run, Profile(inputs)).Find(key) : null;
         }
     }
 
@@ -79,33 +77,20 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
         lock (_gate)
         {
             var inputs = Read();
-            var (yaml, refused) = WorkbenchExample.Add(inputs, RunOf(inputs), key, name);
+            var (yaml, refused) = WorkbenchExample.Add(inputs, _runs.RunOf(inputs), key, name);
             if (refused is not null)
             {
                 return (null, [refused]);
             }
 
-            var view = Build(inputs with { OnboardingYaml = yaml! }).View;
-            if (view.Tables.Count == 0)
+            var built = _runs.Build(inputs with { OnboardingYaml = yaml! });
+            if (built.View.Tables.Count == 0)
             {
-                return (null, view.Problems);
+                return (null, built.View.Problems);
             }
 
             File.WriteAllText(settings.OnboardingPath, yaml);
-            return (view, []);
-        }
-    }
-
-    /// <summary>The onboarding run as the workbench runs it (a sample of a large extract), or null when it does not fit.</summary>
-    private OnboardingRun? RunOf(OnboardingInputs inputs)
-    {
-        try
-        {
-            return OnboardingRunner.Run(_samples.For(inputs).Run, clock);
-        }
-        catch (Exception ex) when (ex is InvalidOnboardingException or InvalidSourceProfileException or WorkspaceYamlException)
-        {
-            return null;
+            return (Show(built), []);
         }
     }
 
@@ -169,7 +154,7 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
     {
         try
         {
-            return Build(Read()).View;
+            return Show(_runs.Build(Read()));
         }
         catch (WorkspaceYamlException ex)
         {
@@ -185,14 +170,14 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
     {
         lock (_gate)
         {
-            var (view, record) = Build(Read());
-            if (record is null || view.Approval is not { CannotApprove: null })
+            var built = _runs.Build(Read());
+            if (built.Record is not { } record || built.View.Approval is not { CannotApprove: null })
             {
-                return (null, [new BlueprintDiagnostic("APPROVAL_REFUSED", "", view.Approval?.CannotApprove ?? "The onboarding does not run, so there is nothing to approve yet.")]);
+                return (null, [new BlueprintDiagnostic("APPROVAL_REFUSED", "", built.View.Approval?.CannotApprove ?? "The onboarding does not run, so there is nothing to approve yet.")]);
             }
 
             File.WriteAllText(WorkbenchApproval.PathFor(settings.OnboardingPath), record.ToJson() + "\n");
-            return (view with { Approval = WorkbenchApproval.Of(record, sampled: false, settings.OnboardingPath) }, []);
+            return (Show(built) with { Approval = WorkbenchApproval.Of(record, sampled: false, settings.OnboardingPath) }, []);
         }
     }
 
@@ -240,57 +225,29 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
                 return (null, [new BlueprintDiagnostic(ex is KeyNotFoundException ? "COLUMN_NOT_FOUND" : "COLUMN_EDIT_REFUSED", column.ToString(), ex.Message)]);
             }
 
-            var view = Build(inputs with { MappingYaml = changed }).View;
-            if (view.Tables.Count == 0)
+            var built = _runs.Build(inputs with { MappingYaml = changed });
+            if (built.View.Tables.Count == 0)
             {
-                return (null, view.Problems);
+                return (null, built.View.Problems);
             }
 
-            if (write)
+            if (!write)
             {
-                File.WriteAllText(inputs.MappingPath!, changed);
+                return (built.View, []);
             }
 
-            return (view, []);
+            File.WriteAllText(inputs.MappingPath!, changed);
+            return (Show(built), []);
         }
     }
 
-    /// <summary>Problems with the mapping against the new system's schema, which can be fixed in the workbench itself.</summary>
-    private static readonly HashSet<string> SchemaCodes = new(["TARGET_TABLE_NOT_IN_SCHEMA", "TARGET_COLUMN_NOT_IN_SCHEMA", "TARGET_REQUIRED_COLUMN_UNFILLED", "TARGET_ID_MISMATCH"], StringComparer.Ordinal);
-
-    /// <summary>Runs the onboarding and builds its view, with the run's record when it ran.</summary>
-    private (WorkbenchView View, RunRecord? Record) Build(OnboardingInputs inputs)
-    {
-        DatabaseSchema? schema = null;
-        var (run, sample) = _samples.For(inputs);
-        try
-        {
-            schema = Connection is null ? null : OnboardingLoad.ReadSchema(Connection, WorkspaceYaml.Deserialize<OnboardingMapping>(inputs.MappingYaml, "mapping"));
-            var result = OnboardingRunner.Run(run, clock, schema: schema);
-            var view = WorkbenchSample.Of(WorkbenchViews.Of(inputs, result, schema), result.Record, sample);
-            return (view with { Approval = WorkbenchApproval.Of(result.Record, sample is not null, settings.OnboardingPath) }, result.Record);
-        }
-        catch (InvalidOnboardingException ex) when (schema is not null && ex.Diagnostics.All(d => SchemaCodes.Contains(d.Code)))
-        {
-            // Only the schema disagrees, such as a required column nothing fills: run without it, so the
-            // tables show and the problem can be fixed here, and list the problems above them.
-            var result = OnboardingRunner.Run(run, clock);
-            var view = WorkbenchSample.Of(WorkbenchViews.Of(inputs, result, schema), result.Record, sample);
-            return (view with { Onboarding = view.Onboarding with { Passed = false }, Problems = [.. ex.Diagnostics, .. view.Problems] }, null);
-        }
-        catch (InvalidOnboardingException ex)
-        {
-            return (WorkbenchViews.Invalid(inputs, ex.Diagnostics), null);
-        }
-        catch (InvalidSourceProfileException ex)
-        {
-            return (WorkbenchViews.Invalid(inputs, ex.Diagnostics), null);
-        }
-        catch (WorkspaceYamlException ex)
-        {
-            return (WorkbenchViews.Invalid(inputs, [WorkbenchFiles.Invalid(ex)]), null);
-        }
-    }
+    /// <summary>
+    /// The view of a run that is on disk now, with what changed since the run before the files last changed and
+    /// since the approved run. Previews and refused changes are built but never shown this way.
+    /// </summary>
+    private WorkbenchView Show(WorkbenchRuns.Built built) => built.Record is { } record && built.Result is { } result
+        ? built.View with { Changes = _changes.Shown(record, result, built.View.Sample is not null, settings.OnboardingPath) }
+        : built.View;
 }
 
 /// <summary>What a save gave: the view after it ran, the files with their problems, and what refused it, if anything did.</summary>

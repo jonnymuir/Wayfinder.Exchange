@@ -123,10 +123,16 @@ function renderNav() {
     view.tables.map(t => navItem(`table:${t.table}`, t.table, `${t.wouldLoad}/${t.rows}`)),
     el('li', { class: 'heading' }, 'Proof'),
     navItem('checks', 'Checks', failing ? `${failing} failing` : 'all hold'),
+    navItem('changes', 'Changes', changesState(view.changes)),
     navItem('exceptions', 'Exceptions', blocking(view.exceptions) || 'none'),
     navItem('extract', 'Extract'),
     navItem('member', 'Member', member.shown?.key),
     view.approval ? navItem('approval', 'Approval', approvalState(view.approval)) : null));
+}
+
+function changesState(c) {
+  if (!c?.sincePrevious) return undefined;
+  return movedCount(c.sincePrevious) ? 'moved' : 'none';
 }
 
 function approvalState(a) {
@@ -138,7 +144,7 @@ function content() {
   if (view.tables.length === 0) return problems();
   if (current.startsWith('table:')) return table(view.tables.find(t => t.table === current.slice(6)));
   if (current === 'approval' && !view.approval) current = 'overview';
-  return { overview, checks, exceptions, extract, approval, member: memberPage }[current]();
+  return { overview, checks, changes: changesPage, exceptions, extract, approval, member: memberPage }[current]();
 }
 
 function problems() {
@@ -153,31 +159,6 @@ function countFailing(checks) {
   return checks.controls.filter(c => !c.reconciled).length
     + checks.reconciliations.filter(r => !r.reconciled).length
     + checks.examples.filter(e => !e.passed).length;
-}
-
-function problemList() {
-  if (view.problems.length === 0) return null;
-  return el('div', { class: 'warning' },
-    el('strong', {}, 'The mapping does not fit the new system yet'),
-    el('ul', {}, view.problems.map(p => el('li', {}, el('code', {}, p.code), ` ${p.message}`))));
-}
-
-function overview() {
-  const unused = view.sources.flatMap(s => s.columns.filter(c => !c.used).map(c => `${s.file}.${c.name}`));
-  const unfilled = view.tables.flatMap(t => t.unfilledRequired.map(c => `${t.table}.${c}`));
-  return [
-    problemList(),
-    el('h2', {}, 'From the extract to the new system'),
-    el('div', { class: 'flow' },
-      el('div', { class: 'column' }, el('h3', {}, 'Extract'), view.sources.map(s => el('div', { class: 'box' }, el('strong', {}, s.file), el('span', {}, `${s.rows} rows`)))),
-      el('div', { class: 'arrow', 'aria-hidden': 'true' }, '→'),
-      el('div', { class: 'column' }, el('h3', {}, 'New system'), view.tables.map(t =>
-        el('button', { type: 'button', class: 'box link', onclick: () => go(`table:${t.table}`) },
-          el('strong', {}, t.table), el('span', {}, `${t.wouldLoad} of ${t.rows} would load · from ${t.from}`))))),
-    unfilled.length ? el('p', { class: 'warning' }, `The new system needs values nothing fills: ${unfilled.join(', ')}.`) : null,
-    unused.length ? el('p', { class: 'note' }, `Nothing reads these extract columns, which is often a missed mapping: ${unused.join(', ')}.`) : null,
-    view.checks ? el('p', {}, `${countFailing(view.checks) || 'No'} checks failing, ${blocking(view.exceptions)} rows stopping a member loading.`) : null,
-  ];
 }
 
 function table(t) {
@@ -197,7 +178,7 @@ async function change(method, path, body, done) {
   const result = await api(path, method, body);
   if (result.ok) {
     view = result.body;
-    notice = { kind: 'saved', text: `${done} Saved to ${view.onboarding.mappingFile} and ran again.` };
+    notice = { kind: 'saved', text: `${done} Saved to ${view.onboarding.mappingFile} and ran again:${changeSummary(view.changes?.sincePrevious)}` };
   } else {
     notice = { kind: 'warning', text: `Not saved: ${result.body.problems.map(p => `${p.code}: ${p.message}`).join(' ')}` };
   }
