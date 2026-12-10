@@ -96,6 +96,12 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
 
     private static SourceProfile Profile(OnboardingInputs inputs) => WorkspaceYaml.Deserialize<SourceProfile>(inputs.SourceYaml, "source profile");
 
+    /// <summary>A short text that changes whenever anything a view shows changes on disk, without running anything.</summary>
+    public string Fingerprint() => WorkbenchFingerprint.Of(
+        OnboardingFiles(),
+        settings.ExtractFolder ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settings.OnboardingPath))!, Workspace.DefaultExtractFolder),
+        WorkbenchApproval.PathFor(settings.OnboardingPath));
+
     /// <summary>The files the onboarding reads, as they are on disk, with the last run's problems on their lines.</summary>
     public IReadOnlyList<WorkbenchFile> Files()
     {
@@ -243,11 +249,12 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
 
     /// <summary>
     /// The view of a run that is on disk now, with what changed since the run before the files last changed and
-    /// since the approved run. Previews and refused changes are built but never shown this way.
+    /// since the approved run, and the fingerprint of the files it shows. Previews and refused changes are built but
+    /// never shown this way.
     /// </summary>
     private WorkbenchView Show(WorkbenchRuns.Built built) => built.Record is { } record && built.Result is { } result
-        ? built.View with { Changes = _changes.Shown(record, result, built.View.Sample is not null, settings.OnboardingPath) }
-        : built.View;
+        ? built.View with { Changes = _changes.Shown(record, result, built.View.Sample is not null, settings.OnboardingPath), Fingerprint = Fingerprint() }
+        : built.View with { Fingerprint = Fingerprint() };
 }
 
 /// <summary>What a save gave: the view after it ran, the files with their problems, and what refused it, if anything did.</summary>

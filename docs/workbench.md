@@ -9,8 +9,11 @@ dotnet run --project src/Wayfinder.Exchange.Cli -- workbench \
 ```
 
 `--extract` reads the extract from another folder, as `run` does
-([where the extract is](onboarding.md#onboarding)). It prints the address to open, with a token in it. Each view re-reads the workspace from disk, so changes
-made in an editor, by an agent through MCP, or by git show up when you choose **Run again**.
+([where the extract is](onboarding.md#onboarding)). It prints the address to open, with a token in it. Each view re-reads the workspace from disk, and the page
+checks every two seconds whether anything it shows has changed there (the files the onboarding reads, the
+extract and the approved run), so a change made in an editor, by an agent through MCP, or by git shows up
+on its own. It waits while you are typing in a box, an expression or a file. Text typed in the YAML view and
+not saved is kept, and saving it is then refused rather than overwrite the change on disk.
 
 ## What it shows
 

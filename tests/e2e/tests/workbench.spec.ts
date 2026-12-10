@@ -288,3 +288,37 @@ test('removing a column asks first, and leaves the mapping alone when the answer
   await expect(page.getByRole('button', { name: 'Remove addresses.town' })).toBeVisible();
   expect(readFileSync(mappingFile(), 'utf8')).toBe(before);
 });
+
+test('a change made on disk shows without Run again', async ({ page }) => {
+  const mapping = readFileSync(mappingFile(), 'utf8');
+  try {
+    await expect(page.getByRole('heading', { name: 'addresses' })).toBeVisible();
+    writeFileSync(mappingFile(), mapping.replace('      line1:     line1\n', '      line1:     upper(line1)\n'));
+
+    await expect(page.getByText('The files changed on disk, so this shows them as they are now.')).toBeVisible();
+    await expect(editor(page, 'What fills addresses.line1')).toContainText('upper(line1)');
+  } finally {
+    writeFileSync(mappingFile(), mapping);
+  }
+});
+
+test('nothing is redrawn while a person is typing, and the change on disk shows once they stop', async ({ page }) => {
+  const mapping = readFileSync(mappingFile(), 'utf8');
+  try {
+    const postcode = editor(page, 'What fills addresses.postcode');
+    await postcode.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' ');
+    writeFileSync(mappingFile(), mapping.replace('      line1:     line1\n', '      line1:     upper(line1)\n'));
+
+    await page.waitForTimeout(4500);
+    await expect(page.getByText('The files changed on disk')).toHaveCount(0);
+    await expect(postcode).toBeFocused();
+
+    await page.keyboard.press('Backspace');
+    await page.getByRole('heading', { name: 'addresses' }).click();
+    await expect(page.getByText('The files changed on disk, so this shows them as they are now.')).toBeVisible();
+  } finally {
+    writeFileSync(mappingFile(), mapping);
+  }
+});
