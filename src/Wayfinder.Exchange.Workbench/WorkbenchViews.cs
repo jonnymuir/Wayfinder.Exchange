@@ -50,7 +50,12 @@ internal static class WorkbenchViews
     private static SourceView Source(string name, SourceFile file, SimulationResult sources, HashSet<string> used) => new(
         name,
         sources.RecordSets.FirstOrDefault(s => s.Key == name)?.Rows.Count ?? 0,
-        [.. file.Columns.Select(c => new SourceColumnView(c.Key, c.Value.Header, c.Value.Type.ToString(), c.Value.Lookup, used.Contains($"{name}.{c.Key}")))]);
+        [.. file.Columns.Select(c => new SourceColumnView(c.Key, c.Value.Header, c.Value.Type.ToString(), c.Value.Lookup, used.Contains($"{name}.{c.Key}"))
+        {
+            Formats = c.Value.Formats,
+            Pattern = c.Value.Pattern,
+            Required = c.Value.Required,
+        })]);
 
     private static TableView Table(OnboardingRun run, SourceProfile profile, TargetTableResult result, SchemaTable? schema)
     {
