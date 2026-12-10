@@ -38,7 +38,15 @@ public sealed record Summary(string Key, int Version, string? Title, string Mapp
 /// <summary>One extract file: its rows, and each column with whether anything in the mapping reads it.</summary>
 public sealed record SourceView(string File, int Rows, IReadOnlyList<SourceColumnView> Columns);
 
-public sealed record SourceColumnView(string Name, string Header, string Type, string? Lookup, bool Used);
+/// <summary>One source column: how it is read (header, type, formats, pattern, lookup, whether required), and whether the mapping reads it.</summary>
+public sealed record SourceColumnView(string Name, string Header, string Type, string? Lookup, bool Used)
+{
+    public IReadOnlyList<string> Formats { get; init; } = [];
+
+    public string? Pattern { get; init; }
+
+    public bool Required { get; init; } = true;
+}
 
 /// <summary>
 /// One target table: where it is filled from, its key and id, its counts, each column, the required columns nothing

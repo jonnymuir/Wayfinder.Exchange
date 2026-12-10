@@ -75,7 +75,11 @@ public static partial class YamlText
 
     /// <summary>A value as YAML: plain when it is safely plain, otherwise double-quoted.</summary>
     public static string Quote(string value) =>
-        IsoDate().IsMatch(value) || Number().IsMatch(value) || (Plain().IsMatch(value) && !value.EndsWith(' ') && !Reserved.Contains(value)) ? value : $"\"{value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
+        IsoDate().IsMatch(value) || Number().IsMatch(value) || (Plain().IsMatch(value) && !value.EndsWith(' ') && !Reserved.Contains(value)) ? value : DoubleQuoted(value);
+
+    /// <summary>A value double-quoted, with its backslashes and quotes escaped.</summary>
+    internal static string DoubleQuoted(string value) =>
+        $"\"{value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
 
     private static Entry Single(string yaml, IReadOnlyList<string> path)
     {

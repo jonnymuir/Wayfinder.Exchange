@@ -38,6 +38,10 @@ not saved is kept, and saving it is then refused rather than overwrite the chang
   holds them: how many cells are filled, what kinds they read as, how many distinct values, the longest,
   and a few values. Values are shown as they are, since the workbench runs on your machine; the MCP tools,
   whose answers go to an agent, mask them by default. A large file is profiled from its first rows.
+  **Edit** beside a column changes how it is read: its header, type, formats (separated by `;`), pattern,
+  lookup, and whether a value is required. The column's line in the source profile is rewritten as one
+  `{ ... }` holding only what differs from the defaults, and nothing else in the file changes. As with a
+  mapping edit, it is written only if the onboarding still fits, such as a lookup the source profile has.
 
 With `--target-env`, a mapping that disagrees with the new system's schema (a required column nothing
 fills, a column the database does not have) still opens: the problems are listed at the top of the

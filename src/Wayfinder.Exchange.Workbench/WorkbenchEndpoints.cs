@@ -90,6 +90,7 @@ public static class WorkbenchEndpoints
             : Results.Json(new { problems = new[] { new { code = "MEMBER_NOT_FOUND", message = $"No member has the key '{key}'." } } }, Json, statusCode: StatusCodes.Status404NotFound));
         app.MapPost("/api/members/{key}/example", (string key, NewExample example) => Answer(session.MakeExample(key, example.Name)));
         app.MapPut("/api/files", (FileSave save) => Saved(session.Save(save)));
+        app.MapPut("/api/sources/{file}/columns/{column}", (string file, string column, SourceColumnEdit edit) => Answer(session.SetSourceColumn(file, column, edit)));
         app.MapPut("/api/tables/{table}/columns/{column}", (string table, string column, ColumnEdit edit) => Answer(session.SetColumn(new(table, column), edit.Expression)));
         app.MapPost("/api/tables/{table}/columns", (string table, NewColumn column) => Answer(session.AddColumn(new(table, column.Name), column.Expression)));
         app.MapDelete("/api/tables/{table}/columns/{column}", (string table, string column) => Answer(session.RemoveColumn(new(table, column))));

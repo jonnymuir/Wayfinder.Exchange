@@ -331,3 +331,27 @@ test('the extract view shows each file as the extract holds it, values as they a
   const members = page.locator('.box', { hasText: 'members · 10 rows' });
   await expect(members.locator('table.profile').getByRole('row', { name: /^Surname/ })).toContainText('Fenwick');
 });
+
+test('how a source column is read can be changed from the extract view, and is written to its line', async ({ page }) => {
+  const sourceFile = path.join(workspace, 'incumbents', 'oldclub', 'source.yaml');
+  const source = readFileSync(sourceFile, 'utf8');
+  try {
+    await page.locator('nav').getByRole('button', { name: /^Extract/ }).click();
+    await page.getByRole('button', { name: 'Edit members.email' }).click();
+    const form = page.getByRole('form', { name: 'How members.email is read' });
+    await form.getByRole('checkbox', { name: 'A value is required' }).check();
+    await form.getByRole('textbox', { name: 'Pattern' }).fill('^[^@]+@[^@]+$');
+    await form.getByRole('button', { name: 'Save' }).click();
+
+    await expect(page.getByText(/^Changed how members\.email is read\. Saved to the source profile and ran again:/)).toBeVisible();
+    expect(readFileSync(sourceFile, 'utf8')).toBe(source.replace('email:       { header: Email, required: false }', 'email:       { header: Email, pattern: "^[^@]+@[^@]+$" }'));
+    await expect(page.locator('table.reads').getByRole('row', { name: /^email/ })).toContainText('matching ^[^@]+@[^@]+$');
+
+    await page.getByRole('button', { name: 'Edit members.grade' }).click();
+    await page.getByRole('form', { name: 'How members.grade is read' }).getByRole('textbox', { name: 'Lookup' }).fill('nosuch');
+    await page.getByRole('form', { name: 'How members.grade is read' }).getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText(/^Not saved:.*nosuch/)).toBeVisible();
+  } finally {
+    writeFileSync(sourceFile, source);
+  }
+});

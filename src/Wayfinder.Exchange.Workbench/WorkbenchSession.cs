@@ -200,6 +200,33 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
         return inputs with { Commit = settings.Commit?.Invoke(inputs.Paths) };
     }
 
+    /// <summary>
+    /// Changes how a source column is read and runs again. It is written to the source profile, as that column's line,
+    /// only when the onboarding still fits; otherwise nothing is written and the problems say why.
+    /// </summary>
+    public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) SetSourceColumn(string file, string column, SourceColumnEdit edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        lock (_gate)
+        {
+            var inputs = Read();
+            var (yaml, refused) = WorkbenchSourceColumn.Apply(inputs.SourceYaml, file, column, edit);
+            if (refused is not null)
+            {
+                return (null, [refused]);
+            }
+
+            var built = _runs.Build(inputs with { SourceYaml = yaml! });
+            if (built.View.Tables.Count == 0)
+            {
+                return (null, built.View.Problems);
+            }
+
+            File.WriteAllText(inputs.Paths[^1], yaml);
+            return (Show(built), []);
+        }
+    }
+
     /// <returns>The new view when the change was written, or the problems that stopped it.</returns>
     public (WorkbenchView? View, IReadOnlyList<BlueprintDiagnostic> Problems) SetColumn(TargetColumn column, string expression) =>
         Apply(column, yaml => YamlText.ReplaceValue(yaml, column.YamlPath, expression));
