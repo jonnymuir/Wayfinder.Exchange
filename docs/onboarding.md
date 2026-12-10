@@ -403,7 +403,7 @@ The mapping, the onboarding and a run:
 | `TARGET_VALUE_REQUIRED`, `TARGET_VALUE_TOO_LONG`, `TARGET_VALUE_WRONG_TYPE` | In a run with a database: a value is blank where needed, too long for its column, or the wrong kind for it. |
 | `OVERRIDE_KEY_NOT_FOUND`, `OVERRIDE_KEY_AMBIGUOUS` | In a run: no row, or more than one, has the override's business key. The run does not pass. |
 | `TARGET_REFERENCE_NOT_FOUND` | In a run: the referenced table made no row from that key. |
-| `TARGET_EXPRESSION_FAILED`, `TARGET_KEY_BLANK` | In a run: an expression failed on this row, or the row's key is blank. |
+| `TARGET_EXPRESSION_FAILED`, `TARGET_KEY_BLANK`, `TARGET_KEY_DUPLICATE` | In a run: an expression failed on this row, the row's key is blank, or another row of the same table has the same key. A load merges by key, so rows sharing one could overwrite each other: each of them is an error, and holds its member. |
 | `WORKSPACE_NOT_FOUND`, `WORKSPACE_PATH_OUTSIDE` | Reading: no `workspace.yaml` above the onboarding, or a path leads outside the workspace. |
 | `LOAD_NOT_COMMITTED`, `RUN_NOT_AS_EXPECTED` | `run`: a load's files are not exactly as committed, or a run's inputs are not those of the approved run record `--expect` names. Nothing is written. |
 | `DATA_FILE_IN_WORKSPACE`, `PERSONAL_DATA_IN_SHARED_FILE` | `check`: a data file is kept in a workspace that does not say its data is synthetic, or a source profile or mapping holds a value shaped like a real National Insurance number. |

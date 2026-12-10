@@ -69,11 +69,14 @@ internal sealed class TargetProjection(OnboardingModel model, SourceRows source,
         {
             var made = Fill(name, table, row);
             kept.Add(made);
+            targets.Keyed(made);
             if (made.Status == RowStatus.Error)
             {
                 targets.Failed(made.AggregateKey);
             }
         }
+
+        targets.Filled(name);
     }
 
     /// <summary>The row being filled: its table, the source row it comes from, and the issues found so far.</summary>

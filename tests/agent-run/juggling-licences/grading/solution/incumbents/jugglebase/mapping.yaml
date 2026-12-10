@@ -10,7 +10,7 @@ targets:
     columns:
       office_code:    officeCode
       holder_ref:     holderRef
-      licence_number: "if(isBlank(licenceNo), licenceNo, upper(replace(licenceNo, ' ', '')))"
+      licence_number: "if(isBlank(licenceNo), licenceNo, upper(replaceMatches(licenceNo, '\\s+', '')))"
       title:          title
       first_names:    trim(forenames)
       surname:        trim(surname)
@@ -31,7 +31,7 @@ targets:
       line_3:    line3
       town:      trim(town)
       county:    county
-      postcode:  "concat(left(upper(replace(postcode, ' ', '')), len(replace(postcode, ' ', '')) - 3), ' ', right(upper(replace(postcode, ' ', '')), 3))"
+      postcode:  "concat(left(upper(replaceMatches(postcode, '\\s+', '')), len(replaceMatches(postcode, '\\s+', '')) - 3), ' ', right(upper(replaceMatches(postcode, '\\s+', '')), 3))"
   skill_assessment:
     from: assessments
     key: legacy_ref
@@ -41,7 +41,7 @@ targets:
       assessed_on: assessedOn
       props:       trim(props)
       longest_run: "number(replace(replace(longestRun, ' catches', ''), ',', ''))"
-      legacy_ref:  "concat(holderRef, '/', text(year(assessedOn), 0), '-', padLeft(text(month(assessedOn), 0), 2, '0'), '-', padLeft(text(day(assessedOn), 0), 2, '0'))"
+      legacy_ref:  "concat(holderRef, '/', formatDate(assessedOn, 'yyyy-MM-dd'))"
   fee_payment:
     from: fees
     key: legacy_ref
