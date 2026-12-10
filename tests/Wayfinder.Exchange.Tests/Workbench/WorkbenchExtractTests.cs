@@ -38,6 +38,15 @@ public sealed class WorkbenchExtractTests
     }
 
     [Fact]
+    public void A_suggestion_the_source_profile_already_settles_another_way_is_left_out()
+    {
+        var joins = Session().Extract().Extract!.Joins;
+
+        joins.Should().OnlyContain(j => j.Declared, "members and addresses are one to one, so each looks like the other's parent, but addresses belongs to members");
+        joins.Should().NotContain(j => j.File == "members");
+    }
+
+    [Fact]
     public void A_join_the_source_profile_does_not_declare_is_suggested_but_not_marked()
     {
         File.WriteAllText(SourceFile, File.ReadAllText(SourceFile).Replace("    belongsTo: { members: memberNo }\n    columns:\n      receiptNo", "    columns:\n      receiptNo", StringComparison.Ordinal));

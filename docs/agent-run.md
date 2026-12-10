@@ -3,7 +3,8 @@
 Phase 7 of the [design brief](design-brief.md#5-phases) asked whether an agent can onboard a realistic extract
 end to end using only Exchange's tools. It can. This records how that was tested, what the agent did, what
 got in its way, and what changed because of it. How to run it again is in
-[tests/agent-run](../tests/agent-run/README.md).
+[tests/agent-run](../tests/agent-run/README.md), and a narrated walkthrough of a run, from what we asked to a
+person approving the agent's work, is recorded by [tests/e2e/demo](../tests/e2e/demo/README.md).
 
 ## The test
 

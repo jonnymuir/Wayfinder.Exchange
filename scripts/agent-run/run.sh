@@ -55,7 +55,7 @@ started=$(date +%s)
 (cd "$out/agent" && claude -p "$(cat "$here/brief.md")" \
   --mcp-config "$out/mcp.json" --strict-mcp-config \
   --tools "ListMcpResourcesTool,ReadMcpResourceTool" --allowedTools "mcp__exchange,ListMcpResourcesTool,ReadMcpResourceTool" \
-  --output-format stream-json --verbose --no-session-persistence ${AGENT_RUN_MODEL:+--model "$AGENT_RUN_MODEL"} \
+  --output-format stream-json --verbose --no-session-persistence --model "${AGENT_RUN_MODEL:-claude-opus-5-5}" \
   > "$out/transcript.jsonl") || echo "The agent stopped with an error; grading what it left."
 echo "The agent took $(( $(date +%s) - started )) seconds."
 
@@ -65,4 +65,5 @@ if [ ! -f "$onboarding" ]; then
   exit 1
 fi
 dotnet "$cli" run "$onboarding" --extract "$extract" --out "$out/run" || true
-node "$repo/scripts/agent-run/grade.mjs" "$out/run" "$here/grading/expect.json"
+node "$repo/scripts/agent-run/grade.mjs" "$out/run" "$here/grading/expect.json" | tee "$out/grade.txt"
+exit "${PIPESTATUS[0]}"
