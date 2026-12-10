@@ -242,7 +242,9 @@ function columnRow(t, column) {
   editor.addEventListener('focusout', () => {
     if (editor.value !== column.expression) change('PUT', path, { expression: editor.value }, `Changed ${t.table}.${column.name}.`);
   });
-  const remove = () => change('DELETE', path, undefined, `Removed ${t.table}.${column.name}.`);
+  const remove = () => {
+    if (confirm(`Remove ${t.table}.${column.name} from the mapping?`)) change('DELETE', path, undefined, `Removed ${t.table}.${column.name}.`);
+  };
   return el('tr', {},
     el('th', { scope: 'row' }, column.name,
       column.databaseType ? el('span', { class: 'type' }, `${column.databaseType}${column.required ? ', required' : ''}`) : null,
@@ -267,7 +269,7 @@ function checks() {
     return [
       el('h2', {}, 'Checks'),
       el('p', {}, 'Control totals and reconciliations count the whole extract, so they are checked by a full run, not this sample.'),
-      examples(c),
+      examples(),
     ];
   }
   return [
@@ -277,17 +279,23 @@ function checks() {
     el('h3', {}, 'Reconciliations'),
     c.reconciliations.map(r => el('div', { class: 'box' }, el('strong', {}, r.name), mark(r.reconciled),
       el('table', {}, el('tbody', {}, r.groups.map(g => el('tr', {}, el('th', {}, g.group), el('td', {}, `${g.actual} of ${g.expected}`), el('td', {}, g.difference === 0 ? '' : `off by ${g.difference}`))))))),
-    examples(c),
+    examples(),
   ];
 }
 
-function examples(c) {
+// Each worked example: the member it follows, and every value it expects beside what the run gave.
+function examples() {
   const mark = ok => el('span', { class: `pill ${ok ? 'good' : 'bad'}` }, ok ? 'holds' : 'off');
   return [
     el('h3', {}, 'Worked examples'),
-    c.examples.map(e => el('div', { class: 'box' }, el('strong', {}, e.name), mark(e.passed),
-      e.problem ? el('p', {}, e.problem) : null,
-      el('ul', {}, e.mismatches.map(m => el('li', {}, `${m.table}.${m.column}: expected ${m.expected}, got ${m.actual ?? 'nothing'}`))))),
+    view.examples.map(e => el('div', { class: 'box example' },
+      el('strong', {}, e.name), mark(e.passed),
+      el('span', { class: 'note' }, `${e.file} `, el('button', { type: 'button', class: 'link', onclick: () => showMember(e.key) }, e.key)),
+      e.problem ? el('p', { class: 'warning' }, e.problem) : null,
+      el('table', { class: 'expected' },
+        el('thead', {}, el('tr', {}, ['', 'Expected', 'The run gave'].map(h => el('th', { scope: 'col' }, h)))),
+        el('tbody', {}, e.values.map(v => el('tr', { class: v.matches ? '' : 'off' },
+          el('th', { scope: 'row' }, `${v.table}.${v.column}`), el('td', { class: 'value' }, v.expected), el('td', { class: 'value' }, v.actual ?? '(no row that loads)'))))))),
   ];
 }
 

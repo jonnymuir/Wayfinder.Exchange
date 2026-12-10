@@ -112,7 +112,7 @@ test.describe('Onboarding with Wayfinder Exchange, narrated walkthrough', () => 
 
   test('Act 3: a worked example catches a mistake', async () => {
     await open(page, /Checks/);
-    await expect(page.getByText('memberships.status: expected Active, got active').first()).toBeVisible();
+    await expect(page.locator('table.expected tr.off', { hasText: 'memberships.status' }).first()).toContainText('Activeactive');
     await beat(page, 'setup', 'The checks are the proof: control totals, monthly reconciliation, and worked examples written like tests.');
     await beat(page, 'note', 'Two examples say a membership’s status should be Active. The draft writes it in lower case.');
 

@@ -252,3 +252,39 @@ test('after a change, Changes lists every row it moved, from what to what', asyn
     writeFileSync(mappingFile(), mapping);
   }
 });
+
+test('each worked example shows every value it expects beside what the run gave, and marks what differs', async ({ page }) => {
+  const mapping = readFileSync(mappingFile(), 'utf8');
+  try {
+    await page.locator('nav').getByRole('button', { name: /^people/ }).click();
+    await editor(page, 'What fills people.last_name').click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('upper(trim(surname))');
+    await page.getByRole('heading', { name: 'people' }).click();
+    await expect(page.getByText(/Changed people\.last_name/)).toBeVisible();
+
+    await page.locator('nav').getByRole('button', { name: /^Checks/ }).click();
+    const dev = page.locator('.box.example', { hasText: "Dev's corrected date of birth" });
+    await expect(dev.locator('tr.off')).toHaveCount(1);
+    await expect(dev.locator('tr.off')).toContainText('people.last_nameRamanRAMAN');
+    await expect(dev.getByRole('row', { name: /people\.date_of_birth/ })).toContainText('1987-02-141987-02-14');
+
+    await dev.getByRole('button', { name: 'JC0004' }).click();
+    await expect(page.getByRole('heading', { name: /^JC0004/ })).toBeVisible();
+  } finally {
+    writeFileSync(mappingFile(), mapping);
+  }
+});
+
+test('removing a column asks first, and leaves the mapping alone when the answer is no', async ({ page }) => {
+  const before = readFileSync(mappingFile(), 'utf8');
+  let asked = '';
+  page.once('dialog', dialog => {
+    asked = dialog.message();
+    void dialog.dismiss();
+  });
+  await page.getByRole('button', { name: 'Remove addresses.town' }).click();
+  expect(asked).toBe('Remove addresses.town from the mapping?');
+  await expect(page.getByRole('button', { name: 'Remove addresses.town' })).toBeVisible();
+  expect(readFileSync(mappingFile(), 'utf8')).toBe(before);
+});

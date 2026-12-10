@@ -21,6 +21,9 @@ public sealed record WorkbenchView(
 
     /// <summary>What changed since the run before the files last changed, and since the approved run; none when it could not run.</summary>
     public ChangesView? Changes { get; init; }
+
+    /// <summary>Each worked example with every value it expects beside what the run gave.</summary>
+    public IReadOnlyList<ExampleView> Examples { get; init; } = [];
 }
 
 /// <summary>A run of a sample: how many members it holds, of how many the extract has.</summary>
