@@ -63,7 +63,8 @@ editor uses:
   column's cells show what it would give. If it cannot run yet, the box says why.
 
 Leave the box to save the change. You can also **Remove** a column (it asks first), or **Add a column** under a table (its
-name field suggests the columns the new system needs that nothing fills yet). The workbench applies the
+name field suggests, with `--target-env`, every column of the new system's table the mapping does not fill
+yet, with its type, the required ones first). The workbench applies the
 change to the mapping's text and runs the onboarding again:
 
 - if the onboarding still fits, it writes the change to the mapping file and nothing else: a changed

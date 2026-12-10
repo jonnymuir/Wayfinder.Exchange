@@ -32,4 +32,20 @@ public class WorkbenchSchemaTests(SqlServerContainer sql)
         after!.Problems.Should().BeEmpty();
         after.Onboarding.Passed.Should().BeTrue();
     }
+
+    [Fact]
+    public void Adding_a_column_offers_every_column_of_the_new_system_the_mapping_does_not_fill_required_first()
+    {
+        var workspace = ExampleWorkspace.Copy("exchange-workbench-unfilled");
+        var schema = File.ReadAllText(Path.Combine(workspace, "new-system", "schema.sql"))
+            .Replace("created_at    datetime2        NOT NULL DEFAULT SYSUTCDATETIME());", "created_at    datetime2        NOT NULL DEFAULT SYSUTCDATETIME(),\n    row_no        int              IDENTITY(1,1) NOT NULL,\n    nickname      nvarchar(40)     NOT NULL);", StringComparison.Ordinal);
+        var session = new WorkbenchSession(new WorkbenchSettings(Path.Combine(workspace, "onboardings", "juggling-club", "onboarding.yaml"), 0, sql.NewDatabase(schema)), TimeProvider.System);
+
+        var people = session.View().Tables.Single(t => t.Table == "people");
+
+        people.Unfilled.Should().Equal(
+            new UnfilledColumn("nickname", "nvarchar(40)", Required: true),
+            new UnfilledColumn("phone", "nvarchar(30)", Required: false),
+            new UnfilledColumn("created_at", "datetime2", Required: false));
+    }
 }

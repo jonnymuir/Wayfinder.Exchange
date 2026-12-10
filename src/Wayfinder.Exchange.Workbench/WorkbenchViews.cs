@@ -88,6 +88,14 @@ internal static class WorkbenchViews
             result.Table, table.From, table.Key, idText, result.Rows.Count, result.Rows.Count(r => r.WouldLoad), columns,
             [.. schema?.Columns.Where(c => c.Required && !filled.Contains(c.Name)).Select(c => c.Name) ?? []],
             [.. result.Rows.Take(SampleCount).Select(row => SampleRows.Of(row, table, profile, run))],
-            ColumnChoices.For(result.Table, profile, run.Mapping, run.Onboarding));
+            ColumnChoices.For(result.Table, profile, run.Mapping, run.Onboarding))
+        {
+            Unfilled = Unfilled(schema, filled),
+        };
     }
+
+    /// <summary>The new system's columns the mapping does not fill, required ones first, leaving out those the database numbers itself.</summary>
+    private static IReadOnlyList<UnfilledColumn> Unfilled(SchemaTable? schema, HashSet<string> filled) =>
+        [.. (schema?.Columns ?? []).Where(c => !c.Identity && !filled.Contains(c.Name)).OrderBy(c => c.Required ? 0 : 1)
+            .Select(c => new UnfilledColumn(c.Name, c.MaxLength is { } length ? $"{c.DataType}({length})" : c.DataType, c.Required))];
 }

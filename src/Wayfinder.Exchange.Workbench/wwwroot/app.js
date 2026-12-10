@@ -229,7 +229,7 @@ function addColumn(t) {
   };
   return el('form', { class: 'add', onsubmit: add },
     el('h3', {}, 'Add a column'),
-    el('datalist', { id: listId }, t.unfilledRequired.map(c => el('option', { value: c }))),
+    el('datalist', { id: listId }, t.unfilled.map(c => el('option', { value: c.name, label: `${c.databaseType}${c.required ? ', required' : ''}` }))),
     name, expression, el('button', { type: 'submit' }, 'Add'));
 }
 
