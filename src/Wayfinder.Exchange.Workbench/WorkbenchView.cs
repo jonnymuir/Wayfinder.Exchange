@@ -69,7 +69,13 @@ public sealed record TableView(
 {
     /// <summary>The table's line in the mapping, for going to it in the YAML view.</summary>
     public int? Line { get; init; }
+
+    /// <summary>With the new system's schema, every column the mapping does not fill yet, which adding a column offers.</summary>
+    public IReadOnlyList<UnfilledColumn> Unfilled { get; init; } = [];
 }
+
+/// <summary>A new-system column the mapping does not fill: its name, its type in the database, and whether a load must give it a value.</summary>
+public sealed record UnfilledColumn(string Name, string DatabaseType, bool Required);
 
 /// <summary>One target column: its expression, what it reads, and the database column it goes in when the schema is known.</summary>
 public sealed record ColumnView(string Name, string Expression, bool Reference, IReadOnlyList<string> Reads, string? DatabaseType, bool? Required)
