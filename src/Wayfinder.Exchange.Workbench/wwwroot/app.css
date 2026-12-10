@@ -87,3 +87,7 @@ table.changes caption { text-align: left; font-weight: 600; padding: 4px 0; }
 table.changes th[scope="row"] { white-space: nowrap; }
 table.expected tr.off th, table.expected tr.off td { color: var(--bad); font-weight: 600; }
 table.expected tr.off td:last-child { background: #fdf0ee; }
+h4 { font-size: .95rem; margin: 14px 0 6px; }
+ul.joins li { margin-bottom: 6px; }
+.warning-text { color: var(--bad); }
+table.profile td.value { font-size: .8rem; }
