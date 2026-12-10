@@ -28,6 +28,12 @@ public static class CliApp
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(stdout);
         ArgumentNullException.ThrowIfNull(stderr);
+        if (args.Any(arg => arg is "--help" or "-h") || args is ["help"])
+        {
+            stdout.WriteLine(UsageText);
+            return Ok;
+        }
+
         try
         {
             return Dispatch(args, new Streams(stdout, stderr), clock ?? TimeProvider.System) ?? WriteUsage(stderr);
@@ -43,9 +49,14 @@ public static class CliApp
     /// <summary>Where a command writes: its report, and its problems when stdout carries something else.</summary>
     private sealed record Streams(TextWriter Out, TextWriter Error);
 
-    /// <summary>Runs the command the arguments name, or null when they name none.</summary>
+    /// <summary>Runs the command the arguments name, or null when they name none or give an option where a file or folder goes.</summary>
     private static int? Dispatch(IReadOnlyList<string> args, Streams streams, TimeProvider clock)
     {
+        if (args.Count > 1 && args[1].StartsWith('-'))
+        {
+            return null;
+        }
+
         var (rest, stdout) = (args.Skip(2).ToList(), streams.Out);
         return args switch
         {

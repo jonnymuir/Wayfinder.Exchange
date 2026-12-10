@@ -410,6 +410,7 @@ The mapping, the onboarding and a run:
 | `OVERRIDE_EXISTS`, `OVERRIDE_REFUSED` | The workbench: the cell already has an override, so change it in the YAML view; or the onboarding's `overrides` is written in a way the workbench cannot add to. |
 | `MEMBER_NOT_FOUND`, `EXAMPLE_NAME_MISSING`, `EXAMPLE_EXISTS`, `EXAMPLE_REFUSED` | The workbench: no member has the key (or none in the sample of a large extract); a worked example needs a name, one the onboarding does not already use, and a member who loads. |
 | `SOURCE_COLUMN_REFUSED`, `SOURCE_COLUMN_NOT_FOUND` | The workbench's Extract view: a change to how a source column is read needs a header and a type the source profile knows, and a column the source profile has. Nothing is written. |
+| `NO_EXTRACT_FOLDER`, `NO_EXTRACT` | The MCP tool `profile_extract`: with no onboarding named, the server was started without `--extract`; or the onboarding named is not written yet and there is no extract folder beside it. |
 | `EXTRACT_UNREADABLE` | The workbench's Extract view: the extract or the workspace's files could not be read, so there is nothing to profile. A code the extract reader gives, such as a missing file's, is shown as it is. |
 | `APPROVAL_REFUSED` | The workbench: a run that did not pass, or a sample of a large extract, cannot be saved as the approved run. |
 | `YAML_INVALID`, `FILE_CHANGED`, `FILE_NOT_EDITABLE` | The workbench's YAML view: a save is not well-formed as its file, the file changed since it was opened, or it is not a file the onboarding reads. Nothing is written. |

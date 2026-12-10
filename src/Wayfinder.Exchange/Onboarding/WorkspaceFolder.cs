@@ -52,7 +52,8 @@ internal sealed record WorkspaceFolder(DirectoryInfo Root)
         return [.. onboarding.Files.OrderBy(f => f.Key, StringComparer.Ordinal).Select(file => Read(file.Key, new FileInfo(WorkspacePaths.InsideExtract(folder, file.Value))))];
     }
 
-    private static ExtractFile Read(string name, FileInfo file) => file.Extension.ToUpperInvariant() switch
+    /// <summary>An extract file, read as its extension says: comma separated for .csv, tab separated for .tsv.</summary>
+    internal static ExtractFile Read(string name, FileInfo file) => file.Extension.ToUpperInvariant() switch
     {
         ".CSV" => ExtractFile.Read(name, file, ',', ExtractLimits),
         ".TSV" => ExtractFile.Read(name, file, '\t', ExtractLimits),

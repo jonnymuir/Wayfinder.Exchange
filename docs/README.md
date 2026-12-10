@@ -8,6 +8,7 @@
 | [The SQL Server target](sql-server-target.md) | How a load is staged, merged and audited, and loading the same run again |
 | [Installing](installing.md) | The tool as a self-contained binary, a container image or a dotnet tool, checking a download, and running the image read-only |
 | [Performance](performance.md) | How long a run takes and the memory it needs, measuring it with a synthetic extract, and the limits on an extract file |
+| [A real agent run](agent-run.md) | An agent onboarding a synthetic pension scheme's extract using only the MCP tools: how it was graded, what it did, and what changed because of it |
 | [Design brief](design-brief.md) | What Exchange is, how it relates to Wayfinder, architecture, projects, phases, guardrails, security and open questions |
 
 The worked example, [juggling-club](examples/juggling-club/), is executed by the test suite, which checks
