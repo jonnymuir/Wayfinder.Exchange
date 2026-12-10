@@ -74,8 +74,10 @@ public static partial class YamlText
     private static readonly HashSet<string> Reserved = new(["null", "Null", "NULL", "true", "True", "TRUE", "false", "False", "FALSE", "yes", "Yes", "YES", "no", "No", "NO", "on", "On", "ON", "off", "Off", "OFF"], StringComparer.Ordinal);
 
     /// <summary>A value as YAML: plain when it is safely plain, otherwise double-quoted.</summary>
-    public static string Quote(string value) =>
-        IsoDate().IsMatch(value) || Number().IsMatch(value) || (Plain().IsMatch(value) && !value.EndsWith(' ') && !Reserved.Contains(value)) ? value : DoubleQuoted(value);
+    public static string Quote(string value) => IsoDate().IsMatch(value) || Number().IsMatch(value) || SafeWords(value) ? value : DoubleQuoted(value);
+
+    /// <summary>Words YAML reads back as the same text: only plain characters, no trailing space, and not a reserved word.</summary>
+    private static bool SafeWords(string value) => Plain().IsMatch(value) && !value.EndsWith(' ') && !Reserved.Contains(value);
 
     /// <summary>A value double-quoted, with its backslashes and quotes escaped.</summary>
     internal static string DoubleQuoted(string value) =>
