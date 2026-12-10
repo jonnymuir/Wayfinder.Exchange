@@ -98,6 +98,24 @@ It named three things:
 - again, there is no regular-expression replace, and no way to name an intermediate value, so the postcode
   clean-up repeats itself.
 
+## Run 4: with the language gaps closed
+
+Wayfinder 0.32 added `formatDate` and `replaceMatches`, and Exchange adopted them. **All 17 checks held**,
+in 166 seconds, 28 turns, 27 tool calls and $1.33. The agent used both: `formatDate` for the assessments'
+reference, and `replaceMatches` for licence numbers, names and postcodes.
+
+It took longer because it went looking for trouble, and found some. As a test, it keyed every skill
+assessment on its holder alone, so most rows shared a key, and the run still passed: at load, those rows
+would have overwritten each other. Now rows of one table that share a key are each an error
+(`TARGET_KEY_DUPLICATE`) and hold their licence holder, so a key that is not unique cannot pass. The check
+keeps a table's keys as hashes only while the table is filled, and costs about 5% on a run of 960,000 rows.
+
+It also named three smaller things, noted rather than changed:
+
+- a long tool result could not be read whole;
+- a column the onboarding still refers to cannot be removed until the onboarding is changed first;
+- the guides do not say that a `.tsv` file is read as tab-separated.
+
 ## What it shows, and what is next
 
 An agent with only these tools went from a raw extract and a schema to an onboarding that passes its controls
@@ -105,8 +123,8 @@ and loads exactly the right rows, in about a minute and well under a dollar. It 
 reviewer needs: the overrides and who confirmed them, the codes, and what stays out and why. The workspace it
 left is the same three files a person would write, ready for the workbench and a pull request.
 
-The language gaps belong upstream in Wayfinder, with golden fixtures in both runtimes, not in Exchange: a date
-written as text, and a regular-expression replace. A row number and named intermediate values are noted, not
+The two language gaps were closed upstream in Wayfinder 0.32, with golden fixtures in both runtimes, not in
+Exchange: `formatDate` and `replaceMatches`. A row number and named intermediate values are noted, not
 planned.
 
 Phase 8, onboarding a Prism tenant, is next. It needs a real incumbent extract to shape it.
