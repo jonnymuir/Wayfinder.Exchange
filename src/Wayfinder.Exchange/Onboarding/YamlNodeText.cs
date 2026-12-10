@@ -32,7 +32,7 @@ public static class YamlNodeText
     {
         ArgumentNullException.ThrowIfNull(value);
         var quoted = YamlText.Quote(value);
-        return quoted.StartsWith('"') || !value.Contains(',', StringComparison.Ordinal) ? quoted : YamlText.DoubleQuoted(value);
+        return quoted.StartsWith('"') || !value.Contains(',', StringComparison.Ordinal) ? quoted : $"\"{value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
     }
 
     private sealed class Level(bool map)
