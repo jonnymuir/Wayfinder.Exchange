@@ -96,6 +96,12 @@ public sealed class WorkbenchSession(WorkbenchSettings settings, TimeProvider cl
 
     private static SourceProfile Profile(OnboardingInputs inputs) => WorkspaceYaml.Deserialize<SourceProfile>(inputs.SourceYaml, "source profile");
 
+    /// <summary>
+    /// The extract profiled file by file, values as they are, with how its files appear to join; null, with the
+    /// problem, when it cannot be read.
+    /// </summary>
+    public (ExtractView? Extract, IReadOnlyList<BlueprintDiagnostic> Problems) Extract() => WorkbenchExtract.Read(settings.OnboardingPath, settings.ExtractFolder);
+
     /// <summary>A short text that changes whenever anything a view shows changes on disk, without running anything.</summary>
     public string Fingerprint() => WorkbenchFingerprint.Of(
         OnboardingFiles(),

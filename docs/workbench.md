@@ -32,7 +32,12 @@ not saved is kept, and saving it is then refused rather than overwrite the chang
 - **Changes:** what the last change did ([below](#changes)).
 - **Exceptions:** every problem, grouped by code, with how to fix each row ([below](#exceptions)).
 - **Member:** one member by business key, everywhere they appear ([below](#a-member)).
-- **Extract:** each file's columns, how they are read, and whether the mapping reads them.
+- **Extract:** how the files appear to join (a column of one file whose values are found in another file's
+  key column), each join marked when the source profile already declares it with `belongsTo`; then each
+  file's columns as the source profile reads them, with whether the mapping reads them, and as the extract
+  holds them: how many cells are filled, what kinds they read as, how many distinct values, the longest,
+  and a few values. Values are shown as they are, since the workbench runs on your machine; the MCP tools,
+  whose answers go to an agent, mask them by default. A large file is profiled from its first rows.
 
 With `--target-env`, a mapping that disagrees with the new system's schema (a required column nothing
 fills, a column the database does not have) still opens: the problems are listed at the top of the

@@ -300,16 +300,6 @@ function examples() {
   ];
 }
 
-function extract() {
-  return [
-    el('h2', {}, 'Extract'),
-    view.sources.map(s => el('div', { class: 'box' }, el('strong', {}, `${s.file} · ${s.rows} rows`),
-      el('table', {}, el('tbody', {}, s.columns.map(c => el('tr', { class: c.used ? '' : 'unused' },
-        el('th', {}, c.name), el('td', {}, c.header), el('td', {}, c.type + (c.lookup ? `, lookup ${c.lookup}` : '')),
-        el('td', {}, c.used ? 'read by the mapping' : 'not read')))))) ),
-  ];
-}
-
 refresh();
 
 // The run as a reviewer approves it: what ran it, the commit, every input by hash. Saved as approved-run.json

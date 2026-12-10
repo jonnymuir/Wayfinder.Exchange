@@ -322,3 +322,12 @@ test('nothing is redrawn while a person is typing, and the change on disk shows 
     writeFileSync(mappingFile(), mapping);
   }
 });
+
+test('the extract view shows each file as the extract holds it, values as they are, and how the files join', async ({ page }) => {
+  await page.locator('nav').getByRole('button', { name: /^Extract/ }).click();
+
+  const join = page.locator('ul.joins li', { hasText: 'addresses.Member No → members.Member No' });
+  await expect(join).toContainText('10 of 10 values found. The source profile says so.');
+  const members = page.locator('.box', { hasText: 'members · 10 rows' });
+  await expect(members.locator('table.profile').getByRole('row', { name: /^Surname/ })).toContainText('Fenwick');
+});
