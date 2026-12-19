@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.Json;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayfinder.Exchange.Onboarding;
 using Wayfinder.Exchange.Runtime;
 using Wayfinder.Exchange.Tests.Support;

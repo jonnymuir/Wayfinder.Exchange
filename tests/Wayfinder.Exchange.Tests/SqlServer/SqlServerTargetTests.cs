@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayfinder.Exchange.Onboarding;
 using Wayfinder.Exchange.SqlServer;
 using Wayfinder.Exchange.Targets;
