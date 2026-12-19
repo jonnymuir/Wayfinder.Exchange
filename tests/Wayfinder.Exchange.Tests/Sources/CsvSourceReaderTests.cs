@@ -1,5 +1,5 @@
 using System.Text;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayfinder.Exchange.Sources;
 
 namespace Wayfinder.Exchange.Tests.Sources;

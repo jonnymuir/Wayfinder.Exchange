@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using System.Text.Json;
 using Wayfinder.Exchange.Cli;
 using Wayfinder.Exchange.Tests.Support;

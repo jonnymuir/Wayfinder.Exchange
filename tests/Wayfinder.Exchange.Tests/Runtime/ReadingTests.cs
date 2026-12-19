@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayfinder.Exchange.Blueprints;
 using Wayfinder.Exchange.Runtime;
 using Wayfinder.Exchange.Tests.Support;

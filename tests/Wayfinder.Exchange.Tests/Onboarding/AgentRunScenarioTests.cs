@@ -1,5 +1,5 @@
 using System.Text.Json;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayfinder.Exchange.Onboarding;
 
 namespace Wayfinder.Exchange.Tests.Onboarding;

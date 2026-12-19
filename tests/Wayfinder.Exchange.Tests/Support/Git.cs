@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Wayfinder.Exchange.Tests.Support;
 

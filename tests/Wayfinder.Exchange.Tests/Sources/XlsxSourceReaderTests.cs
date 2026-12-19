@@ -1,6 +1,6 @@
 using System.IO.Compression;
 using System.Text;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayfinder.Exchange.Excel;
 using Wayfinder.Exchange.Sources;
 using Wayfinder.Exchange.Tests.Support;
