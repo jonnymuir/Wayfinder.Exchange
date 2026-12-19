@@ -8,13 +8,13 @@
 #
 # Base images are pinned by digest; Dependabot proposes updates.
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e AS build
 WORKDIR /src
 COPY . .
 RUN dotnet publish src/Wayfinder.Exchange.Cli -c Release -o /app
 
 # Chiseled: no shell or package manager, and a non-root user by default. "extra" keeps ICU and time zones.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:ec3eec864c197dc642d95cb0c5439cf4c8b8b2d12a1de3d93438580f3dace63e
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:d423e62cc92855b5bfcd0ddde7d03d11731d5e689ec82f7e93a1756302a400a8
 WORKDIR /app
 COPY --from=build /app .
 ENTRYPOINT ["dotnet", "/app/Wayfinder.Exchange.Cli.dll"]
